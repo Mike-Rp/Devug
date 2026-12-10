@@ -7,7 +7,7 @@ import {
   BoardIcon, BugIcon, ChangelogIcon, Chip, DiscordIcon, DrawnMark, GitIcon, GithubLineIcon, TelegramIcon, TerminalIcon, UpdateIcon, VSCodeIcon, VaultIcon,
 } from './landing/icons'
 import { ISO_STEPS } from './landing/iso'
-import { MockBoard, MockHome } from './landing/mocks'
+import { MockBoard } from './landing/mocks'
 import { HeroChip, usePointerParallax } from './landing/chip'
 import DecryptedText from '../components/DecryptedText'
 import TargetCursor from '../components/TargetCursor'
@@ -60,11 +60,23 @@ function HeroShot() {
   const opacity = useTransform(scrollYProgress, [0, 0.6], [0.55, 1])
   return (
     <div ref={ref} style={{ perspective: 1800 }}>
-      <FigCaption n="01" label="Home · Devug Web" />
+      <FigCaption n="01" label="Home · Sample workspace" />
       <motion.div style={rm ? undefined : { rotateX, y, opacity, transformOrigin: '50% 0%' }} className="relative">
         <Brackets />
         <div className={cx('overflow-hidden rounded-[8px] border', RAIL)}>
-          <Scaled width={1240} height={760}><MockHome /></Scaled>
+          <Scaled width={1440} height={1680}>
+            <iframe
+              src="/?preview=dashboard"
+              title="Current Devug dashboard with sample data"
+              width={1440}
+              height={1680}
+              loading="lazy"
+              tabIndex={-1}
+              inert
+              scrolling="no"
+              className="pointer-events-none h-full w-full border-0"
+            />
+          </Scaled>
         </div>
       </motion.div>
     </div>

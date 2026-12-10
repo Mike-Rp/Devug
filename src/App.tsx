@@ -17,6 +17,7 @@ import { NotificationsPage } from './notifications'
 import { OpenProject, ProjectSettings } from './projects'
 import { DatabaseProvider, useDatabase } from './database'
 import DatabaseAuth from './screens/DatabaseAuth'
+import DashboardPreview from './screens/landing/DashboardPreview'
 
 function Router() {
   const { route } = useStore()
@@ -52,6 +53,7 @@ function AccountWorkspace() {
 }
 
 export default function App() {
+  if (new URLSearchParams(window.location.search).get('preview') === 'dashboard') return <DashboardPreview />
   return (
     <MotionConfig reducedMotion="user">
       <DatabaseProvider><AccountWorkspace /></DatabaseProvider>

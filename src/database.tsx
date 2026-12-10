@@ -15,6 +15,16 @@ interface DatabaseContext {
   signOut: () => Promise<void>
 }
 const Context = createContext<DatabaseContext | null>(null)
+const previewDatabase: DatabaseContext = {
+  live: false, session: null, initial: null, writer: null, recovery: false,
+  finishRecovery: () => {}, signOut: async () => {},
+}
+
+/** Public product preview: no account data is loaded and no database writer exists. */
+export function PreviewDatabaseProvider({ children }: { children: ReactNode }) {
+  return <Context.Provider value={previewDatabase}>{children}</Context.Provider>
+}
+
 export const useDatabase = () => {
   const context = useContext(Context)
   if (!context) throw new Error('Database provider is missing.')

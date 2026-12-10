@@ -1,7 +1,7 @@
-import { Bell, Bug, CalendarClock, CircleAlert, Command, MessageSquareText, Plus, Search } from 'lucide-react'
-import { CHECKINS, COMMITS, MEMBERS, NOW_WORKING, TASKS, type Status, type Task } from '../../data'
-import { NAV } from '../../sidebar'
-import { Avatar, CommitTag, DueChip, LogoMark, Mono, STATUS_COLOR, StatusPill, TypeTag, cx } from '../../ui'
+import { Bell, Command, Plus, Search } from 'lucide-react'
+import { TASKS, type Status, type Task } from '../../data'
+import { NAV } from '../../navigation'
+import { Avatar, DueChip, LogoMark, Mono, STATUS_COLOR, StatusPill, TypeTag, cx } from '../../ui'
 
 function Chrome({ active, title, children }: { active: string; title: string; children: React.ReactNode }) {
   return (
@@ -29,78 +29,6 @@ function Chrome({ active, title, children }: { active: string; title: string; ch
         <div className="min-h-0 flex-1 overflow-hidden px-6 pt-5">{children}</div>
       </div>
     </div>
-  )
-}
-
-const card = 'rounded-[16px] bg-[#1c1c1e] p-4'
-
-export function MockHome() {
-  const web = TASKS.filter((t) => t.project === 'web')
-  const done = web.filter((t) => t.status === 'Done').length
-  const today = CHECKINS.filter((c) => c.day === 'Today')
-  return (
-    <Chrome active="home" title="Home">
-      <div className="mb-4 flex items-end justify-between">
-        <div><div className="font-display text-[28px] font-bold tracking-[-0.4px]">Home</div><div className="text-[13px] text-label2">Good morning, Mike · Tuesday, Dec 9</div></div>
-        <span className="rounded-full bg-accent px-3.5 py-1.5 text-[12px] font-medium">+ New task</span>
-      </div>
-      <div className="grid grid-cols-4 gap-3">
-        <div className={cx(card, 'col-span-2')}>
-          <div className="text-[13px] font-semibold">Progress <span className="font-normal text-label2">· Devug Web</span></div>
-          <div className="mt-3 font-display text-[30px] leading-none font-semibold tracking-[-0.6px]">{done} <span className="text-label2">of {web.length} tasks done</span></div>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/8"><div className="h-full rounded-full bg-done" style={{ width: `${(done / web.length) * 100}%` }} /></div>
-          <div className="mt-2 text-[12px] text-label2"><span className="text-done">2 finished this week</span> · {web.length - done} still open</div>
-          <div className="mt-3 flex gap-1.5 text-[11px] font-medium">
-            <span className="flex items-center gap-1 rounded-full bg-white/[0.07] px-2.5 py-1"><CalendarClock className="h-3 w-3" />2 due today</span>
-            <span className="flex items-center gap-1 rounded-full bg-danger/12 px-2.5 py-1 text-danger"><CircleAlert className="h-3 w-3" />1 overdue</span>
-            <span className="flex items-center gap-1 rounded-full bg-bug/12 px-2.5 py-1 text-bug"><Bug className="h-3 w-3" />2 open bugs</span>
-          </div>
-        </div>
-        <div className={card}>
-          <div className="flex items-center gap-1.5 text-[13px] font-semibold"><Bug className="h-3.5 w-3.5 text-bug" />Open bugs</div>
-          <div className="mt-3 font-display text-[40px] leading-none font-semibold text-bug">2</div>
-          <div className="mt-1 text-[12px] text-label2">1 critical · 1 high</div>
-          <div className="mt-3 space-y-1.5 text-[12px]"><div className="truncate"><Mono className="text-label3">DVG-19</Mono> Invite code accepts…</div><div className="truncate"><Mono className="text-label3">DVG-15</Mono> Kanban drag dupl…</div></div>
-        </div>
-        <div className={card}>
-          <div className="text-[13px] font-semibold">Your tasks</div>
-          <div className="mt-3 space-y-2.5 text-[12px]">
-            <div><Mono className="text-label3">DVG-17</Mono> GitHub webhook → changelog<div className="mt-0.5"><DueChip due="Dec 14" /></div></div>
-          </div>
-        </div>
-        <div className={cx(card, 'col-span-2')}>
-          <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold"><span className="h-1.5 w-1.5 rounded-full bg-done" />Now working on</div>
-          {MEMBERS.map((m) => {
-            const t = TASKS.find((x) => x.id === NOW_WORKING[m.id])
-            return (
-              <div key={m.id} className="flex h-9 items-center gap-2.5 text-[12px]">
-                <Avatar id={m.id} size={22} presence /><span className="w-12 font-medium">{m.first}</span>
-                {t ? <><Mono className="text-label3">{t.id}</Mono><span className="min-w-0 flex-1 truncate text-label2">{t.title}</span><StatusPill s={t.status} /></> : <span className="text-label3">Offline</span>}
-              </div>
-            )
-          })}
-        </div>
-        <div className={cx(card, 'col-span-2')}>
-          <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold"><MessageSquareText className="h-3.5 w-3.5 text-label2" />Daily updates · 3 of 5 posted today</div>
-          <div className="space-y-2">
-            {today.map((c) => (
-              <div key={c.id} className="rounded-[10px] bg-white/[0.04] p-2.5 text-[11.5px] leading-relaxed">
-                <div className="mb-1 flex items-center gap-1.5 font-medium"><Avatar id={c.member} size={16} />{MEMBERS.find((m) => m.id === c.member)?.first}</div>
-                <div><span className="text-label2">Finished:</span> {c.done} · <span className="text-label2">Working on:</span> {c.doing}{c.blocked && <span className="text-bug"> · Blocked: {c.blocked}</span>}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className={cx(card, 'col-span-4')}>
-          <div className="mb-1.5 text-[13px] font-semibold">Recent commits</div>
-          <div className="grid grid-cols-3 gap-3">
-            {COMMITS.slice(0, 3).map((c) => (
-              <div key={c.hash} className="flex items-center gap-2 text-[11.5px]"><Avatar id={c.author} size={18} /><CommitTag msg={c.msg} /><span className="min-w-0 flex-1 truncate font-mono text-label2">{c.msg.split(': ')[1]}</span><Mono className="text-accent">{c.hash}</Mono></div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </Chrome>
   )
 }
 

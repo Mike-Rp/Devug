@@ -7,7 +7,8 @@ import { ME, memberById } from './data'
 import { NotificationsBell } from './notifications'
 import { PROJECT_ROUTES, useIsMobile, useStore, type Route } from './store'
 import { NoProjects, ViewAsSwitcher } from './projects'
-import { NAV, Sidebar, SidebarBody, useNavShortcuts, useSidebarState, widthTransition } from './sidebar'
+import { Sidebar, SidebarBody, useNavShortcuts, useSidebarState, widthTransition } from './sidebar'
+import { NAV } from './navigation'
 import { Avatar, Kbd, MenuItem, Modal, Popover, cx } from './ui'
 
 export { NAV }

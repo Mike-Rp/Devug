@@ -1,20 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BookMarked, Bug, ChevronDown, ChevronLeft, ChevronRight, Folder, House, KeyRound, LogOut, MessageSquareText, MoreHorizontal, Plus, ScrollText, Settings, Settings2, SquareKanban } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Folder, KeyRound, LogOut, MoreHorizontal, Plus, Settings, Settings2 } from 'lucide-react'
 import { ME, memberById } from './data'
 import { useMedia, useProjectTasks, useStore, type Route } from './store'
 import { Avatar, LogoMark, MenuItem, Popover, Wordmark, cx } from './ui'
 import { CreateProjectModal, JoinProjectModal, MemberStack } from './projects'
 
-export const NAV: { route: Route; label: string; icon: typeof House }[] = [
-  { route: 'home', label: 'Home', icon: House },
-  { route: 'board', label: 'Board', icon: SquareKanban },
-  { route: 'bugs', label: 'Bugs', icon: Bug },
-  { route: 'changelog', label: 'Changelog', icon: ScrollText },
-  { route: 'vault', label: 'Prompt Vault', icon: BookMarked },
-  { route: 'checkins', label: 'Daily updates', icon: MessageSquareText },
-  { route: 'settings', label: 'Settings', icon: Settings },
-]
+import { NAV } from './navigation'
+export { NAV } from './navigation'
 
 export const SHORTCUTS: Record<string, Route> = { h: 'home', b: 'board', u: 'bugs', c: 'changelog', v: 'vault', k: 'checkins', s: 'settings' }
 const KEY_FOR: Partial<Record<Route, string>> = Object.fromEntries(Object.entries(SHORTCUTS).map(([k, r]) => [r, `G ${k.toUpperCase()}`]))
@@ -28,16 +21,17 @@ export const widthTransition = (expanded: boolean) => ({ type: 'spring' as const
 /* ---------------- State ---------------- */
 
 export function useSidebarState() {
+  const { preview } = useStore()
   const desktop = useMedia('(min-width: 1280px)')
   const tablet = useMedia('(min-width: 768px) and (max-width: 1279px)')
-  const [stored, setStored] = useState(() => localStorage.getItem(STORAGE_KEY) !== '0')
+  const [stored, setStored] = useState(() => preview || localStorage.getItem(STORAGE_KEY) !== '0')
   const [overlayOpen, setOverlayOpen] = useState(false)
   // Desktop restores the remembered state; tablet always starts collapsed.
   const expanded = desktop ? stored : tablet ? overlayOpen : false
   useEffect(() => { if (!tablet) setOverlayOpen(false) }, [tablet])
 
   const toggle = () => {
-    if (desktop) setStored((v) => { localStorage.setItem(STORAGE_KEY, v ? '0' : '1'); return !v })
+    if (desktop) setStored((v) => { if (!preview) localStorage.setItem(STORAGE_KEY, v ? '0' : '1'); return !v })
     else if (tablet) setOverlayOpen((v) => !v)
   }
   const close = () => setOverlayOpen(false)
@@ -193,7 +187,7 @@ function ProjectList({ onPick, onNew, onJoin }: { onPick: () => void; onNew: () 
         {s.isOwner && (
           <button onClick={onNew} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><Plus className="h-4 w-4" /></span> New project</button>
         )}
-        {!s.live && <button onClick={onJoin} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><KeyRound className="h-4 w-4" /></span> Join with code</button>}
+        {!s.live && !s.preview && <button onClick={onJoin} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><KeyRound className="h-4 w-4" /></span> Join with code</button>}
       </div>
     </>
   )

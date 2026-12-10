@@ -627,7 +627,7 @@ function ProjectGeneral({ p }: { p: Project }) {
 export function ViewAsSwitcher() {
   const s = useStore()
   const [open, setOpen] = useState(false)
-  if (s.live) return null
+  if (s.live || s.preview) return null
   const cur = VIEWERS.find((v) => v.id === s.viewer)!
   const pick = (v: (typeof VIEWERS)[number]) => { s.setViewer(v.id); setOpen(false); s.go('home'); s.toast(`Viewing as ${v.label}`, 'info') }
   return (

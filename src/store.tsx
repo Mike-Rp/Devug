@@ -35,11 +35,11 @@ function readHash(): { route: Route; param: string | null } {
   return { route: (['landing', 'login', 'join', ...APP_ROUTES] as Route[]).includes(r) ? r : 'landing', param: null }
 }
 
-function useStoreValue() {
+function useStoreValue(preview = false) {
   const database = useDatabase()
-  const initial = database.initial
-  const live = database.live
-  const [route, setRoute] = useState<Route>(() => readHash().route)
+  const initial = preview ? null : database.initial
+  const live = !preview && database.live
+  const [route, setRoute] = useState<Route>(() => preview ? 'home' : readHash().route)
   const [pageTaskId, setPageTaskId] = useState<string | null>(() => readHash().param)
   const [backRoute, setBackRoute] = useState<Route>('board')
   const [taskNav, setTaskNav] = useState<string[]>([])
@@ -56,8 +56,8 @@ function useStoreValue() {
   const [highlightCheckin, setHighlightCheckin] = useState<string | null>(null)
   const [boardPreset, setBoardPreset] = useState<null | 'today' | 'overdue' | 'bugs'>(null)
   const [githubConnected, setGithubConnected] = useState(!live)
-  const [guideDismissed, setGuideDismissedState] = useState(() => localStorage.getItem('devug.guide.dismissed') === '1')
-  const setGuideDismissed = useCallback((v: boolean) => { localStorage.setItem('devug.guide.dismissed', v ? '1' : '0'); setGuideDismissedState(v) }, [])
+  const [guideDismissed, setGuideDismissedState] = useState(() => preview || localStorage.getItem('devug.guide.dismissed') === '1')
+  const setGuideDismissed = useCallback((v: boolean) => { if (!preview) localStorage.setItem('devug.guide.dismissed', v ? '1' : '0'); setGuideDismissedState(v) }, [preview])
   const [seenCheckins, setSeenCheckins] = useState<string[]>(['k1'])
   const [allTasks, setTasks] = useState<Task[]>(initial?.tasks ?? (live ? [] : TASKS))
   const [allPrompts, setPrompts] = useState<Prompt[]>(initial?.prompts ?? (live ? [] : PROMPTS))
@@ -305,7 +305,7 @@ function useStoreValue() {
   const deleteTask = useCallback((id: string) => setTasks((ts) => ts.filter((t) => t.id !== id)), [])
 
   return {
-    live, document, signOut,
+    live, preview, document, signOut,
     toggleDone, boardPreset, setBoardPreset, githubConnected, setGithubConnected, guideDismissed, setGuideDismissed,
     viewer, setViewer, isOwner, myProjects, canAccess, currentProject, team, visibleMembers, allTasks,
     codes, setCodes, joinProject, createProject, addProjectMembers, removeProjectMember, generateCode, revokeCode, highlightProject,
@@ -322,8 +322,8 @@ function useStoreValue() {
 type Store = ReturnType<typeof useStoreValue>
 const Ctx = createContext<Store | null>(null)
 
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const value = useStoreValue()
+export function StoreProvider({ children, preview = false }: { children: ReactNode; preview?: boolean }) {
+  const value = useStoreValue(preview)
   return <Ctx.Provider value={value}>{children}{value.live && <DatabaseSaveStatus document={value.document} />}</Ctx.Provider>
 }
 
