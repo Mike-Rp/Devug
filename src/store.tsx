@@ -1,0 +1,326 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  CHECKINS, INVITES, MEMBERS, NOTIFICATIONS, OWNER, PROJECTS, PROJECT_CODES, PROMPTS, TASKS, ME, setMe,
+  type CheckIn, type Invite, type Member, type Notification, type Project, type ProjectCode, type Prompt, type Status, type Task,
+} from './data'
+
+export type Route =
+  | 'landing' | 'login' | 'join'
+  | 'home' | 'board' | 'bugs' | 'changelog' | 'vault' | 'checkins' | 'settings' | 'notifications' | 'task' | 'project' | 'open'
+
+export const APP_ROUTES: Route[] = ['home', 'board', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task', 'project', 'open']
+/** Routes that only make sense inside a project. */
+export const PROJECT_ROUTES: Route[] = ['home', 'board', 'bugs', 'changelog', 'vault', 'checkins', 'notifications', 'task']
+
+/** Prototype "View as" presets. */
+export type Viewer = 'mike' | 'lia' | 'new' | 'fresh'
+export const VIEWERS: { id: Viewer; member: string; label: string; detail: string }[] = [
+  { id: 'mike', member: 'mike', label: 'Mike', detail: 'Owner · sees all projects' },
+  { id: 'lia', member: 'lia', label: 'Lia', detail: 'Member · Devug Web, Landing Revamp' },
+  { id: 'new', member: 'ken', label: 'New user', detail: 'Member · no projects yet' },
+  { id: 'fresh', member: 'mike', label: 'New owner', detail: 'Owner · first login, empty workspace' },
+]
+
+export const TODAY_LABEL = 'Dec 9'
+
+export interface Toast { id: number; text: string; tone: 'success' | 'warn' | 'info' }
+
+function readHash(): { route: Route; param: string | null } {
+  const [r, param] = window.location.hash.replace(/^#\/?/, '').split('/') as [Route, string | undefined]
+  if (r === 'task') return param ? { route: 'task', param: decodeURIComponent(param) } : { route: 'board', param: null }
+  if (r === 'project' || r === 'open') return param ? { route: r, param: decodeURIComponent(param) } : { route: 'home', param: null }
+  return { route: (['landing', 'login', 'join', ...APP_ROUTES] as Route[]).includes(r) ? r : 'landing', param: null }
+}
+
+function useStoreValue() {
+  const [route, setRoute] = useState<Route>(() => readHash().route)
+  const [pageTaskId, setPageTaskId] = useState<string | null>(() => readHash().param)
+  const [backRoute, setBackRoute] = useState<Route>('board')
+  const [taskNav, setTaskNav] = useState<string[]>([])
+  const [promptNav, setPromptNav] = useState<string[]>([])
+  const [viewer, setViewerState] = useState<Viewer>('mike')
+  const [projectPick, setProject] = useState('web')
+  const [projects, setProjects] = useState<Project[]>(PROJECTS)
+  const [codes, setCodes] = useState<ProjectCode[]>(PROJECT_CODES)
+  const [highlightProject, setHighlightProject] = useState<string | null>(null)
+  const [allNotifications, setNotifications] = useState<Notification[]>(NOTIFICATIONS)
+  const [mutedTasks, setMutedTasks] = useState<string[]>([])
+  /** One-shot focus request for the task drawer (scroll + flash a section). */
+  const [taskFocus, setTaskFocus] = useState<null | { id: string; key: string }>(null)
+  const [highlightCheckin, setHighlightCheckin] = useState<string | null>(null)
+  const [boardPreset, setBoardPreset] = useState<null | 'today' | 'overdue' | 'bugs'>(null)
+  const [githubConnected, setGithubConnected] = useState(true)
+  const [guideDismissed, setGuideDismissedState] = useState(() => localStorage.getItem('devug.guide.dismissed') === '1')
+  const setGuideDismissed = useCallback((v: boolean) => { localStorage.setItem('devug.guide.dismissed', v ? '1' : '0'); setGuideDismissedState(v) }, [])
+  const [seenCheckins, setSeenCheckins] = useState<string[]>(['k1'])
+  const [allTasks, setTasks] = useState<Task[]>(TASKS)
+  const [allPrompts, setPrompts] = useState<Prompt[]>(PROMPTS)
+  const [allCheckins, setCheckins] = useState<CheckIn[]>(CHECKINS)
+  const [invites, setInvites] = useState<Invite[]>(INVITES)
+  const [members, setMembers] = useState<Member[]>(MEMBERS)
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [checkinOpen, setCheckinOpen] = useState(false)
+  const [newTask, setNewTask] = useState<null | { status: Status; type?: import('./data').TaskType }>(null)
+  const [newPromptOpen, setNewPromptOpen] = useState(false)
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null)
+  const [openPromptId, setOpenPromptId] = useState<string | null>(null)
+  const [promptsThisHour, setPromptsThisHour] = useState(28)
+  const actionLog = useRef<number[]>([])
+  const toastId = useRef(0)
+
+  /* ---------- Access ---------- */
+  const isOwner = viewer === 'mike' || viewer === 'fresh'
+  // The Owner sees every project (the first-login preview starts from an empty workspace).
+  const myProjects = useMemo(
+    () => projects.filter((p) => (viewer === 'fresh' ? p.fresh : viewer === 'mike' ? true : p.members.includes(ME))),
+    // ME follows viewer, so viewer is the real dependency.
+    [projects, viewer],
+  )
+  const canAccess = useCallback((id?: string) => !!id && myProjects.some((p) => p.id === id), [myProjects])
+  const project = canAccess(projectPick) ? projectPick : myProjects[0]?.id ?? ''
+  const currentProject = myProjects.find((p) => p.id === project)
+  /** Members of the current project. */
+  const team = useMemo(() => members.filter((m) => currentProject?.members.includes(m.id)), [members, currentProject])
+  /** Everyone who shares at least one project with the viewer. */
+  const visibleMembers = useMemo(() => members.filter((m) => myProjects.some((p) => p.members.includes(m.id))), [members, myProjects])
+
+  const tasks = useMemo(() => allTasks.filter((t) => canAccess(t.project)), [allTasks, canAccess])
+  const prompts = useMemo(() => allPrompts.filter((p) => p.author === ME || (p.visibility === 'Project' && canAccess(p.project))), [allPrompts, canAccess])
+  const checkins = useMemo(() => allCheckins.filter((c) => team.some((m) => m.id === c.member)), [allCheckins, team])
+  const notifications = useMemo(() => allNotifications.filter((n) => {
+    const task = n.task ? allTasks.find((t) => t.id === n.task) : undefined
+    if (task) return canAccess(task.project)
+    if (n.target.type === 'checkin') { const who = n.target.member; return team.some((m) => m.id === who) }
+    if (n.target.type === 'prompt') { const id = n.target.id; return prompts.some((p) => p.id === id) }
+    if (n.kind === 'invite') return isOwner
+    return myProjects.length > 0
+  }), [allNotifications, allTasks, canAccess, team, prompts, isOwner, myProjects.length])
+
+  const setViewer = useCallback((v: Viewer) => {
+    setMe(VIEWERS.find((x) => x.id === v)!.member)
+    setViewerState(v)
+    setOpenTaskId(null)
+    setOpenPromptId(null)
+  }, [])
+
+  const flashProject = useCallback((id: string) => {
+    setHighlightProject(id)
+    setTimeout(() => setHighlightProject((h) => (h === id ? null : h)), 2400)
+  }, [])
+
+  /** Join a project with a 6-digit code. */
+  const joinProject = useCallback((code: string): { ok: true; project: Project } | { ok: false; error: string } => {
+    const c = codes.find((x) => x.code === code && !x.revoked)
+    if (!c || c.used >= c.max || c.expiresIn <= 0) return { ok: false, error: 'That code is invalid or expired.' }
+    const p = projects.find((x) => x.id === c.project)!
+    if (canAccess(p.id)) return { ok: false, error: `You're already in ${p.name}.` }
+    setProjects((ps) => ps.map((x) => (x.id === p.id ? { ...x, members: [...x.members, ME], joined: { ...x.joined, [ME]: TODAY_LABEL } } : x)))
+    setCodes((cs) => cs.map((x) => (x.id === c.id ? { ...x, used: x.used + 1 } : x)))
+    setProject(p.id)
+    flashProject(p.id)
+    return { ok: true, project: p }
+  }, [codes, projects, canAccess, flashProject])
+
+  const newCode = () => String(Math.floor(100000 + Math.random() * 900000))
+  const createProject = useCallback((d: { name: string; prefix: string; color: string; repo: string; members: string[]; code?: { code: string; max: number; expiresIn: number } }) => {
+    const base = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'
+    const id = projects.some((p) => p.id === base) ? `${base}-${projects.length + 1}` : base
+    const ids = [...new Set([OWNER, ...d.members])]
+    setProjects((ps) => [...ps, {
+      id, name: d.name, progress: 0, milestone: 'v0.1', repo: d.repo, color: d.color, prefix: d.prefix,
+      members: ids, joined: Object.fromEntries(ids.map((m) => [m, TODAY_LABEL])), fresh: viewer === 'fresh' || undefined,
+    }])
+    if (d.code) setCodes((cs) => [...cs, { id: `pc${Date.now()}`, project: id, used: 0, ...d.code! }])
+    setProject(id)
+    flashProject(id)
+    return id
+  }, [projects, viewer, flashProject])
+  const addProjectMembers = useCallback((pid: string, ids: string[]) => {
+    setProjects((ps) => ps.map((p) => (p.id !== pid ? p : { ...p, members: [...new Set([...p.members, ...ids])], joined: { ...p.joined, ...Object.fromEntries(ids.filter((i) => !p.members.includes(i)).map((i) => [i, TODAY_LABEL])) } })))
+  }, [])
+  const removeProjectMember = useCallback((pid: string, id: string) => {
+    setProjects((ps) => ps.map((p) => (p.id !== pid ? p : { ...p, members: p.members.filter((m) => m !== id) })))
+  }, [])
+  const generateCode = useCallback((pid: string, max = 5, expiresIn = 48) => {
+    const code = newCode()
+    setCodes((cs) => [...cs, { id: `pc${Date.now()}`, project: pid, code, used: 0, max, expiresIn }])
+    return code
+  }, [])
+  const revokeCode = useCallback((id: string) => setCodes((cs) => cs.map((c) => (c.id === id ? { ...c, revoked: true } : c))), [])
+
+  useEffect(() => {
+    const on = () => { const h = readHash(); setRoute(h.route); setPageTaskId(h.param) }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+
+  useEffect(() => {
+    if (route === 'checkins') setSeenCheckins(checkins.map((c) => c.id))
+  }, [route, checkins])
+
+  const go = useCallback((r: Route) => {
+    window.location.hash = `/${r}`
+    setRoute(r)
+    setPageTaskId(null)
+    setPaletteOpen(false)
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  /** Open a task in the detail modal; `list` defines the ↑/↓ (J/K) order. */
+  const openTask = useCallback((id: string, list?: string[]) => {
+    setTaskNav(list && list.includes(id) ? list : [])
+    setOpenTaskId(id)
+  }, [])
+  const openPrompt = useCallback((id: string, list?: string[]) => {
+    setPromptNav(list && list.includes(id) ? list : [])
+    setOpenPromptId(id)
+  }, [])
+  /** Routes that carry an id: project settings (#/project/:id) and project links (#/open/:id). */
+  const goWith = useCallback((r: 'project' | 'open', id: string) => {
+    window.location.hash = `/${r}/${encodeURIComponent(id)}`
+    setRoute(r)
+    setPageTaskId(id)
+    setPaletteOpen(false)
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  const goTaskPage = useCallback((id: string) => {
+    setBackRoute((b) => (route === 'task' ? b : route))
+    setOpenTaskId(null)
+    window.location.hash = `/task/${encodeURIComponent(id)}`
+    setRoute('task')
+    setPageTaskId(id)
+    window.scrollTo({ top: 0 })
+  }, [route])
+
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'success') => {
+    const id = ++toastId.current
+    setToasts((t) => [...t.slice(-2), { id, text, tone }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
+  }, [])
+
+  /** Returns false (and shows the slow-down toast) when actions arrive too fast. */
+  const throttle = useCallback(() => {
+    const now = Date.now()
+    actionLog.current = actionLog.current.filter((t) => now - t < 2500)
+    actionLog.current.push(now)
+    if (actionLog.current.length > 5) {
+      toast('Slow down a bit — try again in a few seconds.', 'warn')
+      return false
+    }
+    return true
+  }, [toast])
+
+  const copy = useCallback((text: string, label = 'Copied') => {
+    if (!throttle()) return
+    navigator.clipboard?.writeText(text).catch(() => {})
+    toast(label)
+  }, [throttle, toast])
+
+  const moveTask = useCallback((id: string, status: Status) => {
+    setTasks((ts) => ts.map((t) => {
+      if (t.id !== id || t.status === status) return t
+      const done = status === 'Done'
+      const verb = t.type === 'Bug' ? (done ? 'marked as fixed' : t.status === 'Done' ? 'reopened' : `moved to ${status}`) : `moved to ${status}`
+      return {
+        ...t, status,
+        prevStatus: done ? t.status : undefined,
+        doneAt: done ? TODAY_LABEL : undefined,
+        fixedBy: done && t.type === 'Bug' ? t.assignee ?? ME : undefined,
+        activity: [...t.activity, { id: `a${Date.now()}`, who: ME, text: verb, when: 'just now' }],
+      }
+    }))
+  }, [])
+  /** Check circle: mark done, or undo back to where it was. */
+  const toggleDone = useCallback((id: string) => {
+    setTasks((ts) => {
+      const t = ts.find((x) => x.id === id)
+      if (!t) return ts
+      const to: Status = t.status === 'Done' ? t.prevStatus && t.prevStatus !== 'Done' ? t.prevStatus : 'To Do' : 'Done'
+      return ts.map((x) => (x.id !== id ? x : {
+        ...x, status: to,
+        prevStatus: to === 'Done' ? x.status : undefined,
+        doneAt: to === 'Done' ? TODAY_LABEL : undefined,
+        fixedBy: to === 'Done' && x.type === 'Bug' ? x.assignee ?? ME : undefined,
+        activity: [...x.activity, { id: `a${Date.now()}`, who: ME, text: to === 'Done' ? (x.type === 'Bug' ? 'marked as fixed' : 'marked as done') : x.type === 'Bug' ? 'reopened' : `moved back to ${to}`, when: 'just now' }],
+      }))
+    })
+  }, [])
+
+  const updateTask = useCallback((id: string, patch: Partial<Task>) => {
+    setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)))
+  }, [])
+
+  const addTask = useCallback((t: Omit<Task, 'id' | 'commits' | 'comments' | 'activity' | 'reporter'>) => {
+    let id = ''
+    // Existing projects keep their historical DVG numbering; new projects count from their own prefix.
+    const prefix = projects.find((p) => p.id === t.project)?.prefix ?? 'DVG'
+    setTasks((ts) => {
+      const nums = ts.filter((x) => x.id.startsWith(`${prefix}-`)).map((x) => parseInt(x.id.split('-')[1], 10))
+      id = `${prefix}-${nums.length ? Math.max(...nums) + 1 : 1}`
+      return [...ts, { ...t, id, reporter: ME, commits: [], comments: [], activity: [{ id: 'new', who: ME, text: 'created this task', when: 'just now' }] }]
+    })
+    return id
+  }, [projects])
+
+  const duplicateTask = useCallback((id: string) => {
+    let nid = ''
+    setTasks((ts) => {
+      const src = ts.find((t) => t.id === id)
+      if (!src) return ts
+      const prefix = src.id.split('-')[0]
+      nid = `${prefix}-${Math.max(...ts.filter((x) => x.id.startsWith(`${prefix}-`)).map((x) => parseInt(x.id.split('-')[1], 10))) + 1}`
+      return [...ts, { ...src, id: nid, title: `${src.title} (copy)`, status: 'To Do', pr: undefined, commits: [], comments: [],
+        activity: [{ id: `a${Date.now()}`, who: ME, text: `duplicated from ${id}`, when: 'just now' }] }]
+    })
+    return nid
+  }, [])
+  const deleteTask = useCallback((id: string) => setTasks((ts) => ts.filter((t) => t.id !== id)), [])
+
+  return {
+    toggleDone, boardPreset, setBoardPreset, githubConnected, setGithubConnected, guideDismissed, setGuideDismissed,
+    viewer, setViewer, isOwner, myProjects, canAccess, currentProject, team, visibleMembers, allTasks,
+    codes, setCodes, joinProject, createProject, addProjectMembers, removeProjectMember, generateCode, revokeCode, highlightProject,
+    route, go, goWith, pageTaskId, backRoute, goTaskPage, taskNav, promptNav, openTask, openPrompt, duplicateTask, deleteTask, project, setProject, projects, setProjects, seenCheckins,
+    notifications, setNotifications, mutedTasks, setMutedTasks, taskFocus, setTaskFocus, highlightCheckin, setHighlightCheckin, tasks, setTasks, moveTask, updateTask, addTask,
+    prompts, setPrompts, checkins, setCheckins, invites, setInvites, members, setMembers,
+    toasts, toast, throttle, copy,
+    paletteOpen, setPaletteOpen, checkinOpen, setCheckinOpen, newTask, setNewTask,
+    newPromptOpen, setNewPromptOpen, openTaskId, setOpenTaskId, openPromptId, setOpenPromptId,
+    promptsThisHour, setPromptsThisHour,
+  }
+}
+
+type Store = ReturnType<typeof useStoreValue>
+const Ctx = createContext<Store | null>(null)
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const value = useStoreValue()
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+export function useStore() {
+  const s = useContext(Ctx)
+  if (!s) throw new Error('useStore outside provider')
+  return s
+}
+
+export function useMedia(query: string) {
+  const [match, setMatch] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const m = window.matchMedia(query)
+    const on = () => setMatch(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [query])
+  return match
+}
+
+export const useIsMobile = () => useMedia('(max-width: 767px)')
+
+export function useProjectTasks() {
+  const { tasks, project } = useStore()
+  return useMemo(() => tasks.filter((t) => t.project === project), [tasks, project])
+}
+
