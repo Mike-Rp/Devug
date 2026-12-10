@@ -17,12 +17,18 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await db.exec(`create role anon; create role authenticated; create schema auth;
       create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}',email_confirmed_at timestamptz default now());
       create table auth.identities(user_id uuid references auth.users(id),provider text,identity_data jsonb);
+      -- Local contract fixture for Supabase Vault. Production encryption is provided by the Vault extension.
+      create schema vault;
+      create table vault.secrets(id uuid primary key default gen_random_uuid(),secret text,name text,description text);
+      create view vault.decrypted_secrets as select id,secret as decrypted_secret from vault.secrets;
+      create function vault.create_secret(new_secret text,new_name text default null,new_description text default null) returns uuid
+        language plpgsql as $$declare secret_id uuid; begin insert into vault.secrets(secret,name,description) values(new_secret,new_name,new_description) returning id into secret_id; return secret_id; end$$;
       insert into auth.users(id,raw_user_meta_data) values ('${owner}','{"name":"Mike","user_name":"Mike-Rp"}'),('${member}','{"name":"Lia"}'),('${stranger}','{"name":"Intruder","role":"Owner","user_name":"Mike-Rp","sub":"229563193"}');
       insert into auth.identities values('${owner}','github','{"sub":"229563193"}'),('${stranger}','github','{"sub":"999999999"}');
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -37,13 +43,24 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     const invitation = await rpc('create_devug_invite', ['workspace', 'Lia', null, 1, 48])
     assert.match(invitation.code, /^\d{6}$/)
     assert.notEqual(invitation.invite.code, invitation.code)
+    assert.equal(await rpc('reveal_devug_invite', [invitation.invite.id]), invitation.code)
+    // An existing hash-only code can be recovered without replacement, including leading zeroes.
+    await db.exec(`reset role; update public.devug_team_invites set reveal_secret_id=null,code_hash=encode(sha256(convert_to('000039','UTF8')),'hex'),hint='039' where id='${invitation.invite.id}'`)
+    invitation.code = '000039'
+    await actor(owner)
+    assert.equal(await rpc('reveal_devug_invite', [invitation.invite.id]), '000039')
+    assert.equal(await rpc('reveal_devug_invite', [invitation.invite.id]), '000039', 'subsequent reveals use the stored Vault secret')
     await actor('', 'anon')
+    await assert.rejects(rpc('reveal_devug_invite', [invitation.invite.id]), /permission denied/)
+    await assert.rejects(db.query('select * from vault.decrypted_secrets'), /permission denied/)
     assert.equal((await rpc('inspect_devug_invite', [invitation.code])).status, 'valid')
     await assert.rejects(db.query('select * from public.devug_team_invites'), /permission denied/)
     await assert.rejects(load(), /permission denied/)
     await actor(member)
     assert.equal((await rpc('redeem_devug_invite', [invitation.code, 'workspace'])).status, 'joined')
     assert.equal((await rpc('devug_access')).state, 'member')
+    await assert.rejects(rpc('reveal_devug_invite', [invitation.invite.id]), /Only Mike-Rp/)
+    await assert.rejects(db.query('select * from vault.decrypted_secrets'), /permission denied/)
     assert.equal((await load()).document.members.find(person => person.id === member).onboarded, false)
     await assert.rejects(rpc('update_devug_profile', ['x', 'Frontend']), /3 to 24/)
     await assert.rejects(rpc('update_devug_profile', ['LiaCodes', 'Owner']), /developer role/)
@@ -115,6 +132,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await assert.rejects(rpc('remove_devug_member', [owner]), /sole owner/)
     const revoked = await rpc('create_devug_invite', ['workspace', 'Revoked', null, 1, 48])
     await rpc('revoke_devug_invite', [revoked.invite.id])
+    await assert.rejects(rpc('reveal_devug_invite', [revoked.invite.id]), /no longer active/)
     await actor('', 'anon')
     assert.equal((await rpc('inspect_devug_invite', [revoked.code])).status, 'invalid')
     await actor(owner)

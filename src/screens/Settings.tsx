@@ -9,6 +9,7 @@ import { GithubIcon } from './Auth'
 import { CodeDisplay, MemberStack } from '../projects'
 import { inviteLink } from '../lib/team'
 import MemberProfileForm from '../components/MemberProfileForm'
+import InviteCodeReveal from '../components/InviteCodeReveal'
 
 type Tab = 'Profile' | 'Members' | 'Projects' | 'Integrations' | 'Conventions'
 
@@ -38,7 +39,6 @@ export default function Settings() {
 const INV_STYLE: Record<InviteStatus, string> = {
   Pending: 'bg-accent/15 text-accent', Used: 'bg-done/15 text-done', Expired: 'bg-white/8 text-label2', Revoked: 'bg-danger/15 text-danger',
 }
-const mask = (c: string) => `•••${c.slice(-3)}`
 const MAX_INVITES = 10
 
 function MembersTab() {
@@ -99,7 +99,7 @@ function MembersTab() {
               <div key={i.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2"><span className="text-[15px] font-medium">{i.name}</span><span className={cx('rounded-md px-1.5 py-0.5 text-[11px] font-medium', INV_STYLE[i.status])}>{i.status}</span></div>
-                  <div className="mt-0.5 text-[13px] text-label2"><Mono>{mask(i.code)}</Mono> · {i.role} · {i.status === 'Pending' ? `expires ${i.expires}` : i.expires}</div>
+                  <div className="mt-0.5 text-[13px] text-label2"><InviteCodeReveal id={i.id} code={i.code} kind="workspace" active={i.status === 'Pending'} /> · {i.role} · {i.status === 'Pending' ? `expires ${i.expires}` : i.expires}</div>
                 </div>
                 {i.status === 'Pending' && <Button size="sm" variant="danger" onClick={() => revoke(i)}>Revoke</Button>}
               </div>
@@ -116,7 +116,7 @@ function MembersTab() {
                 {s.invites.map((i) => (
                   <tr key={i.id}>
                     <td className="h-14 pl-5 font-medium">{i.name}</td>
-                    <td><Mono className="text-[13px] text-label2">{mask(i.code)}</Mono></td>
+                    <td><InviteCodeReveal id={i.id} code={i.code} kind="workspace" active={i.status === 'Pending'} /></td>
                     <td className="text-label2">{i.role}</td>
                     <td><span className={cx('rounded-md px-2 py-0.5 text-[12px] font-medium', INV_STYLE[i.status])}>{i.status}</span></td>
                     {desktop && <td className="text-label2">{i.expires}</td>}

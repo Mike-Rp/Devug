@@ -1,6 +1,7 @@
 import CodeSlots from './components/CodeSlots'
 import GitHubRepoField from './components/GitHubRepoField'
 import { normalizeGitHubRepository } from './lib/github-repositories'
+import InviteCodeReveal from './components/InviteCodeReveal'
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleCheck, Copy, Eye, KeyRound, Link2, ListTodo, Lock, Plus, Search, Trash2, UserPlus } from 'lucide-react'
@@ -517,14 +518,13 @@ function CodeRow({ c }: { c: ProjectCode }) {
   const s = useStore()
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4">
-      <span className="flex items-center gap-2.5"><KeyRound className="h-4 w-4 text-label3" /><Mono className="text-[15px] tracking-[0.08em]">{maskCode(c.code)}</Mono></span>
+      <span className="flex items-center gap-2.5"><KeyRound className="h-4 w-4 text-label3" /><InviteCodeReveal id={c.id} code={c.code} kind="project" active={!c.revoked && c.used < c.max && c.expiresIn > 0} /></span>
       <span className="flex items-center gap-2 text-[13px] text-label2">
         <span className="tabular-nums"><span className="text-label">{c.used}</span> of {c.max} uses</span>
         <span className="h-1 w-16 overflow-hidden rounded-full bg-white/8"><span className="block h-full rounded-full bg-accent" style={{ width: `${(c.used / c.max) * 100}%` }} /></span>
       </span>
       <span className="text-[13px] text-label2">Expires in {hoursLabel(c.expiresIn)}</span>
       <span className="ml-auto flex gap-2">
-        {!s.live && <Button size="sm" variant="ghost" onClick={() => s.copy(c.code, 'Code copied')}><Copy className="h-3.5 w-3.5" /> Copy</Button>}
         <Button size="sm" variant="danger" onClick={() => { void s.revokeCode(c.id).then(() => s.toast(`Code ${maskCode(c.code)} revoked`, 'info')).catch(error => s.toast(error instanceof Error ? error.message : 'Could not revoke code.', 'warn')) }}>Revoke</Button>
       </span>
     </div>
@@ -579,7 +579,7 @@ export function FreshProjectInvite() {
   const fresh = s.freshProjectInvite
   const close = () => s.setFreshProjectInvite(null)
   return <Modal open={!!fresh} onClose={close} title="Project invite code" width={480} footer={<Button variant="primary" onClick={close}>Done</Button>}>
-    {fresh && <div className="space-y-5 text-center"><p className="text-sm text-label2">Share this with workspace members who should join {s.projects.find(project => project.id === fresh.invite.project)?.name ?? 'this project'}. Copy the code before closing.</p>
+    {fresh && <div className="space-y-5 text-center"><p className="text-sm text-label2">Share this with anyone who should join {s.projects.find(project => project.id === fresh.invite.project)?.name ?? 'this project'}. You can reveal the code again in project settings.</p>
       <CodeDisplay code={fresh.code} /><div className="flex justify-center gap-3"><Button onClick={() => s.copy(fresh.code)}><Copy className="h-4 w-4" /> Copy code</Button><Button onClick={() => s.copy(`${window.location.origin}/#/home?projectCode=${fresh.code}`, 'Link copied')}><Link2 className="h-4 w-4" /> Copy link</Button></div>
       <p className="text-[13px] text-label3">Up to {fresh.invite.max} uses · {fresh.invite.expiresIn}h</p></div>}
   </Modal>
