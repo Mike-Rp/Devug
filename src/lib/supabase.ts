@@ -1,4 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
+import { authCallbackError } from './auth-callback'
+
+// Capture errors before Supabase processes and cleans the callback URL.
+export const initialAuthError = authCallbackError(window.location.search, window.location.hash)
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()

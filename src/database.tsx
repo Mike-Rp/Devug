@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { setWorkspaceIdentity } from './data'
-import { databaseConfigError, databaseConfigured, supabase } from './lib/supabase'
+import { databaseConfigError, databaseConfigured, initialAuthError, supabase } from './lib/supabase'
 import { readWorkspace, type WorkspaceDocument } from './lib/workspace'
 import { WorkspaceWriter } from './lib/workspace-writer'
 import { PENDING_PROJECT_INVITE, PENDING_WORKSPACE_INVITE, teamRpc, workspaceChanges, type InviteCheck } from './lib/team'
@@ -16,12 +16,14 @@ interface DatabaseContext {
   signOut: () => Promise<void>
   access: 'owner' | 'member' | 'invite_required' | null
   accessNotice: string
+  authError: string
+  clearAuthError: () => void
   reload: () => void
 }
 const Context = createContext<DatabaseContext | null>(null)
 const previewDatabase: DatabaseContext = {
   live: false, session: null, initial: null, writer: null, recovery: false,
-  finishRecovery: () => {}, signOut: async () => {}, access: null, accessNotice: '', reload: () => {},
+  finishRecovery: () => {}, signOut: async () => {}, access: null, accessNotice: '', authError: '', clearAuthError: () => {}, reload: () => {},
 }
 
 /** Public product preview: no account data is loaded and no database writer exists. */
@@ -45,6 +47,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0)
   const [access, setAccess] = useState<DatabaseContext['access']>(null)
   const [accessNotice, setAccessNotice] = useState('')
+  const [authError, setAuthError] = useState(initialAuthError)
   const [, redraw] = useState(0)
   const writerRef = useRef<WorkspaceWriter<WorkspaceDocument> | null>(null)
   const userId = session?.user.id
@@ -56,6 +59,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     let active = true
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, value) => {
       if (!active) return
+      if (event === 'INITIAL_SESSION' && initialAuthError) window.location.hash = '/login'
       setSession(value)
       setAuthReady(true)
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
@@ -63,7 +67,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     })
     // The listener handles INITIAL_SESSION; this also catches storage/URL errors.
     void supabase.auth.getSession().then(({ error: authError }) => {
-      if (active && authError) { setError(authError.message); setAuthReady(true) }
+      if (active && authError) { if (!initialAuthError) setError(authError.message); setAuthReady(true) }
     }).catch(() => { if (active) { setError('Could not restore your session. Reload to try again.'); setAuthReady(true) } })
     return () => { active = false; subscription.unsubscribe() }
   }, [])
@@ -141,6 +145,14 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     window.location.hash = '/login'
   }, [])
 
+  const clearAuthError = useCallback(() => {
+    setAuthError('')
+    const url = new URL(window.location.href)
+    for (const key of ['auth', 'error', 'error_code', 'error_description', 'sb']) url.searchParams.delete(key)
+    if (new URLSearchParams(url.hash.slice(1)).has('error')) url.hash = '/login'
+    window.history.replaceState(null, '', url)
+  }, [])
+
   if (databaseConfigError) return <DatabaseMessage title="Check database configuration" message={databaseConfigError} />
   if (databaseConfigured && (!authReady || (userId && loadedFor !== userId && !error))) {
     return <DatabaseMessage title="Opening your workspace…" message="Connecting to your saved data." />
@@ -152,7 +164,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       {session && <button className="ml-4 text-sm text-label2" onClick={() => { void signOut().catch(() => setError('Could not sign out. Try again.')) }}>Sign out</button>}
     </DatabaseMessage>
   )
-  return <Context.Provider value={{ live: databaseConfigured, session, initial, writer: loadedFor === userId ? writerRef.current : null, recovery, finishRecovery: () => setRecovery(false), signOut, access, accessNotice, reload: () => setAttempt(value => value + 1) }}>{children}</Context.Provider>
+  return <Context.Provider value={{ live: databaseConfigured, session, initial, writer: loadedFor === userId ? writerRef.current : null, recovery, finishRecovery: () => setRecovery(false), signOut, access, accessNotice, authError, clearAuthError, reload: () => setAttempt(value => value + 1) }}>{children}</Context.Provider>
 }
 
 function DatabaseMessage({ title, message, children }: { title: string; message: string; children?: ReactNode }) {

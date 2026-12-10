@@ -10,7 +10,7 @@ import { PENDING_WORKSPACE_INVITE, teamRpc, type InviteCheck } from '../lib/team
 
 export default function DatabaseAuth({ register = false, inviteCode, onBackToCode }: { register?: boolean; inviteCode?: string; onBackToCode?: () => void }) {
   const { go } = useStore()
-  const { recovery, finishRecovery } = useDatabase()
+  const { recovery, finishRecovery, authError, clearAuthError } = useDatabase()
   const uid = useId()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -20,6 +20,7 @@ export default function DatabaseAuth({ register = false, inviteCode, onBackToCod
   const [notice, setNotice] = useState('')
   const [reset, setReset] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const visibleError = error || authError
   const signingUp = register && !reset && !recovery
   const validEmail = /^\S+@\S+\.\S+$/.test(email.trim())
   const invalidPassword = !reset && (register || recovery ? password.length < 8 : !password)
@@ -33,6 +34,7 @@ export default function DatabaseAuth({ register = false, inviteCode, onBackToCod
   const signInWithGithub = async () => {
     if (!supabase || busy) return
     setBusy(true); setError(''); setNotice('')
+    if (authError) { go('login'); clearAuthError() }
     try {
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/settings`, {
         headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY! }, signal: AbortSignal.timeout(15000),
@@ -54,6 +56,7 @@ export default function DatabaseAuth({ register = false, inviteCode, onBackToCod
     setSubmitted(true)
     if ((!recovery && !validEmail) || invalidPassword || (signingUp && !name.trim())) return
     setBusy(true); setError(''); setNotice('')
+    if (authError) { go('login'); clearAuthError() }
     try {
       if (recovery) {
         const { error } = await supabase.auth.updateUser({ password })
@@ -104,7 +107,7 @@ export default function DatabaseAuth({ register = false, inviteCode, onBackToCod
           aside={!register && !recovery && <button type="button" disabled={busy} onClick={() => changeReset(true)} className="text-[13px] text-label2 hover:text-label">Forgot password?</button>}>
           <PasswordInput id={`${uid}-password`} error={errors.password} value={password} onChange={setPassword} placeholder={register || recovery ? 'At least 8 characters' : 'Enter your password'} autoComplete={register || recovery ? 'new-password' : 'current-password'} />
         </AuthField></Item>}
-        {error && <Item><p role="alert" className="rounded-[8px] border border-danger/25 bg-danger/5 p-3 text-[13px] leading-relaxed text-danger">{error}</p></Item>}
+        {visibleError && <Item><p role="alert" className="rounded-[8px] border border-danger/25 bg-danger/5 p-3 text-[13px] leading-relaxed text-danger">{visibleError}</p></Item>}
         {notice && <Item><p role="status" className="rounded-[8px] border border-white/10 p-3 text-[13px] leading-relaxed text-label2">{notice}</p></Item>}
         <Item><OutlineButton type="submit" disabled={busy || (!recovery && !email) || (!reset && !password) || (signingUp && !name.trim())}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : recovery ? 'Save new password' : reset ? 'Send reset email' : register ? 'Create account' : 'Sign in'}
