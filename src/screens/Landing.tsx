@@ -10,6 +10,7 @@ import { ISO_STEPS } from './landing/iso'
 import { MockBoard, MockHome } from './landing/mocks'
 import { HeroChip, usePointerParallax } from './landing/chip'
 import DecryptedText from '../components/DecryptedText'
+import TargetCursor from '../components/TargetCursor'
 import { Band, Brackets, EASE_OUT, GithubCTA, GlyphField, InviteCTA, MONO_LABEL, RAIL, Scaled, Serif, StatusCaption, Tag, useCountUp, usePlay, useWidth } from './landing/parts'
 
 const H2 = 'font-display text-[32px] leading-[1.04] font-semibold tracking-[-0.03em] text-balance md:text-[44px]'
@@ -565,8 +566,23 @@ function Footer() {
 }
 
 export default function Landing() {
+  const landingRef = useRef<HTMLDivElement>(null)
   return (
-    <div className="min-h-dvh bg-black text-label">
+    <div ref={landingRef} data-landing-page className="min-h-dvh bg-black text-label">
+      <TargetCursor
+        container={landingRef}
+        targetSelector="button:not(:disabled), a[href]"
+        cursorColorOnTarget="#0A84FF"
+        blendMode="normal"
+        spinDuration={2}
+        size={28}
+        cornerSize={10}
+        thickness={2}
+        padding={5}
+        showLabel={false}
+        hideDefaultCursor
+        parallaxOn
+      />
       <Nav />
       <main>
         <Hero />
