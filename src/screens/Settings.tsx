@@ -8,20 +8,22 @@ import { Avatar, Button, Field, Group, Input, Modal, Mono, Row, SPRING, Segmente
 import { GithubIcon } from './Auth'
 import { CodeDisplay, MemberStack } from '../projects'
 import { inviteLink } from '../lib/team'
+import MemberProfileForm from '../components/MemberProfileForm'
 
-type Tab = 'Members' | 'Projects' | 'Integrations' | 'Conventions'
+type Tab = 'Profile' | 'Members' | 'Projects' | 'Integrations' | 'Conventions'
 
 export default function Settings() {
   const s = useStore()
-  const [tab, setTab] = useState<Tab>('Members')
+  const [tab, setTab] = useState<Tab>(s.live ? 'Profile' : 'Members')
   const role = memberById(ME)?.role ?? 'Member'
-  const tabs: Tab[] = s.live ? s.isOwner ? ['Members', 'Projects'] : ['Members'] : s.isOwner ? ['Members', 'Projects', 'Integrations', 'Conventions'] : ['Members', 'Conventions']
+  const tabs: Tab[] = s.live ? s.isOwner ? ['Profile', 'Members', 'Projects'] : ['Profile', 'Members'] : s.isOwner ? ['Members', 'Projects', 'Integrations', 'Conventions'] : ['Members', 'Conventions']
   const t = tabs.includes(tab) ? tab : 'Members'
   return (
     <>
       <PageHeader title="Settings" sub={`Devug Team · you're ${role === 'Owner' ? 'the Owner' : `a ${role}`}`} />
       <Segmented id="settings-tab" options={tabs} value={t} onChange={setTab} className="no-scrollbar mb-8 w-full overflow-x-auto sm:w-auto" />
       <motion.div key={t} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', bounce: 0, duration: 0.3 }}>
+        {t === 'Profile' && <section className="max-w-[480px] rounded-[20px] bg-card p-5"><h2 className="mb-2 text-[20px] font-semibold">Your profile</h2><p className="mb-6 text-[14px] text-label2">Choose how your name and developer role appear to your team.</p><MemberProfileForm member={s.members.find(member => member.id === ME)!} /></section>}
         {t === 'Members' && <MembersTab />}
         {t === 'Projects' && <ProjectsTab />}
         {t === 'Integrations' && <IntegrationsTab />}
@@ -138,6 +140,7 @@ function MembersTab() {
                 <div className="min-w-0 flex-1">
                   <div className="text-[15px] font-medium">{m.name}{m.id === ME && <span className="text-label3"> (you)</span>}</div>
                   <div className="text-[13px] text-label2"><Mono>@{m.handle}</Mono> · joined {m.joined}</div>
+                  {m.specialty && <div className="mt-1 text-[12px] text-label2">{m.specialty}</div>}
                 </div>
                 {m.role === 'Owner' || !owner || s.live ? <span className="text-[13px] text-label2">{m.role}</span>
                   : <div className="w-[116px]"><Select label={`Role for ${m.name}`} value={m.role} onChange={(r) => setRole(m.id, r)} options={['Admin', 'Member'] as Role[]} /></div>}
@@ -148,12 +151,12 @@ function MembersTab() {
           <div className="overflow-hidden rounded-[20px] bg-card">
             <table className="w-full text-left text-[14px]">
               <thead><tr className="hairline-b text-[12px] text-label3">
-                <th className="py-3 pl-5 font-medium">Name</th><th className="font-medium">GitHub</th><th className="font-medium">Role</th>{desktop && <th className="font-medium">Joined</th>}<th className="pr-5" />
+                <th className="py-3 pl-5 font-medium">Name</th><th className="font-medium">Username</th><th className="font-medium">Access role</th>{desktop && <th className="font-medium">Joined</th>}<th className="pr-5" />
               </tr></thead>
               <tbody className="[&>tr+tr]:hairline-t">
                 {s.members.map((m) => (
                   <tr key={m.id}>
-                    <td className="h-16 pl-5"><span className="flex items-center gap-3"><Avatar id={m.id} size={32} presence /><span className="font-medium">{m.name}{m.id === ME && <span className="font-normal text-label3"> (you)</span>}</span></span></td>
+                    <td className="h-16 pl-5"><span className="flex items-center gap-3"><Avatar id={m.id} size={32} presence /><span><span className="font-medium">{m.name}{m.id === ME && <span className="font-normal text-label3"> (you)</span>}</span>{m.specialty && <span className="mt-0.5 block text-[12px] text-label2">{m.specialty}</span>}</span></span></td>
                     <td><Mono className="text-[13px] text-label2">@{m.handle}</Mono></td>
                     <td>{m.role === 'Owner' || !owner || s.live ? <span className="inline-flex h-9 items-center px-3 text-label2">{m.role}</span>
                       : <div className="w-[124px]"><Select size="sm" label={`Role for ${m.name}`} value={m.role} onChange={(r) => setRole(m.id, r)} options={['Admin', 'Member'] as Role[]} /></div>}</td>

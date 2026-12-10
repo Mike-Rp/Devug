@@ -718,7 +718,10 @@ export const assigneeIcon = (id: string) => id === UNASSIGNED
   ? <span className="h-5 w-5 rounded-full border border-dashed border-white/30" />
   : <Avatar id={id} size={20} />
 export const assigneeName = (id: string) => (id === UNASSIGNED ? 'Unassigned' : memberById(id)?.name ?? id)
-export const assigneeHandle = (id: string) => (id === UNASSIGNED ? '' : `@${memberById(id)?.handle}`)
+export const assigneeHandle = (id: string) => {
+  const member = memberById(id)
+  return id === UNASSIGNED || !member ? '' : `@${member.handle}${member.specialty ? ` · ${member.specialty}` : ''}`
+}
 
 /* ---------- Due dates, done circles, bug statuses ---------- */
 

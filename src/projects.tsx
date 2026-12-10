@@ -63,13 +63,13 @@ export function CodeDisplay({ code }: { code: string }) {
 export function MemberPicker({ selected, onChange, already = [] }: { selected: string[]; onChange: (ids: string[]) => void; already?: string[] }) {
   const s = useStore()
   const [q, setQ] = useState('')
-  const shown = s.members.filter((m) => m.id !== OWNER && `${m.name} ${m.handle}`.toLowerCase().includes(q.trim().toLowerCase()))
+  const shown = s.members.filter((m) => m.id !== OWNER && `${m.name} ${m.handle} ${m.specialty ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id])
   return (
     <div>
       <div className="relative mb-2">
         <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-label3" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members" className="!h-10 pl-9 !text-[14px]" aria-label="Search members" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or developer role" className="!h-10 pl-9 !text-[14px]" aria-label="Search members" />
       </div>
       <div className="thin-scroll max-h-[264px] overflow-y-auto rounded-[12px] bg-white/[0.03] p-1">
         {shown.length === 0 && <div className="px-3 py-6 text-center text-[13px] text-label2">No one matches “{q}”.</div>}
@@ -84,6 +84,7 @@ export function MemberPicker({ selected, onChange, already = [] }: { selected: s
               <Avatar id={m.id} size={28} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2"><span className="truncate text-[14px] font-medium">{m.name}</span><Mono className="truncate text-[12px] text-label3">@{m.handle}</Mono></span>
+                {m.specialty && <span className="mt-0.5 block text-[12px] text-label2">{m.specialty}</span>}
                 <span className="mt-1 flex flex-wrap gap-1">
                   {inIt ? <span className="text-[12px] text-label3">Already in this project</span>
                     : projs.length ? projs.map((p) => <span key={p.id} className="rounded-[5px] bg-white/[0.07] px-1.5 py-px text-[11px] text-label2">{p.name}</span>)

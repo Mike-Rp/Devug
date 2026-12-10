@@ -14,6 +14,8 @@ export interface Member {
   joined: string
   color: string
   online: boolean
+  specialty?: import('./lib/member-profile').DeveloperRole | null
+  onboarded?: boolean
 }
 
 export const STATUSES: Status[] = ['To Do', 'In Progress', 'Review', 'Done']

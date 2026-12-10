@@ -267,7 +267,7 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
       ? { label: 'Severity', node: <Select {...ghost} label="Severity" value={t.severity ?? 'Low'} onChange={(v) => up({ severity: v })} options={SEVERITIES} icon={severityIcon} valueRender={(v) => <SeverityBadge s={v} size="md" />} /> }
       : { label: 'Priority', node: <Select {...ghost} label="Priority" value={t.priority} onChange={(v) => up({ priority: v })} options={PRIORITIES} icon={priorityIcon} /> },
     { label: 'Type', node: <Select {...ghost} label="Type" value={t.type} onChange={(v) => up({ type: v })} options={TYPES} icon={typeIcon} /> },
-    { label: 'Assignee', node: <Select {...ghost} label="Assignee" value={t.assignee ?? UNASSIGNED} onChange={(v) => up({ assignee: v === UNASSIGNED ? undefined : v })} options={[UNASSIGNED, ...MEMBERS.map((m) => m.id)]} render={assigneeName} icon={assigneeIcon} detail={assigneeHandle} /> },
+    { label: 'Assignee', node: <Select {...ghost} label="Assignee" value={t.assignee ?? UNASSIGNED} onChange={(v) => up({ assignee: v === UNASSIGNED ? undefined : v })} options={[UNASSIGNED, ...s.members.filter(member => s.projects.find(project => project.id === t.project)?.members.includes(member.id)).map(member => member.id)]} render={assigneeName} icon={assigneeIcon} detail={assigneeHandle} /> },
     { label: 'Due', node: <DatePicker variant="ghost" value={t.due} onChange={(v) => up({ due: v })} /> },
     { label: 'Reporter', node: <PropStatic><Avatar id={t.reporter} size={20} /><span className="truncate">{memberById(t.reporter)?.name}</span></PropStatic> },
     ...(t.milestone ? [{ label: 'Milestone', node: <PropStatic><Flag className="h-4 w-4 text-label2" /><span className="truncate">{t.milestone}</span></PropStatic> }] : []),

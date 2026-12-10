@@ -72,7 +72,7 @@ export function CommandPalette() {
     }))
     const people: Cmd[] = s.visibleMembers.map((m) => ({
       id: m.id, group: 'Members', icon: <Avatar id={m.id} size={20} />, label: m.name, hint: <Mono className="text-label3">@{m.handle}</Mono>,
-      keywords: `${m.name} ${m.handle} ${m.role}`, run: () => goto('settings'),
+      keywords: `${m.name} ${m.handle} ${m.role} ${m.specialty ?? ''}`, run: () => goto('settings'),
     }))
     return [...actions, ...projects, ...tasks, ...prompts, ...people]
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -227,7 +227,7 @@ export function NewTaskModal() {
         <div className="grid grid-cols-2 gap-3">
           <Field label="Type"><Select label="Type" value={type} onChange={setType} options={TYPES} icon={typeIcon} /></Field>
           <Field label="Status"><Select label="Status" value={status} onChange={setStatus} options={STATUSES} icon={statusIcon} /></Field>
-          <Field label="Assignee"><Select label="Assignee" value={assignee} onChange={setAssignee} options={(team.length ? team : MEMBERS.filter((m) => m.id === ME)).map((m) => m.id)} render={memberName} icon={memberIcon} /></Field>
+          <Field label="Assignee"><Select label="Assignee" value={assignee} onChange={setAssignee} options={(team.length ? team : MEMBERS.filter((m) => m.id === ME)).map((m) => m.id)} render={memberName} icon={memberIcon} detail={assigneeHandle} /></Field>
           <Field label="Priority"><Select label="Priority" value={priority} onChange={setPriority} options={PRIORITIES} icon={priorityIcon} /></Field>
           <div className="col-span-2"><Field label="Due date"><DatePicker value={due} onChange={setDue} /></Field></div>
         </div>

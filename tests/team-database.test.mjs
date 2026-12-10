@@ -22,7 +22,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -44,6 +44,16 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await actor(member)
     assert.equal((await rpc('redeem_devug_invite', [invitation.code, 'workspace'])).status, 'joined')
     assert.equal((await rpc('devug_access')).state, 'member')
+    assert.equal((await load()).document.members.find(person => person.id === member).onboarded, false)
+    await assert.rejects(rpc('update_devug_profile', ['x', 'Frontend']), /3 to 24/)
+    await assert.rejects(rpc('update_devug_profile', ['LiaCodes', 'Owner']), /developer role/)
+    await rpc('update_devug_profile', ['LiaCodes', 'Frontend'])
+    const profile = (await load()).document.members.find(person => person.id === member)
+    assert.equal(profile.name, 'LiaCodes')
+    assert.equal(profile.handle, 'liacodes')
+    assert.equal(profile.specialty, 'Frontend')
+    assert.equal(profile.onboarded, true)
+    assert.equal(profile.role, 'Member')
     assert.equal((await load()).document.members.filter(m => m.role === 'Owner').length, 1)
     await assert.rejects(rpc('create_devug_invite', ['workspace', 'Escalate', null, 1, 48]), /Only Mike-Rp/)
     await actor(stranger)
@@ -67,10 +77,13 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     assert.equal((await rpc('inspect_devug_join_invite', [projectInvite.code])).kind, 'project')
     await actor(stranger)
     assert.equal((await rpc('devug_access')).state, 'invite_required')
+    await assert.rejects(rpc('update_devug_profile', ['Intruder', 'Backend']), /invitation is required/)
     assert.notEqual((await rpc('redeem_devug_invite', ['not-a-code', 'project'])).status, 'joined')
     assert.equal((await rpc('devug_access')).state, 'invite_required', 'invalid project codes never admit a new person')
     assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'joined')
     assert.equal((await rpc('devug_access')).state, 'member')
+    await assert.rejects(rpc('update_devug_profile', ['LIACODES', 'Backend']), /already taken/)
+    await rpc('update_devug_profile', ['GameCoder', 'Game development'])
     const newcomerView = (await load()).document
     assert.deepEqual(newcomerView.projects.map(project => project.id), ['web'], 'a project ticket grants access only to its project')
     assert.equal(newcomerView.members.find(person => person.id === stranger).role, 'Member')
