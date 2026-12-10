@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import CodeSlots from './components/CodeSlots'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleCheck, Copy, Eye, KeyRound, Link2, ListTodo, Lock, Plus, Search, Trash2, UserPlus } from 'lucide-react'
 import { LAST_ACTIVE, ME, OWNER, PROJECT_COLORS, memberById, type Project, type ProjectCode } from './data'
@@ -35,67 +36,23 @@ const EXPIRES_H: Record<Expires, number> = { '24h': 24, '48h': 48, '7 days': 168
 
 type Tone = 'idle' | 'error' | 'ok'
 
-/** Six single-digit boxes: auto-advance, backspace to previous, paste fills all. */
-export function CodeInput({ value, onChange, onComplete, tone = 'idle', size = 'md', autoFocus = false, label = 'Project code' }: {
-  value: string; onChange: (v: string) => void; onComplete?: (v: string) => void; tone?: Tone; size?: 'md' | 'lg'; autoFocus?: boolean; label?: string
+/** Shared animated input for project invitations. */
+export function CodeInput({ value, onChange, onComplete, tone = 'idle', size = 'md', autoFocus = false, label = 'Project code', disabled = false }: {
+  value: string; onChange: (v: string) => void; onComplete?: (v: string) => void; tone?: Tone; size?: 'md' | 'lg'; autoFocus?: boolean; label?: string; disabled?: boolean
 }) {
-  const refs = useRef<(HTMLInputElement | null)[]>([])
-  useEffect(() => { if (autoFocus) setTimeout(() => refs.current[0]?.focus(), 60) }, [autoFocus])
-  const set = (v: string) => {
-    const clean = v.replace(/\D/g, '').slice(0, 6)
-    onChange(clean)
-    if (clean.length === 6) onComplete?.(clean)
-    return clean
-  }
-  const type = (i: number, raw: string) => {
-    const d = raw.replace(/\D/g, '')
-    if (!d) return
-    if (d.length > 1) { const v = set(value.slice(0, i) + d); refs.current[Math.min(v.length, 5)]?.focus(); return }
-    set((value.slice(0, i) + d + value.slice(i + 1)).slice(0, 6))
-    refs.current[Math.min(i + 1, 5)]?.focus()
-  }
-  const key = (i: number, e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace') {
-      e.preventDefault()
-      if (value[i]) set(value.slice(0, i) + value.slice(i + 1))
-      else if (i > 0) { set(value.slice(0, i - 1) + value.slice(i)); refs.current[i - 1]?.focus() }
-    } else if (e.key === 'ArrowLeft' && i > 0) refs.current[i - 1]?.focus()
-    else if (e.key === 'ArrowRight' && i < 5) refs.current[i + 1]?.focus()
-  }
-  const paste = (e: ClipboardEvent<HTMLInputElement>) => {
-    e.preventDefault()
-    const v = set(e.clipboardData.getData('text'))
-    refs.current[Math.min(v.length, 5)]?.focus()
-  }
-  const big = size === 'lg'
-  return (
-    <div role="group" aria-label={label} className="flex items-center gap-2">
-      {Array.from({ length: 6 }, (_, i) => (
-        <input key={i} ref={(el) => { refs.current[i] = el }} value={value[i] ?? ''} inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'}
-          aria-label={`Digit ${i + 1} of 6`} maxLength={6}
-          onChange={(e) => type(i, e.target.value)} onKeyDown={(e) => key(i, e)} onPaste={paste} onFocus={(e) => e.target.select()}
-          className={cx(
-            'rounded-[12px] bg-elev text-center font-mono font-semibold caret-accent outline-none transition-[box-shadow,background-color] duration-150 focus:shadow-[0_0_0_2px_rgba(10,132,255,0.8)]',
-            big ? 'h-14 w-12 text-[24px]' : 'h-12 w-10 text-[20px]',
-            i === 2 && 'mr-2',
-            tone === 'error' && 'shadow-[0_0_0_1.5px_rgba(255,69,58,0.7)]',
-            tone === 'ok' && 'bg-done/15 text-done shadow-[0_0_0_1.5px_rgba(48,209,88,0.6)]',
-          )} />
-      ))}
-    </div>
-  )
+  return <CodeSlots value={value} onChange={onChange} onComplete={onComplete}
+    status={tone === 'ok' ? 'success' : tone === 'error' ? 'error' : 'idle'}
+    disabled={disabled} autoFocus={autoFocus} ariaLabel={label}
+    accentColor={tone === 'ok' ? '#30d158' : '#0a84ff'}
+    inkColor='#0a84ff' slotColor='#2c2c2e' digitColor='#ffffff' dangerColor='#ff453a'
+    slotSize={size === 'lg' ? 48 : 40} gap={8} radius={12} className='font-mono' />
 }
 
-/** Read-only code in mono boxes. */
+/** Generated codes stay readable and copyable through the adjacent copy buttons. */
 export function CodeDisplay({ code }: { code: string }) {
-  return (
-    <motion.div key={code} className="flex justify-center gap-2" initial="h" animate="v" variants={{ v: { transition: { staggerChildren: 0.035 } } }} aria-label={`Code ${code.split('').join(' ')}`}>
-      {code.split('').map((d, i) => (
-        <motion.span key={i} variants={{ h: { opacity: 0, y: 6 }, v: { opacity: 1, y: 0 } }} transition={SPRING}
-          className={cx('flex h-14 w-11 items-center justify-center rounded-[12px] bg-elev font-mono text-[26px] font-semibold ring-1 ring-white/[0.06]', i === 2 && 'mr-2')}>{d}</motion.span>
-      ))}
-    </motion.div>
-  )
+  return <div className='flex justify-center'><CodeSlots value={code} readOnly ariaLabel='Generated invitation code'
+    accentColor='#0a84ff' inkColor='#0a84ff' slotColor='#2c2c2e' digitColor='#ffffff'
+    slotSize={44} gap={8} radius={12} className='font-mono' /></div>
 }
 
 /* ================= Member picker ================= */
@@ -314,15 +271,20 @@ function useJoin(onJoined?: (p: Project) => void) {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [joined, setJoined] = useState<Project | null>(null)
+  const [busy, setBusy] = useState(false)
   const submit = async (c = code) => {
-    if (c.length < 6) return
-    const r = await s.joinProject(c)
-    if (!r.ok) { setError(r.error); return }
-    setError(''); setJoined(r.project); onJoined?.(r.project)
+    if (c.length < 6 || busy) return
+    setBusy(true)
+    try {
+      const r = await s.joinProject(c)
+      if (!r.ok) { setError(r.error); return }
+      setError(''); setJoined(r.project); onJoined?.(r.project)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not check this code.') }
+    finally { setBusy(false) }
   }
-  const change = (v: string) => { setCode(v); setError('') }
+  const change = (v: string) => { setCode(v); if (v) setError('') }
   const reset = () => { setCode(''); setError(''); setJoined(null) }
-  return { code, change, error, joined, submit, reset }
+  return { code, change, error, joined, busy, submit, reset }
 }
 
 /** Prototype aid: which codes work for whoever is being previewed. */
@@ -346,7 +308,7 @@ export function JoinProjectModal({ open, onClose }: { open: boolean; onClose: ()
     <Modal open={open} onClose={onClose} title={j.joined ? 'Welcome aboard' : 'Join with code'} width={440}
       footer={j.joined
         ? <Button variant="primary" onClick={done}>Open {j.joined.name} <ArrowRight className="h-4 w-4" /></Button>
-        : <><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={j.code.length < 6} onClick={() => j.submit()}>Join</Button></>}>
+        : <><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={j.code.length < 6 || j.busy} onClick={() => j.submit()}>{j.busy ? 'Checking…' : 'Join'}</Button></>}>
       <AnimatePresence mode="wait" initial={false}>
         {j.joined ? (
           <motion.div key="ok" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={SPRING} className="flex flex-col items-center py-4 text-center">
@@ -357,7 +319,7 @@ export function JoinProjectModal({ open, onClose }: { open: boolean; onClose: ()
         ) : (
           <motion.div key="form" exit={{ opacity: 0 }} className="space-y-4">
             <p className="text-[14px] text-label2">Enter the 6-digit code the project owner shared with you.</p>
-            <div className="flex justify-center"><CodeInput value={j.code} onChange={j.change} onComplete={j.submit} tone={j.error ? 'error' : 'idle'} size="lg" autoFocus /></div>
+            <div className="flex justify-center"><CodeInput value={j.code} onChange={j.change} onComplete={j.submit} tone={j.error ? 'error' : 'idle'} disabled={j.busy} size="lg" autoFocus /></div>
             <p className={cx('min-h-5 text-center text-[13px]', j.error ? 'text-danger' : 'text-label3')}>{j.error || 'A code gives access to one project only.'}</p>
             <CodeHint />
           </motion.div>
@@ -434,8 +396,8 @@ export function NoProjects() {
           <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.4px]">You're not in any project yet</h1>
           <p className="mt-2 max-w-[420px] text-[15px] text-label2">Ask your owner for a project code, or enter one below.</p>
           <form className="mt-7 flex flex-wrap items-center justify-center gap-3" onSubmit={(e) => { e.preventDefault(); j.submit() }}>
-            <CodeInput value={j.code} onChange={j.change} tone={j.error ? 'error' : 'idle'} />
-            <Button type="submit" variant="primary" size="lg" disabled={j.code.length < 6}>Join</Button>
+            <CodeInput value={j.code} onChange={j.change} tone={j.error ? 'error' : 'idle'} disabled={j.busy} />
+            <Button type="submit" variant="primary" size="lg" disabled={j.code.length < 6 || j.busy}>{j.busy ? 'Checking…' : 'Join'}</Button>
           </form>
           <p className={cx('mt-3 min-h-5 text-[13px]', j.error ? 'text-danger' : 'text-label3')}>{j.error || 'A code gives access to one project only.'}</p>
           <div className="mt-2"><CodeHint /></div>

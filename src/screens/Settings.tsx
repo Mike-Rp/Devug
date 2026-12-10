@@ -6,7 +6,7 @@ import { useIsMobile, useMedia, useStore } from '../store'
 import { PageHeader } from '../shell'
 import { Avatar, Button, Field, Group, Input, Modal, Mono, Row, SPRING, Segmented, Select, Toggle, cx } from '../ui'
 import { GithubIcon } from './Auth'
-import { MemberStack } from '../projects'
+import { CodeDisplay, MemberStack } from '../projects'
 import { inviteLink } from '../lib/team'
 
 type Tab = 'Members' | 'Projects' | 'Integrations' | 'Conventions'
@@ -205,12 +205,7 @@ function InviteModal({ open, onClose }: { open: boolean; onClose: () => void }) 
       {code ? (
         <div className="py-2 text-center">
           <p className="text-[14px] text-label2">Share this code with {name}. They'll join as {role}.</p>
-          <motion.div className="my-6 flex justify-center gap-2" initial="h" animate="v" variants={{ v: { transition: { staggerChildren: 0.04 } } }}>
-            {code.split('').map((d, i) => (
-              <motion.span key={i} variants={{ h: { opacity: 0, y: 8 }, v: { opacity: 1, y: 0 } }} transition={SPRING}
-                className={cx('flex h-[60px] w-[46px] items-center justify-center rounded-[12px] bg-elev font-mono text-[28px] font-semibold', i === 2 && 'mr-3')}>{d}</motion.span>
-            ))}
-          </motion.div>
+          <div className="my-6"><CodeDisplay code={code} /></div>
           <div className="flex justify-center gap-2">
             <Button variant="primary" onClick={() => s.copy(code)}><Copy className="h-4 w-4" /> Copy code</Button>
             <Button onClick={() => s.copy(inviteLink(code), 'Link copied')}><Link2 className="h-4 w-4" /> Copy link</Button>

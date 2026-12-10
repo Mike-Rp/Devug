@@ -1,3 +1,4 @@
+import CodeSlots from '../components/CodeSlots'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion, type Variants } from 'motion/react'
 import { ArrowLeft, ArrowRight, CircleCheck, Clock, Eye, EyeOff, Loader2, Lock, TriangleAlert } from 'lucide-react'
@@ -51,9 +52,9 @@ export function AuthFrame({ story, stepKey, children }: { story: ReactNode; step
         <div className="relative grid flex-1 md:grid-cols-[55fr_45fr]">
           {story}
           <DrawLine axis="y" className="top-0 bottom-0 left-[55%] hidden w-px md:block" />
-          <main className="flex items-center justify-center px-5 py-10 md:px-10">
+          <main className="flex min-w-0 items-center justify-center px-5 py-10 md:px-10">
             <AnimatePresence mode="wait">
-              <motion.div key={stepKey} className="w-full max-w-[380px]" variants={stagger} initial="hidden" animate="show" exit={{ opacity: 0, transition: { duration: 0.15 } }}>
+              <motion.div key={stepKey} className="w-full min-w-0 max-w-[380px]" variants={stagger} initial="hidden" animate="show" exit={{ opacity: 0, transition: { duration: 0.15 } }}>
                 <Item className="mb-8 md:hidden">
                   <p className="font-display text-[22px] leading-tight font-semibold tracking-[-0.02em]">Your team's work, <Serif>without</Serif> the meetings.</p>
                 </Item>
@@ -289,18 +290,14 @@ const LOCK_SECONDS = 14 * 60 + 32
 export function CodeStep({ onValid, verifyCode, initialCode = '' }: { onValid: (code: string) => void; verifyCode?: (code: string) => Promise<InviteCheck>; initialCode?: string }) {
   const { go } = useStore()
   const rm = useReducedMotion()
-  const [digits, setDigits] = useState<string[]>(Array(6).fill(''))
+  const [digits, setDigits] = useState<string[]>(() => /^[0-9]{6}$/.test(initialCode) ? initialCode.split('') : Array(6).fill(''))
   const [state, setState] = useState<CodeState>('default')
   const [attempts, setAttempts] = useState(4)
-  const [shake, setShake] = useState(0)
   const [lockLeft, setLockLeft] = useState(0)
-  const [focus, setFocus] = useState(0)
-  const refs = useRef<(HTMLInputElement | null)[]>([])
   const request = useRef(0)
   const [serverError, setServerError] = useState('')
   const locked = state === 'locked'
 
-  useEffect(() => { const t = setTimeout(() => refs.current[0]?.focus(), 450); return () => clearTimeout(t) }, [])
   useEffect(() => {
     if (!locked) return
     const t = setInterval(() => setLockLeft((s) => {
@@ -321,7 +318,6 @@ export function CodeStep({ onValid, verifyCode, initialCode = '' }: { onValid: (
         if (result.status === 'valid') { setState('valid'); return }
         if (result.status === 'expired') { setState('expired'); return }
         setAttempts(result.remaining ?? 0)
-        setShake(value => value + 1)
         if (result.status === 'locked') { setState('locked'); setLockLeft(result.retryAfter ?? 900); setDigits(Array(6).fill('')) }
         else setState('invalid')
       } catch (error) {
@@ -331,11 +327,11 @@ export function CodeStep({ onValid, verifyCode, initialCode = '' }: { onValid: (
       return
     }
     setTimeout(() => {
+      if (sequence !== request.current) return
       if (code === VALID_CODE) { setState('valid'); navigator.vibrate?.(10); return }
       if (code === EXPIRED_CODE) { setState('expired'); return }
       const left = attempts - 1
       setAttempts(left)
-      setShake((n) => n + 1)
       if (left <= 0) { setState('locked'); setLockLeft(LOCK_SECONDS); setDigits(Array(6).fill('')) } else setState('invalid')
     }, 450)
   }
@@ -343,33 +339,6 @@ export function CodeStep({ onValid, verifyCode, initialCode = '' }: { onValid: (
     if (/^[0-9]{6}$/.test(initialCode)) { setDigits(initialCode.split('')); void verify(initialCode) }
     return () => { request.current++ }
   }, []) // The prefilled code is only consumed on entry.
-  const fill = (start: number, chars: string) => {
-    const next = [...digits]
-    let i = start
-    for (const ch of chars.replace(/\D/g, '')) { if (i > 5) break; next[i++] = ch }
-    setDigits(next)
-    const code = next.join('')
-    if (code.length === 6) { refs.current[5]?.blur(); verify(code) } else { setState(code.length ? 'typing' : 'default'); refs.current[Math.min(i, 5)]?.focus() }
-  }
-  const onKey = (i: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace') {
-      e.preventDefault()
-      const next = [...digits]
-      if (next[i]) next[i] = ''
-      else if (i > 0) { next[i - 1] = ''; refs.current[i - 1]?.focus() }
-      setDigits(next)
-      setState(next.join('') ? 'typing' : 'default')
-    }
-    if (e.key === 'ArrowLeft' && i > 0) refs.current[i - 1]?.focus()
-    if (e.key === 'ArrowRight' && i < 5) refs.current[i + 1]?.focus()
-  }
-  const box = (i: number) => {
-    if (state === 'valid') return 'border-done text-done bg-done/[0.08]'
-    if (state === 'invalid') return 'border-bug text-bug bg-bug/[0.06]'
-    if (state === 'expired') return 'border-[#FFD60A]/50 text-label2'
-    if (locked) return 'border-white/[0.06] text-label3'
-    return focus === i ? 'border-accent shadow-[0_0_0_3px_rgba(10,132,255,0.18)]' : 'border-white/[0.12]'
-  }
   const mm = String(Math.floor(lockLeft / 60)).padStart(2, '0')
   const ss = String(lockLeft % 60).padStart(2, '0')
 
@@ -377,25 +346,24 @@ export function CodeStep({ onValid, verifyCode, initialCode = '' }: { onValid: (
     <>
       <Heading tag="Join your team" title="Enter your invite code." sub="Ask your workspace owner for a 6-digit code." />
       <Item>
-        <motion.div key={shake} className={cx('flex justify-between gap-2', locked && 'opacity-40')}
-          animate={shake && !rm ? { x: [0, -10, 10, -8, 8, -4, 4, 0] } : {}} transition={{ duration: 0.45 }}
-          onPaste={(e) => { e.preventDefault(); if (!locked) fill(0, e.clipboardData.getData('text')) }}>
-          {digits.map((d, i) => (
-            <input key={i} ref={(el) => { refs.current[i] = el }} value={d}
-              disabled={locked || state === 'checking' || state === 'valid'}
-              inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'} aria-label={`Digit ${i + 1} of 6`} maxLength={6}
-              onFocus={(e) => { setFocus(i); e.target.select() }} onBlur={() => setFocus(-1)}
-              onChange={(e) => {
-                const v = e.target.value.replace(/\D/g, '')
-                if (!v) return
-                if (state === 'invalid' || state === 'expired') { const fresh = Array(6).fill(''); fresh[i] = v.slice(-1); setDigits(fresh); setState('typing'); refs.current[i + 1]?.focus(); return }
-                fill(i, v.length > 1 && d ? v.replace(d, '') : v)
-              }}
-              onKeyDown={(e) => onKey(i, e)}
-              style={{ transitionDelay: state === 'valid' && !rm ? `${i * 70}ms` : '0ms' }}
-              className={cx('aspect-square w-full max-w-14 min-w-0 rounded-[8px] border bg-[#0E0E10] text-center font-mono text-[24px] text-label caret-accent outline-none transition-[border-color,background-color,color,box-shadow] duration-200 disabled:cursor-not-allowed', box(i))} />
-          ))}
-        </motion.div>
+        <CodeSlots
+          value={digits.join('')}
+          onChange={code => {
+            setDigits(code.split('')); setServerError('')
+            if (code) { request.current++; setState('typing') }
+            else if (state !== 'invalid' && state !== 'expired' && !locked) setState('default')
+          }}
+          onComplete={code => { void verify(code) }}
+          status={state === 'valid' ? 'success' : state === 'invalid' || state === 'expired' ? 'error' : 'idle'}
+          disabled={locked || state === 'checking'}
+          autoFocus
+          accentColor={state === 'valid' ? '#30d158' : '#0a84ff'}
+          inkColor={state === 'valid' ? '#30d158' : '#0a84ff'} slotColor='#171719' digitColor='#ffffff'
+          dangerColor={state === 'expired' ? '#ffd60a' : '#ff453a'}
+          slotSize={56} gap={8} radius={8}
+          ariaLabel='Workspace invite code'
+          className='font-mono'
+        />
       </Item>
       <Item className="mt-5 min-h-[104px]">
         <AnimatePresence mode="wait">
