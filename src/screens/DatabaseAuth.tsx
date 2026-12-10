@@ -6,8 +6,9 @@ import { useStore } from '../store'
 import { AuthField, AuthFrame, CommitCard, Divider, Heading, Item, OutlineButton, PasswordInput, Story, TextInput } from './Auth'
 import { GithubCTA, InviteCTA, MONO_LABEL } from './landing/parts'
 import { cx } from '../ui'
+import { PENDING_WORKSPACE_INVITE, teamRpc, type InviteCheck } from '../lib/team'
 
-export default function DatabaseAuth({ register = false }: { register?: boolean }) {
+export default function DatabaseAuth({ register = false, inviteCode, onBackToCode }: { register?: boolean; inviteCode?: string; onBackToCode?: () => void }) {
   const { go } = useStore()
   const { recovery, finishRecovery } = useDatabase()
   const uid = useId()
@@ -38,8 +39,10 @@ export default function DatabaseAuth({ register = false }: { register?: boolean 
       })
       if (!response.ok) throw new Error('Could not check GitHub sign-in. Please try again.')
       const settings = await response.json()
-      if (!settings.external?.github) throw new Error('GitHub sign-in is not enabled yet. Please use email and password for now.')
-      const { error } = await supabase.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: `${window.location.origin}/` } })
+      if (!settings.external?.github) throw new Error('GitHub sign-in is not configured yet. Ask Mike-Rp to enable GitHub in Supabase.')
+      if (register && !inviteCode) throw new Error('Enter a valid invitation before creating an account.')
+      if (inviteCode) sessionStorage.setItem(PENDING_WORKSPACE_INVITE, inviteCode)
+      const { error } = await supabase.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: `${window.location.origin}/?auth=callback` } })
       if (error) throw error
     } catch (cause) {
       setError(cause && typeof cause === 'object' && 'message' in cause ? String(cause.message) : 'Could not start GitHub sign-in.')
@@ -61,6 +64,10 @@ export default function DatabaseAuth({ register = false }: { register?: boolean 
         if (error) throw error
         setNotice('If that address has an account, you will receive a password reset email.')
       } else if (register) {
+        if (!inviteCode) throw new Error('Enter a valid invitation before creating an account.')
+        const invitation = await teamRpc<InviteCheck>('inspect_devug_invite', { p_code: inviteCode })
+        if (invitation.status !== 'valid') throw new Error('That invitation is no longer valid. Ask Mike-Rp for a new code.')
+        sessionStorage.setItem(PENDING_WORKSPACE_INVITE, inviteCode)
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password,
           options: { data: { name: name.trim() }, emailRedirectTo: `${window.location.origin}/` } })
         if (error) throw error
@@ -77,10 +84,11 @@ export default function DatabaseAuth({ register = false }: { register?: boolean 
   }
   return (
     <AuthFrame stepKey={mode} story={<Story fig={register ? 'Fig. 03 · Create account' : 'Fig. 02 · Sign in'} card={<CommitCard />} />}>
+      {register && onBackToCode && <Item><button type="button" onClick={onBackToCode} className={cx('-ml-1 mb-5 inline-flex h-9 items-center gap-1.5 text-label2 hover:text-label', MONO_LABEL)}><ArrowLeft className="h-3.5 w-3.5" /> Code</button></Item>}
       {reset && <Item><button type="button" onClick={() => changeReset(false)} className={cx('-ml-1 mb-5 inline-flex h-9 items-center gap-1.5 text-label2 hover:text-label', MONO_LABEL)}><ArrowLeft className="h-3.5 w-3.5" /> Sign in</button></Item>}
       <Heading tag={recovery ? 'Password recovery' : reset ? 'Reset password' : register ? 'Create account' : 'Sign in'}
         title={recovery ? 'Choose a new password.' : reset ? 'Reset your password.' : register ? 'Create your account.' : 'Welcome back.'}
-        sub={recovery ? 'Use at least 8 characters.' : reset ? "We'll email you a link to reset your password." : register ? 'Start with your own private workspace.' : 'Your team is mid-sprint.'} />
+        sub={recovery ? 'Use at least 8 characters.' : reset ? "We'll email you a link to reset your password." : register ? 'Invite accepted · join Devug Team as a Member.' : 'Your team is mid-sprint.'} />
       {!reset && !recovery && <>
         <Item><GithubCTA github block label={register ? 'Continue with GitHub' : 'Sign in with GitHub'} disabled={busy} onClick={() => { void signInWithGithub() }} /></Item>
         <Item><Divider label="Or with email" /></Item>
@@ -105,10 +113,9 @@ export default function DatabaseAuth({ register = false }: { register?: boolean 
       {!reset && !recovery && !register && <>
         <Item className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-6">
           <span className="text-[13px] text-label2">Have an invite code?</span>
-          <InviteCTA invite onClick={() => setNotice('Team invite codes are not enabled yet. You can create a private workspace below.')} />
+          <InviteCTA invite onClick={() => go('join')} />
         </Item>
         <Item><p className="mt-6 text-[12px] leading-relaxed text-label3">By signing in you agree to the <button className="underline underline-offset-2 hover:text-label2">Terms</button> and <button className="underline underline-offset-2 hover:text-label2">Privacy Policy</button>.</p></Item>
-        <Item><button className="mt-4 text-[12px] text-label2 hover:text-label" onClick={() => go('join')}>Create a private workspace</button></Item>
       </>}
       {register && !recovery && <Item className="mt-8 border-t border-white/[0.08] pt-6"><button className="text-[13px] text-label2 hover:text-label" onClick={() => go('login')}>Already have an account? Sign in</button></Item>}
     </AuthFrame>

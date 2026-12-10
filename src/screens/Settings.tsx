@@ -7,6 +7,7 @@ import { PageHeader } from '../shell'
 import { Avatar, Button, Field, Group, Input, Modal, Mono, Row, SPRING, Segmented, Select, Toggle, cx } from '../ui'
 import { GithubIcon } from './Auth'
 import { MemberStack } from '../projects'
+import { inviteLink } from '../lib/team'
 
 type Tab = 'Members' | 'Projects' | 'Integrations' | 'Conventions'
 
@@ -14,14 +15,14 @@ export default function Settings() {
   const s = useStore()
   const [tab, setTab] = useState<Tab>('Members')
   const role = memberById(ME)?.role ?? 'Member'
-  const tabs: Tab[] = s.live ? ['Members', 'Projects'] : s.isOwner ? ['Members', 'Projects', 'Integrations', 'Conventions'] : ['Members', 'Conventions']
+  const tabs: Tab[] = s.live ? s.isOwner ? ['Members', 'Projects'] : ['Members'] : s.isOwner ? ['Members', 'Projects', 'Integrations', 'Conventions'] : ['Members', 'Conventions']
   const t = tabs.includes(tab) ? tab : 'Members'
   return (
     <>
       <PageHeader title="Settings" sub={`Devug Team · you're ${role === 'Owner' ? 'the Owner' : `a ${role}`}`} />
       <Segmented id="settings-tab" options={tabs} value={t} onChange={setTab} className="no-scrollbar mb-8 w-full overflow-x-auto sm:w-auto" />
       <motion.div key={t} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', bounce: 0, duration: 0.3 }}>
-        {t === 'Members' && (s.live ? <div className="rounded-2xl bg-card p-6"><h2 className="text-lg font-semibold">Your private workspace</h2><p className="mt-2 text-sm text-label2">Signed in as {memberById(ME)?.name}. Your projects and tasks are saved to your account. Team invitations and shared workspaces will be added in a later step.</p></div> : <MembersTab />)}
+        {t === 'Members' && <MembersTab />}
         {t === 'Projects' && <ProjectsTab />}
         {t === 'Integrations' && <IntegrationsTab />}
         {t === 'Conventions' && <ConventionsTab />}
@@ -44,15 +45,35 @@ function MembersTab() {
   const desktop = useMedia('(min-width: 1024px)')
   const [inviteOpen, setInviteOpen] = useState(false)
   const [removing, setRemoving] = useState<Member | null>(null)
-  const active = s.invites.filter((i) => i.status !== 'Revoked').length
+  const [actionError, setActionError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const active = s.invites.filter((i) => i.status === 'Pending').length
   const full = active >= MAX_INVITES
 
-  const revoke = (i: Invite) => { s.setInvites((xs) => xs.map((x) => (x.id === i.id ? { ...x, status: 'Revoked', expires: '—' } : x))); s.toast(`Invite for ${i.name} revoked`, 'info') }
+  const revoke = async (i: Invite) => {
+    setActionError('')
+    try {
+      if (s.live) await s.revokeInvite(i.id)
+      else s.setInvites((xs) => xs.map((x) => (x.id === i.id ? { ...x, status: 'Revoked', expires: '—' } : x)))
+      s.toast(`Invite for ${i.name} revoked`, 'info')
+    } catch (error) { setActionError(error instanceof Error ? error.message : 'Could not revoke invite.') }
+  }
+  const remove = async () => {
+    if (!removing || busy) return
+    setBusy(true); setActionError('')
+    try {
+      if (s.live) await s.removeMember(removing.id)
+      else s.setMembers(members => members.filter(member => member.id !== removing.id))
+      setRemoving(null)
+    } catch (error) { setActionError(error instanceof Error ? error.message : 'Could not remove member.') }
+    finally { setBusy(false) }
+  }
   const setRole = (id: string, role: Role) => s.setMembers((ms) => ms.map((m) => (m.id === id ? { ...m, role } : m)))
 
   const owner = s.isOwner
   return (
     <div className="space-y-10">
+      {actionError && <p role="alert" className="text-sm text-danger">{actionError}</p>}
       {/* Invites */}
       {owner && <section>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
@@ -118,7 +139,7 @@ function MembersTab() {
                   <div className="text-[15px] font-medium">{m.name}{m.id === ME && <span className="text-label3"> (you)</span>}</div>
                   <div className="text-[13px] text-label2"><Mono>@{m.handle}</Mono> · joined {m.joined}</div>
                 </div>
-                {m.role === 'Owner' || !owner ? <span className="text-[13px] text-label2">{m.role}</span>
+                {m.role === 'Owner' || !owner || s.live ? <span className="text-[13px] text-label2">{m.role}</span>
                   : <div className="w-[116px]"><Select label={`Role for ${m.name}`} value={m.role} onChange={(r) => setRole(m.id, r)} options={['Admin', 'Member'] as Role[]} /></div>}
               </div>
             ))}
@@ -134,7 +155,7 @@ function MembersTab() {
                   <tr key={m.id}>
                     <td className="h-16 pl-5"><span className="flex items-center gap-3"><Avatar id={m.id} size={32} presence /><span className="font-medium">{m.name}{m.id === ME && <span className="font-normal text-label3"> (you)</span>}</span></span></td>
                     <td><Mono className="text-[13px] text-label2">@{m.handle}</Mono></td>
-                    <td>{m.role === 'Owner' || !owner ? <span className="inline-flex h-9 items-center px-3 text-label2">{m.role}</span>
+                    <td>{m.role === 'Owner' || !owner || s.live ? <span className="inline-flex h-9 items-center px-3 text-label2">{m.role}</span>
                       : <div className="w-[124px]"><Select size="sm" label={`Role for ${m.name}`} value={m.role} onChange={(r) => setRole(m.id, r)} options={['Admin', 'Member'] as Role[]} /></div>}</td>
                     {desktop && <td className="text-label2">{m.joined}</td>}
                     <td className="pr-5 text-right">{owner && m.role !== 'Owner' && <button onClick={() => setRemoving(m)} aria-label={`Remove ${m.name}`} className="press inline-flex h-9 w-9 items-center justify-center rounded-full text-label3 hover:bg-danger/12 hover:text-danger"><Trash2 className="h-4 w-4" /></button>}</td>
@@ -148,7 +169,7 @@ function MembersTab() {
 
       <InviteModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <Modal open={!!removing} onClose={() => setRemoving(null)} title={`Remove ${removing?.first}?`} width={400}
-        footer={<><Button variant="ghost" onClick={() => setRemoving(null)}>Cancel</Button><Button className="!bg-danger !text-white" onClick={() => { s.setMembers((ms) => ms.filter((m) => m.id !== removing!.id)); s.toast(`${removing!.first} removed`, 'info'); setRemoving(null) }}>Remove</Button></>}>
+        footer={<><Button variant="ghost" disabled={busy} onClick={() => setRemoving(null)}>Cancel</Button><Button disabled={busy} className="!bg-danger !text-white" onClick={() => { void remove() }}>{busy ? 'Removing…' : 'Remove'}</Button></>}>
         <p className="text-[15px] text-label2">{removing?.name} loses access to Devug Team right away. Their tasks stay assigned so nothing gets lost.</p>
       </Modal>
     </div>
@@ -160,17 +181,27 @@ function InviteModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   const [name, setName] = useState('')
   const [role, setRole] = useState<'Admin' | 'Member'>('Member')
   const [code, setCode] = useState<string | null>(null)
-  const reset = () => { setName(''); setRole('Member'); setCode(null) }
-  const close = () => { onClose(); setTimeout(reset, 300) }
-  const generate = () => {
-    if (!name.trim() || !s.throttle()) return
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const reset = () => { setName(''); setRole('Member'); setCode(null); setError('') }
+  const close = () => { if (busy) return; onClose(); setTimeout(reset, 300) }
+  const generate = async () => {
+    if (!name.trim() || busy || !s.throttle()) return
+    if (s.live) {
+      setBusy(true); setError('')
+      try { const result = await s.createInvite({ kind: 'workspace', name: name.trim(), maxUses: 1, hours: 48 }); setCode(result.code) }
+      catch (error) { setError(error instanceof Error ? error.message : 'Could not generate invite.') }
+      finally { setBusy(false) }
+      return
+    }
     const c = String(Math.floor(100000 + Math.random() * 900000))
     s.setInvites((xs) => [{ id: `i${Date.now()}`, name: name.trim(), code: c, role, status: 'Pending', expires: 'in 48h' }, ...xs])
     setCode(c)
   }
   return (
     <Modal open={open} onClose={close} title={code ? `Invite for ${name}` : 'Invite member'} width={440}
-      footer={code ? <Button variant="primary" onClick={close}>Done</Button> : <><Button variant="ghost" onClick={close}>Cancel</Button><Button variant="primary" disabled={!name.trim()} onClick={generate}>Generate code</Button></>}>
+      footer={code ? <Button variant="primary" onClick={close}>Done</Button> : <><Button variant="ghost" disabled={busy} onClick={close}>Cancel</Button><Button variant="primary" disabled={!name.trim() || busy} onClick={() => { void generate() }}>{busy ? 'Generating…' : 'Generate code'}</Button></>}>
+      {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
       {code ? (
         <div className="py-2 text-center">
           <p className="text-[14px] text-label2">Share this code with {name}. They'll join as {role}.</p>
@@ -182,15 +213,15 @@ function InviteModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           </motion.div>
           <div className="flex justify-center gap-2">
             <Button variant="primary" onClick={() => s.copy(code)}><Copy className="h-4 w-4" /> Copy code</Button>
-            <Button onClick={() => s.copy(`https://devug.app/join?code=${code}`, 'Link copied')}><Link2 className="h-4 w-4" /> Copy link</Button>
+            <Button onClick={() => s.copy(inviteLink(code), 'Link copied')}><Link2 className="h-4 w-4" /> Copy link</Button>
           </div>
           <p className="mt-5 text-[13px] text-label3">Expires in 48h · single use</p>
         </div>
       ) : (
         <div className="space-y-4">
           <Field label="Name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && generate()} placeholder="e.g. Ken" /></Field>
-          <Field label="Role" hint={role === 'Admin' ? 'Admins can manage tasks, integrations and invites.' : 'Members can work on tasks, prompts and daily updates.'}>
-            <Segmented id="inv-role" options={['Member', 'Admin'] as const} value={role} onChange={setRole} className="w-full" />
+          <Field label="Role" hint={s.live ? 'Mike-Rp is the only owner/admin. Invitees join as Members.' : role === 'Admin' ? 'Admins can manage tasks, integrations and invites.' : 'Members can work on tasks, prompts and daily updates.'}>
+            {s.live ? <p className="text-sm text-label2">Member</p> : <Segmented id="inv-role" options={['Member', 'Admin'] as const} value={role} onChange={setRole} className="w-full" />}
           </Field>
         </div>
       )}

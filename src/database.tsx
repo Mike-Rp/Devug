@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { setWorkspaceIdentity, type Member } from './data'
+import { setWorkspaceIdentity } from './data'
 import { databaseConfigError, databaseConfigured, supabase } from './lib/supabase'
 import { readWorkspace, type WorkspaceDocument } from './lib/workspace'
 import { WorkspaceWriter } from './lib/workspace-writer'
+import { PENDING_PROJECT_INVITE, PENDING_WORKSPACE_INVITE, teamRpc, workspaceChanges, type InviteCheck } from './lib/team'
 
 interface DatabaseContext {
   live: boolean
@@ -13,11 +14,14 @@ interface DatabaseContext {
   recovery: boolean
   finishRecovery: () => void
   signOut: () => Promise<void>
+  access: 'owner' | 'member' | 'invite_required' | null
+  accessNotice: string
+  reload: () => void
 }
 const Context = createContext<DatabaseContext | null>(null)
 const previewDatabase: DatabaseContext = {
   live: false, session: null, initial: null, writer: null, recovery: false,
-  finishRecovery: () => {}, signOut: async () => {},
+  finishRecovery: () => {}, signOut: async () => {}, access: null, accessNotice: '', reload: () => {},
 }
 
 /** Public product preview: no account data is loaded and no database writer exists. */
@@ -39,12 +43,16 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const [recovery, setRecovery] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [access, setAccess] = useState<DatabaseContext['access']>(null)
+  const [accessNotice, setAccessNotice] = useState('')
   const [, redraw] = useState(0)
   const writerRef = useRef<WorkspaceWriter<WorkspaceDocument> | null>(null)
   const userId = session?.user.id
 
   useEffect(() => {
     if (!supabase) return
+    const projectCode = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('projectCode')
+    if (projectCode && /^[0-9]{6}$/.test(projectCode)) sessionStorage.setItem(PENDING_PROJECT_INVITE, projectCode)
     let active = true
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, value) => {
       if (!active) return
@@ -61,13 +69,40 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!supabase || !userId) { setInitial(null); setLoadedFor(''); return }
+    if (!supabase || !userId) { setInitial(null); setLoadedFor(''); setAccess(null); setAccessNotice(''); return }
     const client = supabase
     let active = true
     setError('')
     setInitial(null)
     setLoadedFor('')
     void (async () => {
+      let permission = await teamRpc<{ state: 'owner' | 'member' | 'invite_required'; owner_id?: string }>('devug_access')
+      const pending = sessionStorage.getItem(PENDING_WORKSPACE_INVITE)
+      if (permission.state === 'invite_required' && pending) {
+        const redeemed = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: pending, p_kind: 'workspace' })
+        sessionStorage.removeItem(PENDING_WORKSPACE_INVITE)
+        if (redeemed.status === 'joined' || redeemed.status === 'already_member') permission = await teamRpc('devug_access')
+        else if (active) setAccessNotice(redeemed.status === 'locked' ? 'Too many attempts. Please wait 15 minutes before trying again.' : 'That invitation is invalid, expired, revoked, or already used. Ask Mike-Rp for a new code.')
+      }
+      if (!active) return
+      if (new URLSearchParams(window.location.search).get('auth') === 'callback') {
+        const callbackUrl = new URL(window.location.href)
+        callbackUrl.searchParams.delete('auth')
+        window.history.replaceState(null, '', callbackUrl)
+        window.location.hash = '/home'
+      }
+      setAccess(permission.state)
+      if (permission.state === 'invite_required') { setLoadedFor(userId); return }
+      sessionStorage.removeItem(PENDING_WORKSPACE_INVITE)
+      const projectCode = sessionStorage.getItem(PENDING_PROJECT_INVITE)
+      if (projectCode) {
+        const result = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: projectCode, p_kind: 'project' })
+        sessionStorage.removeItem(PENDING_PROJECT_INVITE)
+        if ((result.status === 'joined' || result.status === 'already_member') && result.project) {
+          sessionStorage.setItem('devug.current-project', result.project.id)
+          window.location.hash = `/open/${encodeURIComponent(result.project.id)}`
+        } else if (active) setAccessNotice('That project code is invalid, expired, or already used. Ask Mike-Rp for a new one.')
+      }
       const { data, error: loadError } = await client.rpc('load_devug_workspace')
       if (loadError) throw loadError
       const row = data?.[0]
@@ -75,25 +110,20 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       const original = readWorkspace(row.document)
       const { data: { user }, error: userError } = await client.auth.getUser()
       if (userError || !user || user.id !== userId) throw new Error('Your session changed. Sign in again.')
-      const name = (typeof user.user_metadata.name === 'string' ? user.user_metadata.name : user.email?.split('@')[0]) || 'You'
-      const me: Member = {
-        id: userId, name, first: name.split(' ')[0], handle: name.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32) || 'you',
-        role: 'Owner', joined: new Date(user.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        color: '#0A84FF', online: true,
-      }
-      // Accounts start empty. Demo identities never become real accounts.
-      const document = { ...original, members: [me] }
+      const me = original.members.find(member => member.id === userId)
+      if (!me || !permission.owner_id) throw new Error('Your workspace membership could not be verified.')
       if (!active) return
-      setWorkspaceIdentity(me)
+      setWorkspaceIdentity(me, permission.owner_id, original.members)
+      let baseline = original
       writerRef.current = new WorkspaceWriter(original, row.revision, async (value, revision) => {
-        const { data: next, error: saveError } = await client.rpc('save_devug_workspace', {
-          p_owner_id: userId, p_document: value, p_revision: revision,
-        })
-        if (saveError) throw new Error(saveError.message)
+        const changes = workspaceChanges(baseline, value)
+        if (!changes.length) { baseline = value; return revision }
+        const next = await teamRpc<number>('apply_devug_changes', { p_changes: changes })
         if (!Number.isSafeInteger(next)) throw new Error('The database did not confirm this save.')
+        baseline = value
         return next
       }, () => { if (active) redraw((n) => n + 1) })
-      setInitial(document)
+      setInitial(original)
       setLoadedFor(userId)
     })().catch((cause) => {
       if (!active) return
@@ -117,12 +147,12 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   }
   if (databaseConfigured && error) return (
     <DatabaseMessage title="Database setup or connection needs attention" message={error}>
-      <p className="mt-4 text-sm text-label2">If this is your first connection, run <code>supabase/migrations/202612100001_workspace_storage.sql</code> in the Supabase SQL Editor.</p>
+      <p className="mt-4 text-sm text-label2">Check that both migrations in <code>supabase/migrations</code> have been applied. Workspace ownership must be claimed by signing in with the Mike-Rp GitHub account.</p>
       <button className="mt-5 rounded-lg bg-accent px-4 py-2 text-white" onClick={() => { setError(''); setAttempt((n) => n + 1) }}>Try again</button>
       {session && <button className="ml-4 text-sm text-label2" onClick={() => { void signOut().catch(() => setError('Could not sign out. Try again.')) }}>Sign out</button>}
     </DatabaseMessage>
   )
-  return <Context.Provider value={{ live: databaseConfigured, session, initial, writer: loadedFor === userId ? writerRef.current : null, recovery, finishRecovery: () => setRecovery(false), signOut }}>{children}</Context.Provider>
+  return <Context.Provider value={{ live: databaseConfigured, session, initial, writer: loadedFor === userId ? writerRef.current : null, recovery, finishRecovery: () => setRecovery(false), signOut, access, accessNotice, reload: () => setAttempt(value => value + 1) }}>{children}</Context.Provider>
 }
 
 function DatabaseMessage({ title, message, children }: { title: string; message: string; children?: ReactNode }) {

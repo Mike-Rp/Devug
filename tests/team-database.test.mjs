@@ -1,0 +1,116 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { PGlite } from '@electric-sql/pglite'
+
+const owner = '11111111-1111-4111-8111-111111111111'
+const member = '22222222-2222-4222-8222-222222222222'
+const stranger = '33333333-3333-4333-8333-333333333333'
+
+test('the real team requires invites, pins Mike-Rp ownership, and enforces project/private record access', async () => {
+  const db = new PGlite()
+  const actor = async (id, role = 'authenticated') => db.exec(`reset role; set role ${role}; set request.jwt.claim.sub='${id}'; set request.headers='{"x-forwarded-for":"${id || 'anonymous-test'}"}'`)
+  const rpc = async (name, args = []) => (await db.query(`select public.${name}(${args.map((_, i) => `$${i + 1}`).join(',')}) as result`, args)).rows[0].result
+  const load = async () => (await db.query('select * from public.load_devug_workspace()')).rows[0]
+  const change = async (collection, id, before, after) => rpc('apply_devug_changes', [JSON.stringify([{ collection, id, before, after }])])
+  try {
+    await db.exec(`create role anon; create role authenticated; create schema auth;
+      create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}',email_confirmed_at timestamptz default now());
+      create table auth.identities(user_id uuid references auth.users(id),provider text,identity_data jsonb);
+      insert into auth.users(id,raw_user_meta_data) values ('${owner}','{"name":"Mike","user_name":"Mike-Rp"}'),('${member}','{"name":"Lia"}'),('${stranger}','{"name":"Intruder","role":"Owner","user_name":"Mike-Rp","sub":"229563193"}');
+      insert into auth.identities values('${owner}','github','{"sub":"229563193"}'),('${stranger}','github','{"sub":"999999999"}');
+      create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      grant usage on schema auth,public to anon,authenticated;
+      grant execute on function auth.uid() to anon,authenticated;`)
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql']) {
+      await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
+    }
+    await actor(stranger)
+    assert.equal((await rpc('devug_access')).state, 'invite_required')
+    await assert.rejects(load(), /invitation is required/)
+    await actor(owner)
+    assert.equal((await rpc('devug_access')).state, 'owner')
+    await actor(stranger)
+    assert.equal((await rpc('devug_access')).state, 'invite_required')
+    await assert.rejects(rpc('create_devug_invite', ['workspace', 'Fake', null, 1, 48]), /invitation is required/)
+    await actor(owner)
+    const invitation = await rpc('create_devug_invite', ['workspace', 'Lia', null, 1, 48])
+    assert.match(invitation.code, /^\d{6}$/)
+    assert.notEqual(invitation.invite.code, invitation.code)
+    await actor('', 'anon')
+    assert.equal((await rpc('inspect_devug_invite', [invitation.code])).status, 'valid')
+    await assert.rejects(db.query('select * from public.devug_team_invites'), /permission denied/)
+    await assert.rejects(load(), /permission denied/)
+    await actor(member)
+    assert.equal((await rpc('redeem_devug_invite', [invitation.code, 'workspace'])).status, 'joined')
+    assert.equal((await rpc('devug_access')).state, 'member')
+    assert.equal((await load()).document.members.filter(m => m.role === 'Owner').length, 1)
+    await assert.rejects(rpc('create_devug_invite', ['workspace', 'Escalate', null, 1, 48]), /Only Mike-Rp/)
+    await actor(stranger)
+    assert.notEqual((await rpc('redeem_devug_invite', [invitation.code, 'workspace'])).status, 'joined')
+    await actor(owner)
+    const project = { id: 'web', name: 'Devug Web', prefix: 'DVG', members: [owner], joined: {}, progress: 0, milestone: '', repo: '', color: '#0A84FF' }
+    const lockedProject = { ...project, id: 'private', name: 'Owner only', prefix: 'OWN' }
+    await change('projects', 'web', null, project)
+    await change('projects', 'private', null, lockedProject)
+    const task = { id: 'DVG-1', project: 'web', title: 'First task', reporter: owner, status: 'To Do', type: 'Feature', priority: 'Medium', due: '', description: '', comments: [], activity: [], commits: [] }
+    await change('tasks', task.id, null, task)
+    const privatePrompt = { id: 'secret', author: owner, title: 'Private', visibility: 'Private', versions: [], tags: [] }
+    await change('prompts', 'secret', null, privatePrompt)
+    await actor(member)
+    assert.deepEqual((await load()).document.projects, [])
+    await assert.rejects(change('tasks', task.id, task, { ...task, title: 'Forbidden' }), /access denied/)
+    await actor(owner)
+    const projectInvite = await rpc('create_devug_invite', ['project', 'Web access', 'web', 5, 48])
+    await actor(member)
+    assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'joined')
+    const visible = (await load()).document
+    assert.deepEqual(visible.projects.map(p => p.id), ['web'])
+    assert.equal(visible.tasks.length, 1)
+    assert.deepEqual(visible.prompts, [])
+    await assert.rejects(change('projects', 'web', visible.projects[0], { ...visible.projects[0], members: [member] }), /Only Mike-Rp/)
+    await change('tasks', task.id, task, { ...task, status: 'In Progress' })
+    await assert.rejects(change('tasks', task.id, task, { ...task, title: 'Stale edit' }), /changed in another session/)
+    await assert.rejects(change('tasks', task.id, { ...task, status: 'In Progress' }, { ...task, status: 'Done', comments: [{ id: 'spoof', author: owner, text: 'Fake' }] }), /impersonate/)
+    const memberPrivate = { ...privatePrompt, id: 'member-secret', author: member }
+    await change('prompts', memberPrivate.id, null, memberPrivate)
+    const sharedPrompt = { ...privatePrompt, id: 'shared', author: member, visibility: 'Project', project: 'web' }
+    await change('prompts', sharedPrompt.id, null, sharedPrompt)
+    assert.equal((await rpc('vote_devug_prompt', ['shared', true])).upvotes, 1)
+    assert.equal((await rpc('vote_devug_prompt', ['shared', true])).upvotes, 1, 'repeated votes are idempotent')
+    await assert.rejects(rpc('vote_devug_prompt', ['secret', true]), /access denied/)
+    await assert.rejects(rpc('save_devug_workspace', [member, '{}', 0]), /permission denied/)
+    await actor(owner)
+    assert.deepEqual((await load()).document.prompts.map(p => p.id).sort(), ['secret', 'shared'])
+    // A stale document revision may still save an unchanged individual record.
+    await change('tasks', task.id, { ...task, status: 'In Progress' }, { ...task, status: 'Review' })
+    await change('prompts', privatePrompt.id, privatePrompt, { ...privatePrompt, title: 'Independent edit' })
+    assert.equal((await load()).document.tasks[0].status, 'Review')
+    await assert.rejects(rpc('remove_devug_member', [owner]), /sole owner/)
+    const revoked = await rpc('create_devug_invite', ['workspace', 'Revoked', null, 1, 48])
+    await rpc('revoke_devug_invite', [revoked.invite.id])
+    await actor('', 'anon')
+    assert.equal((await rpc('inspect_devug_invite', [revoked.code])).status, 'invalid')
+    await actor(owner)
+    const expired = await rpc('create_devug_invite', ['workspace', 'Expired', null, 1, 48])
+    await db.exec(`reset role; update public.devug_team_invites set expires_at=now()-interval '1 second' where id='${expired.invite.id}'`)
+    await actor('', 'anon')
+    assert.equal((await rpc('inspect_devug_invite', [expired.code])).status, 'expired')
+    await actor(owner)
+    const activeCodes = []
+    for (let index = 0; index < 10; index++) activeCodes.push(await rpc('create_devug_invite', ['workspace', `Member ${index}`, null, 1, 48]))
+    await assert.rejects(rpc('create_devug_invite', ['workspace', 'Eleventh', null, 1, 48]), /10 active/)
+    await rpc('revoke_devug_invite', [activeCodes[0].invite.id])
+    assert.match((await rpc('create_devug_invite', ['workspace', 'Replacement', null, 1, 48])).code, /^\d{6}$/)
+    await rpc('remove_devug_member', [member])
+    await actor(member)
+    await assert.rejects(load(), /invitation is required/)
+    await actor('', 'anon')
+    await db.exec("set request.headers='{" + '"x-forwarded-for":"rate-limit-test"' + "}'")
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const result = await rpc('inspect_devug_invite', ['not-a-code'])
+      assert.equal(result.status, attempt === 3 ? 'locked' : 'invalid')
+    }
+    assert.equal((await rpc('inspect_devug_invite', [expired.code])).status, 'locked')
+  } finally { await db.close() }
+})

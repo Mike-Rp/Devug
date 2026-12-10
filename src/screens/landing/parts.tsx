@@ -105,8 +105,7 @@ const SCRAMBLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/<>{}'
 
 /** Primary CTA: on hover the label decodes (300ms) and an arrow slides in. */
 export function GithubCTA({ label = 'Sign in with GitHub', onClick, block = false, disabled = false, github = false }: { label?: string; onClick?: () => void; block?: boolean; disabled?: boolean; github?: boolean }) {
-  const { go, live } = useStore()
-  if (live && !github) label = 'Sign in'
+  const { go } = useStore()
   const rm = useReducedMotion()
   const target = label.toUpperCase()
   const [text, setText] = useState(target)
@@ -126,7 +125,7 @@ export function GithubCTA({ label = 'Sign in with GitHub', onClick, block = fals
   return (
     <button type="button" onClick={onClick ?? (() => go('login'))} onMouseEnter={scramble} onFocus={scramble} aria-label={label} disabled={disabled}
       className={cx(btnBase, 'bg-white text-black hover:bg-[#e8e8ea] disabled:opacity-60', block && 'h-11 !w-full max-md:h-12')}>
-      {(!live || github) && <GithubIcon className="h-3.5 w-3.5" />}
+      <GithubIcon className="h-3.5 w-3.5" />
       <span aria-hidden>{text}</span>
       <span aria-hidden className="-ml-2 inline-flex max-w-0 -translate-x-1 overflow-hidden opacity-0 transition-[max-width,opacity,transform,margin] duration-200 ease-out group-hover:ml-0 group-hover:max-w-4 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:ml-0 group-focus-visible:max-w-4 group-focus-visible:opacity-100"><ArrowRight className="h-3.5 w-3.5 shrink-0" /></span>
     </button>
@@ -135,7 +134,7 @@ export function GithubCTA({ label = 'Sign in with GitHub', onClick, block = fals
 
 /** Secondary CTA: six boxes fill with digits on hover, like a code being typed. */
 export function InviteCTA({ invite = false, onClick }: { invite?: boolean; onClick?: () => void } = {}) {
-  const { go, live } = useStore()
+  const { go } = useStore()
   const rm = useReducedMotion()
   const [digits, setDigits] = useState<string[]>(Array(6).fill(''))
   const timers = useRef<number[]>([])
@@ -149,10 +148,10 @@ export function InviteCTA({ invite = false, onClick }: { invite?: boolean; onCli
   const reset = () => { clear(); setDigits(Array(6).fill('')) }
   useEffect(() => clear, [])
   return (
-    <button type="button" onClick={onClick ?? (() => go('join'))} onMouseEnter={type} onMouseLeave={reset} onFocus={type} onBlur={reset} aria-label={live && !invite ? 'Create your workspace' : 'Have an invite code? Join your team'}
+    <button type="button" onClick={onClick ?? (() => go('join'))} onMouseEnter={type} onMouseLeave={reset} onFocus={type} onBlur={reset} aria-label="Have an invite code? Join your team"
       className={cx(btnBase, 'border border-white/[0.16] text-label hover:border-white/30 hover:bg-white/[0.03]')}>
-      <span aria-hidden>{live && !invite ? 'Create workspace' : 'Invite code'}</span>
-      <span aria-hidden className={live && !invite ? 'hidden' : 'flex gap-[3px]'}>
+      <span aria-hidden>Invite code</span>
+      <span aria-hidden className="flex gap-[3px]">
         {digits.map((d, i) => (
           <span key={i} className={cx('flex h-[15px] w-[11px] items-center justify-center rounded-[2px] border text-[10px] leading-none transition-colors duration-100', d ? 'border-white/40 text-label' : 'border-white/25')}>
             {d && <motion.span initial={rm ? false : { y: -4, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.14, ease: 'easeOut' }}>{d}</motion.span>}

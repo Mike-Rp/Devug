@@ -21,7 +21,7 @@ export default function Vault() {
 
   const upvote = (id: string) => {
     if (!s.throttle()) return
-    s.setPrompts((ps) => ps.map((x) => (x.id === id ? { ...x, upvoted: !x.upvoted, upvotes: x.upvotes + (x.upvoted ? -1 : 1) } : x)))
+    void s.votePrompt(id)
   }
 
   return (

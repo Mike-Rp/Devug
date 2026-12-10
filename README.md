@@ -4,9 +4,9 @@ A workspace UI for small developer teams, built with React 19, TypeScript, Vite,
 
 ## Current status
 
-With Supabase configured, this release provides real email/password authentication and a private saved workspace per account. Projects, tasks/bugs, comments, prompts/versions, and daily check-ins are loaded from PostgreSQL and saved automatically. New accounts start empty.
+With Supabase configured, Devug is one invite-only team workspace. **Mike-Rp is the sole owner/admin**, verified against GitHub account ID `229563193` in Supabase's identity records. All other users join as Members with owner-issued workspace invitations. Signing in alone does not grant workspace access.
 
-Team membership, invite-code redemption, and GitHub/Discord/Telegram integrations are not implemented yet. Their demo controls are hidden or disabled in connected mode. The landing page still includes product previews of planned features. Without Supabase environment variables, the original sample-data demo remains available.
+GitHub OAuth and email/password sign-in use Supabase Auth. Workspace invitations and project codes are separate, backed by PostgreSQL, with server-enforced expiry, redemption limits, revocation and attempt limits. Projects, tasks/bugs, comments, prompts/versions and daily updates save automatically. GitHub repository sync/webhooks, Discord and Telegram integrations remain future work. Without Supabase environment variables, the original sample-data demo remains available.
 
 ## Local development
 
@@ -51,24 +51,28 @@ Vercel documentation: https://vercel.com/docs/frameworks/frontend/vite
 
 ## Supabase setup
 
-1. On a new Supabase project, run `supabase/migrations/202612100001_workspace_storage.sql` once in the SQL Editor. The migration creates `devug_workspaces`, enables row-level security, and adds authenticated load/save functions. It has already been applied to the project used for this setup.
-2. In Supabase Authentication → URL Configuration, set Site URL to your deployed Vercel URL. Add your deployed origin and `http://localhost:8443/` to the allowed redirect URLs if using email confirmation or password recovery. Add preview origins separately when testing preview deployments.
+1. On a new Supabase project, run the two SQL files in `supabase/migrations` once, in filename order. Both have been applied to the configured Devug project. The second migration replaces personal-workspace access with owner-controlled team access and disables the old whole-document save RPC. Existing personal documents are preserved; only the verified owner's document becomes the team's backing document.
+2. In Supabase Authentication → URL Configuration, set Site URL to `https://devug.vercel.app`. Allow `https://devug.vercel.app/`, `https://devug.vercel.app/?auth=callback`, `http://localhost:8443/`, and `http://localhost:8443/?auth=callback` as redirect URLs. Add preview origins separately when testing preview deployments.
 3. Email/password authentication must be enabled. Keep email confirmation enabled; configure your email delivery before inviting real users.
 4. Run `pnpm db:check` locally to check connection and migration availability without printing environment values.
-5. Open the app, create an account, confirm its email, and sign in. Create a project and a task. Wait for “Saved to database”, then refresh to verify persistence.
+5. Create a GitHub OAuth App at https://github.com/settings/developers. Set homepage to `https://devug.vercel.app` and callback to `https://mhaarlhztajvvzylfxtq.supabase.co/auth/v1/callback`. Enter the Client ID and Client Secret directly in Supabase Authentication → Sign In / Providers → GitHub, enable the provider and save. The OAuth secret belongs in Supabase, never in this repository or a `VITE_` variable.
+6. Sign in with the **Mike-Rp GitHub account first** to claim ownership. In Settings → Members, generate a workspace invitation. A recipient enters that code before creating an account or continuing with GitHub. Workspace invitations are single-use, expire in 48 hours and are limited to 10 active invitations. Only the owner can generate or revoke codes and remove members.
+7. Create a project and add existing team members, or generate a separate project code (1, 5 or 10 uses; 24 hours, 48 hours or 7 days). Joining the workspace does not automatically grant project access. Wait for “Saved to database”, then refresh to verify persistence.
 
-Supabase owns authentication and password storage. App data is isolated by `auth.uid()`: anonymous requests cannot call the storage functions, and authenticated users can only read/write their own workspace. The prototype “View as” switcher is unavailable in connected mode.
+Supabase owns authentication and password storage. Table access is revoked for application users and row-level security is enabled. Security-definer RPCs verify the actual signed-in user, active membership and project access for every read/write. The owner sees every project; Members see only their projects. Private prompts remain visible only to their authors, including when the owner loads the workspace. The prototype “View as” switcher is unavailable in connected mode. Uninvited Supabase identities have no app data access.
 
 ## Storage and failure handling
 
-This first database stage stores each private workspace as a versioned JSONB document, capped at 2 MiB, preserving the exported app's existing data types. Saves are serialized and compare the database revision before updating. Stale writes are rejected rather than overwriting a newer tab's changes. This is not collaborative real-time editing: reload to see changes saved from another tab or device.
+Team content is stored in the owner's versioned JSONB document, capped at 2 MiB. Memberships, hashed invitation codes, redemptions, rate limits and prompt votes use separate tables. Reads return only authorized records. Saves submit changed records with their previous values; the server authorizes and compares each record under a transaction lock. Edits to unrelated records merge, while conflicting edits to the same record are rejected. This is not real-time editing: reload to see teammates' newly saved changes and memberships.
+
+Raw invitation codes appear only when created; save or copy them then. Stored metadata contains only masked codes. Four incorrect attempts lock a caller for 15 minutes; a workspace-wide validation ceiling limits attempts across rotating sessions. Code validation does not reserve an invitation: redemption atomically rechecks it after authentication.
 
 If saving fails, the app pauses automatic writes and displays an error. Retry after reconnecting. For a revision conflict, export unsaved data before reloading the saved version. The export is a manual backup; automatic import/merge is not implemented. Signing out waits for pending saves. A page-close warning appears while changes are unsaved.
 
 Daily check-ins store a calendar date and the current UI displays today and yesterday. Older entries remain in the saved document. Task scheduling now uses the actual local calendar instead of the prototype's fixed date.
 
-`pnpm test` runs a local PostgreSQL migration/security test with PGlite and save-queue tests. It covers anonymous denial, account isolation, malformed records, stale revision rejection, queued edits during a save, and recovery after failed writes. No hosted user accounts are created by these tests.
+`pnpm test` runs both migrations in local PostgreSQL through PGlite and tests the save queue. Coverage includes owner identity spoofing, uninvited/anonymous denial, single-use/revoked/expired invitations, project restrictions, private prompts, stale edits, author impersonation, member removal, lockouts and recovery after failed writes. No hosted user accounts are created by these tests. OAuth still requires a real browser check after the GitHub provider is configured.
 
 ## Next stage
 
-Move shared team entities into relational tables with workspace/project membership policies and transactional invitation redemption before enabling team access. Add GitHub OAuth/webhooks and other integrations separately. The current private-workspace document must never be shared wholesale with teammates, because it can contain private prompts.
+Add real-time refresh, repository synchronization/webhooks and the remaining integrations separately. Consider moving content records into relational tables as data volume grows. Keep all project and private-prompt checks on the server when extending the data model.

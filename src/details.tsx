@@ -547,7 +547,7 @@ function PromptContent({ p }: { p: Prompt }) {
     s.setPrompts((ps) => ps.map((x) => (x.id === p.id ? { ...x, ...next } : x)))
     s.toast(next.visibility === 'Project' ? `Shared with ${s.projects.find((x) => x.id === next.project)?.name}` : 'Now private to you', 'info')
   }
-  const upvote = () => { if (s.throttle()) s.setPrompts((ps) => ps.map((x) => (x.id === p.id ? { ...x, upvoted: !x.upvoted, upvotes: x.upvotes + (x.upvoted ? -1 : 1) } : x))) }
+  const upvote = () => { if (s.throttle()) void s.votePrompt(p.id) }
 
   const items: PropItem[] = [
     { label: 'Author', node: <PropStatic><Avatar id={p.author} size={20} /><span className="truncate">{author?.name}</span></PropStatic> },

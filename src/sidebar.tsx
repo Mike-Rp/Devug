@@ -187,7 +187,7 @@ function ProjectList({ onPick, onNew, onJoin }: { onPick: () => void; onNew: () 
         {s.isOwner && (
           <button onClick={onNew} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><Plus className="h-4 w-4" /></span> New project</button>
         )}
-        {!s.live && !s.preview && <button onClick={onJoin} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><KeyRound className="h-4 w-4" /></span> Join with code</button>}
+        {!s.preview && <button onClick={onJoin} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><KeyRound className="h-4 w-4" /></span> Join with code</button>}
       </div>
     </>
   )

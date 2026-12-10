@@ -7,6 +7,7 @@ import { Avatar, Glyph, GithubIcon, cx } from '../ui'
 import { HeroChip, usePointerParallax } from './landing/chip'
 import { DrawnMark } from './landing/icons'
 import { Brackets, GithubCTA, GlyphField, InviteCTA, MONO_LABEL, Serif, StatusCaption, Tag } from './landing/parts'
+import type { InviteCheck } from '../lib/team'
 
 export { GithubIcon }
 
@@ -135,7 +136,7 @@ export function CommitCard() {
 }
 
 /** Join page: code digits drop in, then a new member appears in the team row. */
-function InviteCard() {
+export function InviteCard() {
   const rm = useReducedMotion()
   const [cycle, setCycle] = useState(0)
   useEffect(() => { if (rm) return; const t = setInterval(() => setCycle((c) => c + 1), 6000); return () => clearInterval(t) }, [rm])
@@ -285,7 +286,7 @@ export function Join() {
 type CodeState = 'default' | 'typing' | 'checking' | 'valid' | 'invalid' | 'expired' | 'locked'
 const LOCK_SECONDS = 14 * 60 + 32
 
-function CodeStep({ onValid }: { onValid: () => void }) {
+export function CodeStep({ onValid, verifyCode, initialCode = '' }: { onValid: (code: string) => void; verifyCode?: (code: string) => Promise<InviteCheck>; initialCode?: string }) {
   const { go } = useStore()
   const rm = useReducedMotion()
   const [digits, setDigits] = useState<string[]>(Array(6).fill(''))
@@ -295,6 +296,8 @@ function CodeStep({ onValid }: { onValid: () => void }) {
   const [lockLeft, setLockLeft] = useState(0)
   const [focus, setFocus] = useState(0)
   const refs = useRef<(HTMLInputElement | null)[]>([])
+  const request = useRef(0)
+  const [serverError, setServerError] = useState('')
   const locked = state === 'locked'
 
   useEffect(() => { const t = setTimeout(() => refs.current[0]?.focus(), 450); return () => clearTimeout(t) }, [])
@@ -307,8 +310,26 @@ function CodeStep({ onValid }: { onValid: () => void }) {
     return () => clearInterval(t)
   }, [locked])
 
-  const verify = (code: string) => {
+  const verify = async (code: string) => {
+    const sequence = ++request.current
+    setServerError('')
     setState('checking')
+    if (verifyCode) {
+      try {
+        const result = await verifyCode(code)
+        if (sequence !== request.current) return
+        if (result.status === 'valid') { setState('valid'); return }
+        if (result.status === 'expired') { setState('expired'); return }
+        setAttempts(result.remaining ?? 0)
+        setShake(value => value + 1)
+        if (result.status === 'locked') { setState('locked'); setLockLeft(result.retryAfter ?? 900); setDigits(Array(6).fill('')) }
+        else setState('invalid')
+      } catch (error) {
+        if (sequence !== request.current) return
+        setState('typing'); setServerError(error instanceof Error ? error.message : 'Could not check this code.')
+      }
+      return
+    }
     setTimeout(() => {
       if (code === VALID_CODE) { setState('valid'); navigator.vibrate?.(10); return }
       if (code === EXPIRED_CODE) { setState('expired'); return }
@@ -318,6 +339,10 @@ function CodeStep({ onValid }: { onValid: () => void }) {
       if (left <= 0) { setState('locked'); setLockLeft(LOCK_SECONDS); setDigits(Array(6).fill('')) } else setState('invalid')
     }, 450)
   }
+  useEffect(() => {
+    if (/^[0-9]{6}$/.test(initialCode)) { setDigits(initialCode.split('')); void verify(initialCode) }
+    return () => { request.current++ }
+  }, []) // The prefilled code is only consumed on entry.
   const fill = (start: number, chars: string) => {
     const next = [...digits]
     let i = start
@@ -391,13 +416,14 @@ function CodeStep({ onValid }: { onValid: () => void }) {
             {state === 'valid' && (
               <div>
                 <p className="mb-4 flex items-center gap-2 text-[15px]"><CircleCheck className="h-[18px] w-[18px] text-done" /> You're invited to <span className="font-semibold">Devug Team</span> <span className="text-label2">as Member</span></p>
-                <OutlineButton variant="solid" onClick={onValid}>Continue <ArrowRight className="h-3.5 w-3.5" /></OutlineButton>
+                <OutlineButton variant="solid" onClick={() => onValid(digits.join(''))}>Continue <ArrowRight className="h-3.5 w-3.5" /></OutlineButton>
               </div>
             )}
           </motion.div>
         </AnimatePresence>
       </Item>
-      <Item><p className="mt-2 rounded-[8px] border border-white/[0.06] px-3.5 py-3 font-mono text-[11px] leading-relaxed text-label3">Demo: <span className="text-label2">482913</span> valid · <span className="text-label2">250117</span> expired · anything else invalid (4 tries, then locked)</p></Item>
+      {serverError && <Item><p role="alert" className="mb-4 text-[13px] text-danger">{serverError}</p><button type="button" className="text-[13px] text-accent" onClick={() => { void verify(digits.join('')) }}>Try checking again</button></Item>}
+      {!verifyCode && <Item><p className="mt-2 rounded-[8px] border border-white/[0.06] px-3.5 py-3 font-mono text-[11px] leading-relaxed text-label3">Demo: <span className="text-label2">482913</span> valid · <span className="text-label2">250117</span> expired · anything else invalid (4 tries, then locked)</p></Item>}
       <Item className="mt-8 flex items-center justify-between gap-3 border-t border-white/[0.08] pt-6">
         <span className="text-[13px] text-label2">Already a member?</span>
         <button onClick={() => go('login')} className={cx('inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-white/[0.16] px-3 text-label hover:border-white/30', MONO_LABEL)}>Sign in <ArrowRight className="h-3.5 w-3.5" /></button>

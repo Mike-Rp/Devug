@@ -28,11 +28,11 @@ export let ME = 'mike'
 export let OWNER = 'mike'
 export function setMe(id: string) { ME = id }
 
-let signedInMember: Member | null = null
-export function setWorkspaceIdentity(member: Member) {
+let liveMembers: Member[] | null = null
+export function setWorkspaceIdentity(member: Member, ownerId = member.id, members: Member[] = [member]) {
   ME = member.id
-  OWNER = member.id
-  signedInMember = member
+  OWNER = ownerId
+  liveMembers = members
 }
 
 export const MEMBERS: Member[] = [
@@ -48,7 +48,7 @@ export const GUESTS: Member[] = [
   { id: 'ken', name: 'Ken Ito', first: 'Ken', handle: 'kenito', role: 'Member', joined: 'Dec 9', color: '#FF9F0A', online: true },
 ]
 
-export const memberById = (id?: string) => signedInMember?.id === id ? signedInMember : MEMBERS.find((m) => m.id === id) ?? GUESTS.find((m) => m.id === id)
+export const memberById = (id?: string) => liveMembers?.find(member => member.id === id) ?? MEMBERS.find((m) => m.id === id) ?? GUESTS.find((m) => m.id === id)
 
 export interface Project {
   id: string

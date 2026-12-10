@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DatabaseSaveStatus, useDatabase } from './database'
 import type { WorkspaceDocument } from './lib/workspace'
+import { teamRpc, type CreatedInvite, type InviteCheck, type InviteOptions } from './lib/team'
 import {
   CHECKINS, INVITES, MEMBERS, NOTIFICATIONS, OWNER, PROJECTS, PROJECT_CODES, PROMPTS, TASKS, ME, setMe,
   type CheckIn, type Invite, type Member, type Notification, type Project, type ProjectCode, type Prompt, type Status, type Task,
@@ -29,7 +30,7 @@ export const localDateKey = (date = new Date()) => `${date.getFullYear()}-${Stri
 export interface Toast { id: number; text: string; tone: 'success' | 'warn' | 'info' }
 
 function readHash(): { route: Route; param: string | null } {
-  const [r, param] = window.location.hash.replace(/^#\/?/, '').split('/') as [Route, string | undefined]
+  const [r, param] = window.location.hash.replace(/^#\/?/, '').split('?')[0].split('/') as [Route, string | undefined]
   if (r === 'task') return param ? { route: 'task', param: decodeURIComponent(param) } : { route: 'board', param: null }
   if (r === 'project' || r === 'open') return param ? { route: r, param: decodeURIComponent(param) } : { route: 'home', param: null }
   return { route: (['landing', 'login', 'join', ...APP_ROUTES] as Route[]).includes(r) ? r : 'landing', param: null }
@@ -45,7 +46,8 @@ function useStoreValue(preview = false) {
   const [taskNav, setTaskNav] = useState<string[]>([])
   const [promptNav, setPromptNav] = useState<string[]>([])
   const [viewer, setViewerState] = useState<Viewer>('mike')
-  const [projectPick, setProject] = useState('web')
+  const [projectPick, setProjectPick] = useState(() => preview ? 'web' : sessionStorage.getItem('devug.current-project') ?? 'web')
+  const setProject = useCallback((id: string) => { setProjectPick(id); if (!preview) sessionStorage.setItem('devug.current-project', id) }, [preview])
   const [projects, setProjects] = useState<Project[]>(initial?.projects ?? (live ? [] : PROJECTS))
   const [codes, setCodes] = useState<ProjectCode[]>(initial?.codes ?? (live ? [] : PROJECT_CODES))
   const [highlightProject, setHighlightProject] = useState<string | null>(null)
@@ -65,6 +67,7 @@ function useStoreValue(preview = false) {
   const [invites, setInvites] = useState<Invite[]>(initial?.invites ?? (live ? [] : INVITES))
   const [members, setMembers] = useState<Member[]>(initial?.members ?? (live ? [] : MEMBERS))
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [freshProjectInvite, setFreshProjectInvite] = useState<CreatedInvite | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [checkinOpen, setCheckinOpen] = useState(false)
   const [newTask, setNewTask] = useState<null | { status: Status; type?: import('./data').TaskType }>(null)
@@ -88,12 +91,12 @@ function useStoreValue(preview = false) {
   }, [live, database.signOut])
 
   /* ---------- Access ---------- */
-  const isOwner = viewer === 'mike' || viewer === 'fresh'
+  const isOwner = live ? database.access === 'owner' : viewer === 'mike' || viewer === 'fresh'
   // The Owner sees every project (the first-login preview starts from an empty workspace).
   const myProjects = useMemo(
-    () => projects.filter((p) => (viewer === 'fresh' ? p.fresh : viewer === 'mike' ? true : p.members.includes(ME))),
+    () => projects.filter((p) => live ? isOwner || p.members.includes(ME) : (viewer === 'fresh' ? p.fresh : viewer === 'mike' ? true : p.members.includes(ME))),
     // ME follows viewer, so viewer is the real dependency.
-    [projects, viewer],
+    [projects, viewer, live, isOwner],
   )
   const canAccess = useCallback((id?: string) => !!id && myProjects.some((p) => p.id === id), [myProjects])
   const project = canAccess(projectPick) ? projectPick : myProjects[0]?.id ?? ''
@@ -135,8 +138,18 @@ function useStoreValue(preview = false) {
   }, [])
 
   /** Join a project with a 6-digit code. */
-  const joinProject = useCallback((code: string): { ok: true; project: Project } | { ok: false; error: string } => {
-    if (live) return { ok: false, error: 'Team invitations are not enabled yet. Your workspace is private to your account.' }
+  const joinProject = useCallback(async (code: string): Promise<{ ok: true; project: Project } | { ok: false; error: string }> => {
+    if (live) {
+      try {
+        await database.writer?.flush()
+        const result = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: code, p_kind: 'project' })
+        if (result.status === 'joined' && result.project) {
+          setProject(result.project.id); window.location.hash = `/open/${encodeURIComponent(result.project.id)}`; database.reload()
+          return { ok: true, project: result.project }
+        }
+        return { ok: false, error: result.status === 'already_member' ? 'You are already in this project.' : result.status === 'locked' ? 'Too many attempts. Try again in 15 minutes.' : 'That project code is invalid or expired.' }
+      } catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Could not join this project.' } }
+    }
     const c = codes.find((x) => x.code === code && !x.revoked)
     if (!c || c.used >= c.max || c.expiresIn <= 0) return { ok: false, error: 'That code is invalid or expired.' }
     const p = projects.find((x) => x.id === c.project)!
@@ -146,22 +159,25 @@ function useStoreValue(preview = false) {
     setProject(p.id)
     flashProject(p.id)
     return { ok: true, project: p }
-  }, [codes, projects, canAccess, flashProject, live])
+  }, [codes, projects, canAccess, flashProject, live, database, setProject])
 
   const newCode = () => String(Math.floor(100000 + Math.random() * 900000))
-  const createProject = useCallback((d: { name: string; prefix: string; color: string; repo: string; members: string[]; code?: { code: string; max: number; expiresIn: number } }) => {
+  const createProject = useCallback(async (d: { name: string; prefix: string; color: string; repo: string; members: string[]; code?: { code: string; max: number; expiresIn: number } }) => {
+    if (live && !isOwner) throw new Error('Only Mike-Rp can create projects.')
     const base = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'
     const id = projects.some((p) => p.id === base) ? `${base}-${projects.length + 1}` : base
     const ids = [...new Set([OWNER, ...d.members])]
-    setProjects((ps) => [...ps, {
+    const updatedProjects: Project[] = [...projects, {
       id, name: d.name, progress: 0, milestone: 'v0.1', repo: d.repo, color: d.color, prefix: d.prefix,
       members: ids, joined: Object.fromEntries(ids.map((m) => [m, TODAY_LABEL])), fresh: viewer === 'fresh' || undefined,
-    }])
+    }]
+    setProjects(updatedProjects)
+    if (live && database.writer) { database.writer.update({ ...document, projects: updatedProjects }); await database.writer.flush() }
     if (d.code && !live) setCodes((cs) => [...cs, { id: `pc${Date.now()}`, project: id, used: 0, ...d.code! }])
     setProject(id)
     flashProject(id)
     return id
-  }, [projects, viewer, flashProject, live])
+  }, [projects, viewer, flashProject, live, isOwner, database.writer, document, setProject])
   const addProjectMembers = useCallback((pid: string, ids: string[]) => {
     setProjects((ps) => ps.map((p) => (p.id !== pid ? p : { ...p, members: [...new Set([...p.members, ...ids])], joined: { ...p.joined, ...Object.fromEntries(ids.filter((i) => !p.members.includes(i)).map((i) => [i, TODAY_LABEL])) } })))
   }, [])
@@ -169,11 +185,15 @@ function useStoreValue(preview = false) {
     setProjects((ps) => ps.map((p) => (p.id !== pid ? p : { ...p, members: p.members.filter((m) => m !== id) })))
   }, [])
   const generateCode = useCallback((pid: string, max = 5, expiresIn = 48) => {
+    if (live) throw new Error('Use server-generated invitations in connected mode.')
     const code = newCode()
     setCodes((cs) => [...cs, { id: `pc${Date.now()}`, project: pid, code, used: 0, max, expiresIn }])
     return code
-  }, [])
-  const revokeCode = useCallback((id: string) => setCodes((cs) => cs.map((c) => (c.id === id ? { ...c, revoked: true } : c))), [])
+  }, [live])
+  const revokeCode = useCallback(async (id: string) => {
+    if (live) await teamRpc('revoke_devug_invite', { p_id: id })
+    setCodes((cs) => cs.map((c) => (c.id === id ? { ...c, revoked: true } : c)))
+  }, [live])
 
   useEffect(() => {
     const on = () => { const h = readHash(); setRoute(h.route); setPageTaskId(h.param) }
@@ -304,8 +324,38 @@ function useStoreValue(preview = false) {
   }, [])
   const deleteTask = useCallback((id: string) => setTasks((ts) => ts.filter((t) => t.id !== id)), [])
 
+  const createInvite = useCallback(async (options: InviteOptions) => {
+    await database.writer?.flush()
+    const result = await teamRpc<CreatedInvite>('create_devug_invite', {
+      p_kind: options.kind, p_name: options.name ?? '', p_project: options.project ?? null,
+      p_max_uses: options.maxUses ?? 1, p_hours: options.hours ?? 48,
+    })
+    if (options.kind === 'workspace') setInvites(items => [result.invite, ...items])
+    else { setCodes(items => [result.invite, ...items]); setFreshProjectInvite(result) }
+    return result
+  }, [database.writer])
+  const revokeInvite = useCallback(async (id: string) => {
+    await teamRpc('revoke_devug_invite', { p_id: id })
+    setInvites(items => items.map(item => item.id === id ? { ...item, status: 'Revoked' } : item))
+    setCodes(items => items.map(item => item.id === id ? { ...item, revoked: true } : item))
+  }, [])
+  const removeMember = useCallback(async (id: string) => {
+    await database.writer?.flush()
+    await teamRpc('remove_devug_member', { p_user_id: id })
+    database.reload()
+  }, [database])
+  const votePrompt = useCallback(async (id: string) => {
+    const prompt = allPrompts.find(item => item.id === id)
+    if (!prompt) return
+    if (!live) { setPrompts(items => items.map(item => item.id === id ? { ...item, upvoted: !item.upvoted, upvotes: item.upvotes + (item.upvoted ? -1 : 1) } : item)); return }
+    try {
+      const vote = await teamRpc<{ upvoted: boolean; upvotes: number }>('vote_devug_prompt', { p_id: id, p_voted: !prompt.upvoted })
+      setPrompts(items => items.map(item => item.id === id ? { ...item, ...vote } : item))
+    } catch (error) { toast(error instanceof Error ? error.message : 'Could not vote on this prompt.', 'warn') }
+  }, [allPrompts, live, toast])
+
   return {
-    live, preview, document, signOut,
+    live, preview, document, signOut, createInvite, revokeInvite, removeMember, votePrompt, freshProjectInvite, setFreshProjectInvite,
     toggleDone, boardPreset, setBoardPreset, githubConnected, setGithubConnected, guideDismissed, setGuideDismissed,
     viewer, setViewer, isOwner, myProjects, canAccess, currentProject, team, visibleMembers, allTasks,
     codes, setCodes, joinProject, createProject, addProjectMembers, removeProjectMember, generateCode, revokeCode, highlightProject,

@@ -1,4 +1,5 @@
 import { MotionConfig } from 'motion/react'
+import { useEffect } from 'react'
 import { StoreProvider, useStore } from './store'
 import { Shell } from './shell'
 import { CheckinModal, CommandPalette, NewPromptModal, NewTaskModal } from './overlays'
@@ -14,17 +15,19 @@ import Vault from './screens/Vault'
 import Checkins from './screens/Checkins'
 import Settings from './screens/Settings'
 import { NotificationsPage } from './notifications'
-import { OpenProject, ProjectSettings } from './projects'
+import { FreshProjectInvite, OpenProject, ProjectSettings } from './projects'
 import { DatabaseProvider, useDatabase } from './database'
 import DatabaseAuth from './screens/DatabaseAuth'
 import DashboardPreview from './screens/landing/DashboardPreview'
+import InviteJoin from './screens/InviteJoin'
 
 function Router() {
   const { route } = useStore()
   const database = useDatabase()
   if (database.live && database.recovery) return <DatabaseAuth />
   if (route === 'landing') return <Landing />
-  if (database.live && !database.session) return <DatabaseAuth key={route} register={route === 'join'} />
+  if (database.live && !database.session) return route === 'join' ? <InviteJoin /> : <DatabaseAuth key={route} />
+  if (database.live && database.access === 'invite_required') return <InviteJoin />
   if (database.live && (route === 'login' || route === 'join')) return <DashboardEntry />
   if (route === 'login') return <Login />
   if (route === 'join') return <Join />
@@ -38,13 +41,15 @@ function Router() {
       <NewPromptModal />
       <CheckinModal />
       <CommandPalette />
+      <FreshProjectInvite />
     </>
   )
 }
 
 function DashboardEntry() {
   const { go } = useStore()
-  return <main className="flex min-h-dvh items-center justify-center bg-bg text-label"><button className="rounded-lg bg-accent px-5 py-3" onClick={() => go('home')}>Open your workspace</button></main>
+  useEffect(() => { go('home') }, [go])
+  return <main role="status" className="flex min-h-dvh items-center justify-center bg-bg text-label">Opening your workspace…</main>
 }
 
 function AccountWorkspace() {

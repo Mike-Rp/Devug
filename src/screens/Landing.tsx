@@ -18,7 +18,7 @@ const H2 = 'font-display text-[32px] leading-[1.04] font-semibold tracking-[-0.0
 /* ================= Nav ================= */
 
 function Nav() {
-  const { go, live } = useStore()
+  const { go } = useStore()
   return (
     <header className={cx('sticky top-0 z-30 border-b bg-black/80 backdrop-blur-md', RAIL)}>
       <div className={cx('mx-auto flex h-14 max-w-[1280px] items-center gap-8 px-5 md:border-x md:px-6', RAIL)}>
@@ -32,7 +32,7 @@ function Nav() {
           <a href="#faq" className="hover:text-label">FAQ</a>
         </nav>
         <div className="flex-1" />
-        <button onClick={() => go('join')} className={cx('hidden h-9 items-center text-label2 hover:text-label sm:flex', MONO_LABEL)}>{live ? 'Create workspace' : 'Invite code'}</button>
+        <button onClick={() => go('join')} className={cx('hidden h-9 items-center text-label2 hover:text-label sm:flex', MONO_LABEL)}>Invite code</button>
         <button onClick={() => go('login')} className={cx('group inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-white/[0.16] px-3 text-label hover:border-white/30', MONO_LABEL)}>
           Sign in <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
         </button>
