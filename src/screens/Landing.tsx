@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import { ReactLenis } from 'lenis/react'
+import 'lenis/dist/lenis.css'
 import { AnimatePresence, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { ArrowDown, ArrowRight } from 'lucide-react'
 import { useMedia, useStore } from '../store'
@@ -11,6 +13,7 @@ import { MockBoard } from './landing/mocks'
 import { HeroChip, usePointerParallax } from './landing/chip'
 import DecryptedText from '../components/DecryptedText'
 import TargetCursor from '../components/TargetCursor'
+import { useLandingScroll } from './landing/scroll'
 import { Band, Brackets, EASE_OUT, GithubCTA, GlyphField, InviteCTA, MONO_LABEL, RAIL, Scaled, Serif, StatusCaption, Tag, useCountUp, usePlay, useWidth } from './landing/parts'
 
 const H2 = 'font-display text-[32px] leading-[1.04] font-semibold tracking-[-0.03em] text-balance md:text-[44px]'
@@ -19,17 +22,18 @@ const H2 = 'font-display text-[32px] leading-[1.04] font-semibold tracking-[-0.0
 
 function Nav() {
   const { go } = useStore()
+  const scrollTo = useLandingScroll()
   return (
     <header className={cx('sticky top-0 z-30 border-b bg-black/80 backdrop-blur-md', RAIL)}>
       <div className={cx('mx-auto flex h-14 max-w-[1280px] items-center gap-8 px-5 md:border-x md:px-6', RAIL)}>
-        <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="flex items-center gap-2.5" aria-label="Devug, back to top">
+        <button onClick={() => scrollTo(0)} className="flex items-center gap-2.5" aria-label="Devug, back to top">
           <DrawnMark size={28} />
           <span className="text-[17px] font-semibold tracking-[-0.02em]">De<Glyph className="mx-[0.04em] inline-block h-[0.76em] w-auto" stroke={2.9} />ug</span>
         </button>
         <nav className={cx('hidden items-center gap-6 text-label2 md:flex', MONO_LABEL)}>
-          <a href="#product" className="hover:text-label">Product</a>
-          <a href="#how" className="hover:text-label">How it works</a>
-          <a href="#faq" className="hover:text-label">FAQ</a>
+          <a href="#product" onClick={event => { event.preventDefault(); scrollTo(document.getElementById('product'), -56) }} className="hover:text-label">Product</a>
+          <a href="#how" onClick={event => { event.preventDefault(); scrollTo(document.getElementById('how'), -56) }} className="hover:text-label">How it works</a>
+          <a href="#faq" onClick={event => { event.preventDefault(); scrollTo(document.getElementById('faq'), -56) }} className="hover:text-label">FAQ</a>
         </nav>
         <div className="flex-1" />
         <button onClick={() => go('join')} className={cx('hidden h-9 items-center text-label2 hover:text-label sm:flex', MONO_LABEL)}>Invite code</button>
@@ -314,6 +318,7 @@ function HowTitle() {
 
 function HowItWorks() {
   const ref = useRef<HTMLDivElement>(null)
+  const scrollTo = useLandingScroll()
   const md = useMedia('(min-width: 768px)')
   const rm = useReducedMotion()
   const [step, setStep] = useState(0)
@@ -329,7 +334,7 @@ function HowItWorks() {
     if (!el) return
     const top = el.getBoundingClientRect().top + window.scrollY
     const span = el.offsetHeight - window.innerHeight
-    window.scrollTo({ top: top + (span * (i + 0.15)) / STEPS.length, behavior: rm ? 'auto' : 'smooth' })
+    scrollTo(top + (span * (i + 0.15)) / STEPS.length)
   }
   const Illo = ISO_STEPS[step]
 
@@ -534,9 +539,10 @@ function Faq() {
 
 function Footer() {
   const { go } = useStore()
+  const scrollTo = useLandingScroll()
   const cols: [string, [string, () => void][]][] = [
     ['Product', [['Board', () => go('login')], ['Bugs', () => go('login')], ['Changelog', () => go('login')], ['Prompt Vault', () => go('login')]]],
-    ['Resources', [['How it works', () => document.getElementById('how')?.scrollIntoView()], ['Integrations', () => document.getElementById('integrations')?.scrollIntoView()], ['FAQ', () => document.getElementById('faq')?.scrollIntoView()], ['Join with code', () => go('join')]]],
+    ['Resources', [['How it works', () => scrollTo(document.getElementById('how'), -56)], ['Integrations', () => scrollTo(document.getElementById('integrations'), -56)], ['FAQ', () => scrollTo(document.getElementById('faq'), -56)], ['Join with code', () => go('join')]]],
     ['Legal', [['Privacy', () => {}], ['Terms', () => {}], ['Security', () => {}]]],
   ]
   return (
@@ -579,8 +585,10 @@ function Footer() {
 
 export default function Landing() {
   const landingRef = useRef<HTMLDivElement>(null)
+  const reducedMotion = useReducedMotion()
   return (
     <div ref={landingRef} data-landing-page className="min-h-dvh bg-black text-label">
+      {!reducedMotion && <ReactLenis root options={{ autoRaf: true, stopInertiaOnNavigate: true }} />}
       <TargetCursor
         container={landingRef}
         targetSelector="button:not(:disabled), a[href]"
