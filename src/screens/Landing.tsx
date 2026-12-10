@@ -81,17 +81,17 @@ function Hero() {
   const gy = useTransform(pointer.y, (v) => -v * 7)
   return (
     <Band className="!border-t-0">
-      <div className="relative overflow-hidden" data-glyph-host>
+      <div className="relative overflow-hidden xl:flex xl:min-h-[clamp(640px,calc(100svh-56px),820px)] xl:items-center" data-glyph-host>
         <motion.div className="pointer-events-none absolute inset-y-0 right-0 w-full md:w-[60%]" style={{ x: gx, y: gy }}>
           <GlyphField className="inset-0 h-full w-full opacity-60 md:opacity-100 [mask-image:linear-gradient(90deg,transparent,black_35%)]" />
         </motion.div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-[radial-gradient(70%_100%_at_50%_100%,rgba(10,70,170,0.30),transparent_70%)]" aria-hidden />
         {xl && (
-          <div ref={anchor} className="pointer-events-none absolute top-[56px] right-[3%]">
+          <div ref={anchor} className="pointer-events-none absolute top-1/2 right-[3%] -translate-y-1/2">
             <HeroChip size={280} pointer={pointer} />
           </div>
         )}
-        <div className="relative max-w-[760px] px-5 pt-12 pb-16 md:px-10 md:pt-16 md:pb-24 xl:pt-24">
+        <div className="relative max-w-[760px] px-5 pt-12 pb-24 md:px-10 md:pt-16 md:pb-32 xl:py-24">
           {!xl && (
             <div ref={anchor} className="-mt-4 mb-2 -ml-8 md:-ml-10">
               <HeroChip size={md ? 200 : 150} mobile={!md} pointer={pointer} />
@@ -119,7 +119,7 @@ function Hero() {
           <div className="mt-9 flex flex-col gap-2.5 sm:flex-row"><GithubCTA /><InviteCTA /></div>
         </div>
       </div>
-      <div className={cx('border-t px-5 pt-8 pb-14 md:px-10 md:pb-20', RAIL)}><HeroShot /></div>
+      <div className={cx('border-t px-5 pt-16 pb-14 md:px-10 md:pt-24 md:pb-20', RAIL)}><HeroShot /></div>
     </Band>
   )
 }
