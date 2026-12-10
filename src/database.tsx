@@ -6,6 +6,7 @@ import { readWorkspace, type WorkspaceDocument } from './lib/workspace'
 import { WorkspaceWriter } from './lib/workspace-writer'
 import { teamRpc, workspaceChanges, type InviteCheck } from './lib/team'
 import { captureInviteLink, forgetInvite, pendingInvite } from './lib/invite-context'
+import WorkspaceLoading from './components/WorkspaceLoading'
 
 interface DatabaseContext {
   live: boolean
@@ -170,7 +171,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
 
   if (databaseConfigError) return <DatabaseMessage title="Check database configuration" message={databaseConfigError} />
   if (databaseConfigured && (!authReady || (userId && loadedFor !== userId && !error))) {
-    return <DatabaseMessage title="Opening your workspace…" message="Connecting to your saved data." />
+    return <WorkspaceLoading />
   }
   if (databaseConfigured && error) return (
     <DatabaseMessage title="Database setup or connection needs attention" message={error}>

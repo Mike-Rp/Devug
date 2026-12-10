@@ -22,6 +22,7 @@ import DashboardPreview from './screens/landing/DashboardPreview'
 import InviteJoin from './screens/InviteJoin'
 import { pendingInvite } from './lib/invite-context'
 import ProfileSetup from './screens/ProfileSetup'
+import WorkspaceLoading from './components/WorkspaceLoading'
 
 function Router() {
   const { route } = useStore()
@@ -56,7 +57,7 @@ function Router() {
 function DashboardEntry() {
   const { go } = useStore()
   useEffect(() => { go('home') }, [go])
-  return <main role="status" className="flex min-h-dvh items-center justify-center bg-bg text-label">Opening your workspace…</main>
+  return <WorkspaceLoading />
 }
 
 function AccountWorkspace() {
