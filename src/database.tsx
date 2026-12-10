@@ -7,7 +7,7 @@ import { WorkspaceWriter } from './lib/workspace-writer'
 import { teamRpc, workspaceChanges, type InviteCheck } from './lib/team'
 import { captureInviteLink, forgetInvite, pendingInvite } from './lib/invite-context'
 import WorkspaceLoadingGate from './components/WorkspaceLoadingGate'
-import { WorkspaceSync } from './lib/workspace-sync'
+import { lostProjectAccess, WorkspaceSync } from './lib/workspace-sync'
 
 export interface WorkspaceSnapshot { document: WorkspaceDocument; revision: number; generation: number }
 
@@ -60,7 +60,16 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   const writerRef = useRef<WorkspaceWriter<WorkspaceDocument> | null>(null)
   const [incoming, setIncoming] = useState<WorkspaceSnapshot | null>(null)
   const adoptRef = useRef<DatabaseContext['acceptRemote']>(() => false)
+  const authorizedProjectsRef = useRef<string[]>([])
   const acceptRemote = useCallback<DatabaseContext['acceptRemote']>((snapshot, current) => adoptRef.current(snapshot, current), [])
+  const refreshAccess = useCallback(() => {
+    // Stop queued writes and hide stale project screens in the same update.
+    writerRef.current?.stop()
+    adoptRef.current = () => false
+    setIncoming(null)
+    setLoadedFor('')
+    setAttempt(value => value + 1)
+  }, [])
   const userId = session?.user.id
 
   useEffect(() => {
@@ -144,11 +153,17 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       if (!me || !permission.owner_id) throw new Error('Your workspace membership could not be verified.')
       if (!active) return
       setWorkspaceIdentity(me, permission.owner_id, original.members)
+      authorizedProjectsRef.current = original.projects.map(project => project.id)
       let baseline = original
       writerRef.current = new WorkspaceWriter(original, row.revision, async (value, revision) => {
         const changes = workspaceChanges(baseline, value)
         if (!changes.length) { baseline = value; return revision }
-        const next = await teamRpc<number>('apply_devug_changes', { p_changes: changes })
+        let next: number
+        try { next = await teamRpc<number>('apply_devug_changes', { p_changes: changes }) }
+        catch (cause) {
+          if (active && cause && typeof cause === 'object' && 'code' in cause && cause.code === '42501') refreshAccess()
+          throw cause
+        }
         if (!Number.isSafeInteger(next)) throw new Error('The database did not confirm this save.')
         baseline = value
         return next
@@ -157,6 +172,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       adoptRef.current = (snapshot, current) => {
         if (!active || writerRef.current !== writer || !writer.adoptRemote(snapshot.document, snapshot.revision, current, snapshot.generation)) return false
         baseline = snapshot.document
+        authorizedProjectsRef.current = snapshot.document.projects.map(project => project.id)
         const member = snapshot.document.members.find(item => item.id === userId)
         if (member) setWorkspaceIdentity(member, permission.owner_id!, snapshot.document.members)
         setInitial(snapshot.document)
@@ -181,7 +197,8 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
         return { admitted: permission.state !== 'invite_required', snapshot: null }
       }
       const writer = writerRef.current
-      if (!writer || writer.status !== 'saved') return { admitted: false, snapshot: null }
+      // Permission checks must continue even while a draft is pending or a save failed.
+      if (!writer) return { admitted: false, snapshot: null }
       const generation = writer.generation
       const { data, error: loadError } = await client.rpc('load_devug_workspace')
       if (loadError) throw loadError
@@ -190,10 +207,13 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       return { admitted: false, snapshot: { document: readWorkspace(row.document), revision: row.revision, generation } }
     }, result => {
       if (result.admitted) setAttempt(value => value + 1)
-      else if (result.snapshot) setIncoming(result.snapshot)
+      else if (result.snapshot) {
+        if (access === 'member' && lostProjectAccess(authorizedProjectsRef.current, result.snapshot.document.projects)) refreshAccess()
+        else setIncoming(result.snapshot)
+      }
     }, cause => {
       // Access removals must take effect even if the page is already open.
-      if (cause && typeof cause === 'object' && 'code' in cause && cause.code === '42501') setAttempt(value => value + 1)
+      if (cause && typeof cause === 'object' && 'code' in cause && cause.code === '42501') refreshAccess()
       // Temporary connection failures retry on the next interval or reconnect.
     })
     const refresh = () => { if (!document.hidden && navigator.onLine) void sync.refresh() }
@@ -209,7 +229,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [userId, loadedFor, attempt, access])
+  }, [userId, loadedFor, attempt, access, refreshAccess])
 
   const signOut = useCallback(async () => {
     if (!supabase) return

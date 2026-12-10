@@ -1,4 +1,9 @@
 /** Coalesce background reads and discard responses after a session is closed. */
+export function lostProjectAccess(previous: readonly string[], projects: readonly { id: string }[]): boolean {
+  const allowed = new Set(projects.map(project => project.id))
+  return previous.some(id => !allowed.has(id))
+}
+
 export class WorkspaceSync<T> {
   private running: Promise<void> | null = null
   private stopped = false

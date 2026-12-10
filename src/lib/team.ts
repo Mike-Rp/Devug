@@ -10,7 +10,7 @@ export { PENDING_WORKSPACE_INVITE, PENDING_PROJECT_INVITE } from './invite-conte
 export async function teamRpc<T>(name: string, parameters?: Record<string, unknown>): Promise<T> {
   if (!supabase) throw new Error('Database connection is not configured.')
   const { data, error } = await supabase.rpc(name, parameters)
-  if (error) throw new Error(error.message)
+  if (error) throw Object.assign(new Error(error.message), { code: error.code })
   return data as T
 }
 

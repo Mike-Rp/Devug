@@ -134,6 +134,8 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await change('projects', 'web', beforeRemoval, { ...beforeRemoval, members: beforeRemoval.members.filter(id => id !== member) })
     await actor(member)
     assert.deepEqual((await load()).document.projects, [], 'signing in alone does not undo removal')
+    await assert.rejects(change('tasks', 'DVG-REMOVED', null, { ...task, id: 'DVG-REMOVED', reporter: member }), /access denied/, 'a removed member cannot create a task from a stale board')
+    await assert.rejects(change('tasks', task.id, { ...task, status: 'Review' }, { ...task, status: 'Done' }), /access denied/, 'a removed member cannot edit an existing task')
     assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'joined')
     assert.deepEqual((await load()).document.projects.map(p => p.id), ['web'])
     assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'already_member')
