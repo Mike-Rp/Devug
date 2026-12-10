@@ -33,7 +33,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -126,6 +126,12 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     assert.deepEqual(visible.prompts, [])
     await assert.rejects(change('projects', 'web', visible.projects[0], { ...visible.projects[0], members: [member] }), /Only Mike-Rp/)
     await change('tasks', task.id, task, { ...task, status: 'In Progress' })
+    const authoredTask = { ...task, id: 'DVG-LIVE', reporter: member, activity: [{ id: 'created', who: member, text: 'created task', when: 'just now' }] }
+    await change('tasks', authoredTask.id, null, authoredTask)
+    await actor(owner)
+    await change('tasks', authoredTask.id, authoredTask, { ...authoredTask, status: 'In Progress', activity: [...authoredTask.activity, { id: 'moved', who: owner, text: 'changed status', when: 'just now' }] })
+    await actor(member)
+    assert.equal((await load()).document.tasks.find(t => t.id === authoredTask.id).status, 'In Progress', 'an edit with existing activity reaches another account')
     await assert.rejects(change('tasks', task.id, task, { ...task, title: 'Stale edit' }), /changed in another session/)
     await assert.rejects(change('tasks', task.id, { ...task, status: 'In Progress' }, { ...task, status: 'Done', comments: [{ id: 'spoof', author: owner, text: 'Fake' }] }), /impersonate/)
     const memberPrivate = { ...privatePrompt, id: 'member-secret', author: member }
@@ -144,7 +150,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await change('tasks', task.id, { ...task, status: 'In Progress' }, { ...task, status: 'Review' })
     assert.ok((await db.query("select revision from public.devug_project_events where project_id='web'")).rows[0].revision > beforeEvent, 'task mutations invalidate the project channel')
     await change('prompts', privatePrompt.id, privatePrompt, { ...privatePrompt, title: 'Independent edit' })
-    assert.equal((await load()).document.tasks[0].status, 'Review')
+    assert.equal((await load()).document.tasks.find(t => t.id === task.id).status, 'Review')
     // Reproduce Settings -> Remove from project, followed by the same shared ticket.
     const beforeRemoval = (await load()).document.projects.find(p => p.id === 'web')
     await change('projects', 'web', beforeRemoval, { ...beforeRemoval, members: beforeRemoval.members.filter(id => id !== member) })

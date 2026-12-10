@@ -69,6 +69,7 @@ function useStoreValue(preview = false) {
   const [storedMembers, setMembers] = useState<Member[]>(initial?.members ?? (live ? [] : MEMBERS))
   const [highlightMembers, setHighlightMembers] = useState<string[]>([])
   const joinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const joinToastIds = useRef(new Set<number>())
   const seenNotifications = useRef(new Set(initial?.notifications.map(item => item.id) ?? []))
   const [toasts, setToasts] = useState<Toast[]>([])
   const [freshProjectInvite, setFreshProjectInvite] = useState<CreatedInvite | null>(null)
@@ -119,10 +120,17 @@ function useStoreValue(preview = false) {
     const joined = allNotifications.filter(item => !seenNotifications.current.has(item.id) && item.kind === 'invite' && item.text.startsWith('joined '))
     allNotifications.forEach(item => seenNotifications.current.add(item.id))
     if (!live || !isOwner || !joined.length) return
-    setToasts(items => [...items, ...joined.map(item => ({ id: ++toastId.current, text: `${item.lead} ${item.text}`, tone: 'info' as const }))])
+    const notices = joined.map(item => ({ id: ++toastId.current, text: `${item.lead} ${item.text}`, tone: 'info' as const }))
+    notices.forEach(item => joinToastIds.current.add(item.id))
+    setToasts(items => [...items.slice(-2), ...notices])
     setHighlightMembers(joined.map(item => item.who))
     clearTimeout(joinTimer.current)
-    joinTimer.current = setTimeout(() => setHighlightMembers([]), 2400)
+    joinTimer.current = setTimeout(() => {
+      setHighlightMembers([])
+      const expired = new Set(joinToastIds.current)
+      joinToastIds.current.clear()
+      setToasts(items => items.filter(item => !expired.has(item.id)))
+    }, 2400)
   }, [allNotifications, live, isOwner])
   useEffect(() => () => clearTimeout(joinTimer.current), [])
   /** Members of the current project. */

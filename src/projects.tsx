@@ -478,7 +478,7 @@ function ProjectMembers({ p }: { p: Project }) {
                 <tr key={m.id} className={s.highlightMembers.includes(m.id) ? 'devug-member-joined' : undefined}>
                   <td className="h-16 pl-5"><span className="flex items-center gap-3"><Avatar id={m.id} size={32} presence /><span className="min-w-0"><span className="block font-medium">{m.name}{m.id === ME && <span className="font-normal text-label3"> (you)</span>}</span><Mono className="text-[12px] text-label3">@{m.handle}</Mono></span></span></td>
                   <td className="text-label2">{p.joined[m.id] ?? '—'}</td>
-                  <td className="text-label2">{LAST_ACTIVE[m.id] ?? '—'}</td>
+                  <td className="text-label2">{s.live ? m.online ? 'Online now' : 'Offline' : LAST_ACTIVE[m.id] ?? '—'}</td>
                   <td className="pr-5 text-right">
                     {m.id === OWNER ? <span className="text-[13px] text-label3">Owner</span>
                       : <Button size="sm" variant="ghost" className="hover:!bg-danger/12 hover:!text-danger" onClick={() => setRemoving(m.id)}><Trash2 className="h-3.5 w-3.5" /> Remove from project</Button>}
