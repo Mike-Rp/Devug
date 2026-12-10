@@ -32,12 +32,6 @@
 
 .code-slots__row[data-readonly] { cursor: default; }
 
-.code-slots__row[data-focused]:not([data-disabled]):not([data-readonly]) {
-  outline: 2px solid var(--cs-ink);
-  outline-offset: 4px;
-  border-radius: var(--cs-radius);
-}
-
 .code-slots__input {
   position: absolute;
   inset: 0;
