@@ -194,7 +194,7 @@ export function DatabaseSaveStatus({ document }: { document: WorkspaceDocument }
       <div className="mt-3 flex flex-wrap gap-4"><button className="text-accent" onClick={() => { void writer.retry().catch(() => {}) }}>Retry save</button><button onClick={exportDraft}>Export unsaved data</button><button onClick={() => window.location.reload()}>Reload saved version</button></div>
     </div>
   )
-  return <div role="status" aria-live="polite" className="pointer-events-none fixed right-4 bottom-[74px] z-50 rounded-full border border-white/10 bg-card/95 px-3 py-1 text-[11px] text-label2 md:bottom-3">{writer.status === 'saved' ? 'Saved to database' : 'Saving changes…'}</div>
+  return null
 }
 
 // Avoid shadowing the workspace document prop when creating a download link.
