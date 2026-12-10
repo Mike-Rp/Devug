@@ -442,16 +442,17 @@ export function Checkbox({ checked, onChange, label, className = '' }: { checked
 /* ---------- Date picker ---------- */
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-/** The demo's "today" (Tuesday, Dec 9). */
-export const TODAY = new Date(2025, 11, 9)
+/** Local calendar date for task scheduling and overdue calculations. */
+export const TODAY = new Date()
+TODAY.setHours(0, 0, 0, 0)
 export function parseDue(s?: string) {
   if (!s) return null
-  const [m, d] = s.split(' ')
+  const [m, d, year] = s.split(' ')
   const mi = MONTHS.indexOf(m)
   if (mi < 0) return null
-  return new Date(mi < 6 ? 2026 : 2025, mi, parseInt(d, 10))
+  return new Date(year ? parseInt(year, 10) : TODAY.getFullYear(), mi, parseInt(d, 10))
 }
-export const formatDue = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`
+export const formatDue = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}`
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 
 export function DatePicker({ value, onChange, size = 'md', className = '', label = 'Due date', variant = 'field' }: { value?: string; onChange: (v: string) => void; size?: 'md' | 'sm'; className?: string; label?: string; variant?: 'field' | 'ghost' }) {

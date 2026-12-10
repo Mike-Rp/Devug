@@ -64,7 +64,7 @@ export default function Changelog() {
     return items.length ? `### ${kd}\n${items.map((i) => `- ${i.text} by @${memberById(i.by)?.handle}${i.hash ? ` (${i.hash})` : ''}`).join('\n')}` : ''
   }).filter(Boolean).join('\n')).join('\n\n')
 
-  const thisWeekKey = weekOf('Dec 9').key
+  const thisWeekKey = THIS_WEEK
   const createVersion = () => {
     const n = versionName.trim()
     if (!n) return
@@ -87,7 +87,7 @@ export default function Changelog() {
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-[16px] bg-card p-4">
               <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#24292F]"><GithubIcon className="h-[18px] w-[18px]" /></span>
               <p className="min-w-0 flex-1 text-[14px]">Connect GitHub to also add entries from commits. <span className="text-label2">Completed tasks are still listed below.</span></p>
-              <Button variant="primary" size="sm" onClick={() => { s.setGithubConnected(true); s.toast('GitHub connected') }}>Connect</Button>
+              <Button variant="primary" size="sm" disabled={s.live} onClick={() => { s.setGithubConnected(true); s.toast('GitHub connected') }}>{s.live ? 'Coming later' : 'Connect'}</Button>
             </div>
           </motion.div>
         )}

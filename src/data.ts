@@ -25,8 +25,15 @@ export const PRIORITIES: Priority[] = ['Urgent', 'High', 'Medium', 'Low']
  * every render after `setMe` sees the new value.
  */
 export let ME = 'mike'
-export const OWNER = 'mike'
+export let OWNER = 'mike'
 export function setMe(id: string) { ME = id }
+
+let signedInMember: Member | null = null
+export function setWorkspaceIdentity(member: Member) {
+  ME = member.id
+  OWNER = member.id
+  signedInMember = member
+}
 
 export const MEMBERS: Member[] = [
   { id: 'mike', name: 'Mike', first: 'Mike', handle: 'mike-dev', role: 'Owner', joined: 'Sep 2', color: '#0A84FF', online: true },
@@ -41,7 +48,7 @@ export const GUESTS: Member[] = [
   { id: 'ken', name: 'Ken Ito', first: 'Ken', handle: 'kenito', role: 'Member', joined: 'Dec 9', color: '#FF9F0A', online: true },
 ]
 
-export const memberById = (id?: string) => MEMBERS.find((m) => m.id === id) ?? GUESTS.find((m) => m.id === id)
+export const memberById = (id?: string) => signedInMember?.id === id ? signedInMember : MEMBERS.find((m) => m.id === id) ?? GUESTS.find((m) => m.id === id)
 
 export interface Project {
   id: string
@@ -281,7 +288,7 @@ export const PROMPTS: Prompt[] = [
   },
 ]
 
-export interface CheckIn { id: string; member: string; done: string; doing: string; blocked: string; when: string; day: 'Today' | 'Yesterday' }
+export interface CheckIn { id: string; member: string; done: string; doing: string; blocked: string; when: string; day: 'Today' | 'Yesterday'; date?: string }
 export const CHECKINS: CheckIn[] = [
   { id: 'k3', member: 'jace', done: 'Board refactor', doing: 'Invite code expiry', blocked: '', when: '10:05 AM', day: 'Today' },
   { id: 'k2', member: 'marco', done: 'Repro Safari bug', doing: 'Fix drag', blocked: 'Need a Mac for testing', when: '9:40 AM', day: 'Today' },

@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { DatabaseSaveStatus, useDatabase } from './database'
+import type { WorkspaceDocument } from './lib/workspace'
 import {
   CHECKINS, INVITES, MEMBERS, NOTIFICATIONS, OWNER, PROJECTS, PROJECT_CODES, PROMPTS, TASKS, ME, setMe,
   type CheckIn, type Invite, type Member, type Notification, type Project, type ProjectCode, type Prompt, type Status, type Task,
@@ -21,7 +23,8 @@ export const VIEWERS: { id: Viewer; member: string; label: string; detail: strin
   { id: 'fresh', member: 'mike', label: 'New owner', detail: 'Owner · first login, empty workspace' },
 ]
 
-export const TODAY_LABEL = 'Dec 9'
+export const TODAY_LABEL = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+export const localDateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
 export interface Toast { id: number; text: string; tone: 'success' | 'warn' | 'info' }
 
@@ -33,6 +36,9 @@ function readHash(): { route: Route; param: string | null } {
 }
 
 function useStoreValue() {
+  const database = useDatabase()
+  const initial = database.initial
+  const live = database.live
   const [route, setRoute] = useState<Route>(() => readHash().route)
   const [pageTaskId, setPageTaskId] = useState<string | null>(() => readHash().param)
   const [backRoute, setBackRoute] = useState<Route>('board')
@@ -40,24 +46,24 @@ function useStoreValue() {
   const [promptNav, setPromptNav] = useState<string[]>([])
   const [viewer, setViewerState] = useState<Viewer>('mike')
   const [projectPick, setProject] = useState('web')
-  const [projects, setProjects] = useState<Project[]>(PROJECTS)
-  const [codes, setCodes] = useState<ProjectCode[]>(PROJECT_CODES)
+  const [projects, setProjects] = useState<Project[]>(initial?.projects ?? (live ? [] : PROJECTS))
+  const [codes, setCodes] = useState<ProjectCode[]>(initial?.codes ?? (live ? [] : PROJECT_CODES))
   const [highlightProject, setHighlightProject] = useState<string | null>(null)
-  const [allNotifications, setNotifications] = useState<Notification[]>(NOTIFICATIONS)
+  const [allNotifications, setNotifications] = useState<Notification[]>(initial?.notifications ?? (live ? [] : NOTIFICATIONS))
   const [mutedTasks, setMutedTasks] = useState<string[]>([])
   /** One-shot focus request for the task drawer (scroll + flash a section). */
   const [taskFocus, setTaskFocus] = useState<null | { id: string; key: string }>(null)
   const [highlightCheckin, setHighlightCheckin] = useState<string | null>(null)
   const [boardPreset, setBoardPreset] = useState<null | 'today' | 'overdue' | 'bugs'>(null)
-  const [githubConnected, setGithubConnected] = useState(true)
+  const [githubConnected, setGithubConnected] = useState(!live)
   const [guideDismissed, setGuideDismissedState] = useState(() => localStorage.getItem('devug.guide.dismissed') === '1')
   const setGuideDismissed = useCallback((v: boolean) => { localStorage.setItem('devug.guide.dismissed', v ? '1' : '0'); setGuideDismissedState(v) }, [])
   const [seenCheckins, setSeenCheckins] = useState<string[]>(['k1'])
-  const [allTasks, setTasks] = useState<Task[]>(TASKS)
-  const [allPrompts, setPrompts] = useState<Prompt[]>(PROMPTS)
-  const [allCheckins, setCheckins] = useState<CheckIn[]>(CHECKINS)
-  const [invites, setInvites] = useState<Invite[]>(INVITES)
-  const [members, setMembers] = useState<Member[]>(MEMBERS)
+  const [allTasks, setTasks] = useState<Task[]>(initial?.tasks ?? (live ? [] : TASKS))
+  const [allPrompts, setPrompts] = useState<Prompt[]>(initial?.prompts ?? (live ? [] : PROMPTS))
+  const [allCheckins, setCheckins] = useState<CheckIn[]>(initial?.checkins ?? (live ? [] : CHECKINS))
+  const [invites, setInvites] = useState<Invite[]>(initial?.invites ?? (live ? [] : INVITES))
+  const [members, setMembers] = useState<Member[]>(initial?.members ?? (live ? [] : MEMBERS))
   const [toasts, setToasts] = useState<Toast[]>([])
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [checkinOpen, setCheckinOpen] = useState(false)
@@ -68,6 +74,18 @@ function useStoreValue() {
   const [promptsThisHour, setPromptsThisHour] = useState(28)
   const actionLog = useRef<number[]>([])
   const toastId = useRef(0)
+  const document = useMemo<WorkspaceDocument>(() => ({
+    schemaVersion: 1, projects, codes, notifications: allNotifications, tasks: allTasks,
+    prompts: allPrompts, checkins: allCheckins, invites, members,
+  }), [projects, codes, allNotifications, allTasks, allPrompts, allCheckins, invites, members])
+  const signOut = useCallback(async () => {
+    if (!live) { window.location.hash = '/landing'; setRoute('landing'); return }
+    try { await database.signOut() }
+    catch (error) {
+      const id = ++toastId.current
+      setToasts((items) => [...items, { id, text: error instanceof Error ? error.message : 'Save changes before signing out.', tone: 'warn' }])
+    }
+  }, [live, database.signOut])
 
   /* ---------- Access ---------- */
   const isOwner = viewer === 'mike' || viewer === 'fresh'
@@ -87,7 +105,13 @@ function useStoreValue() {
 
   const tasks = useMemo(() => allTasks.filter((t) => canAccess(t.project)), [allTasks, canAccess])
   const prompts = useMemo(() => allPrompts.filter((p) => p.author === ME || (p.visibility === 'Project' && canAccess(p.project))), [allPrompts, canAccess])
-  const checkins = useMemo(() => allCheckins.filter((c) => team.some((m) => m.id === c.member)), [allCheckins, team])
+  const checkins = useMemo(() => {
+    const today = localDateKey()
+    const yesterdayDate = new Date(); yesterdayDate.setDate(yesterdayDate.getDate() - 1)
+    const yesterday = localDateKey(yesterdayDate)
+    return allCheckins.filter((c) => team.some((m) => m.id === c.member) && (!c.date || c.date === today || c.date === yesterday))
+      .map((c) => c.date ? { ...c, day: c.date === today ? 'Today' as const : 'Yesterday' as const } : c)
+  }, [allCheckins, team])
   const notifications = useMemo(() => allNotifications.filter((n) => {
     const task = n.task ? allTasks.find((t) => t.id === n.task) : undefined
     if (task) return canAccess(task.project)
@@ -98,11 +122,12 @@ function useStoreValue() {
   }), [allNotifications, allTasks, canAccess, team, prompts, isOwner, myProjects.length])
 
   const setViewer = useCallback((v: Viewer) => {
+    if (live) return
     setMe(VIEWERS.find((x) => x.id === v)!.member)
     setViewerState(v)
     setOpenTaskId(null)
     setOpenPromptId(null)
-  }, [])
+  }, [live])
 
   const flashProject = useCallback((id: string) => {
     setHighlightProject(id)
@@ -111,6 +136,7 @@ function useStoreValue() {
 
   /** Join a project with a 6-digit code. */
   const joinProject = useCallback((code: string): { ok: true; project: Project } | { ok: false; error: string } => {
+    if (live) return { ok: false, error: 'Team invitations are not enabled yet. Your workspace is private to your account.' }
     const c = codes.find((x) => x.code === code && !x.revoked)
     if (!c || c.used >= c.max || c.expiresIn <= 0) return { ok: false, error: 'That code is invalid or expired.' }
     const p = projects.find((x) => x.id === c.project)!
@@ -120,7 +146,7 @@ function useStoreValue() {
     setProject(p.id)
     flashProject(p.id)
     return { ok: true, project: p }
-  }, [codes, projects, canAccess, flashProject])
+  }, [codes, projects, canAccess, flashProject, live])
 
   const newCode = () => String(Math.floor(100000 + Math.random() * 900000))
   const createProject = useCallback((d: { name: string; prefix: string; color: string; repo: string; members: string[]; code?: { code: string; max: number; expiresIn: number } }) => {
@@ -131,11 +157,11 @@ function useStoreValue() {
       id, name: d.name, progress: 0, milestone: 'v0.1', repo: d.repo, color: d.color, prefix: d.prefix,
       members: ids, joined: Object.fromEntries(ids.map((m) => [m, TODAY_LABEL])), fresh: viewer === 'fresh' || undefined,
     }])
-    if (d.code) setCodes((cs) => [...cs, { id: `pc${Date.now()}`, project: id, used: 0, ...d.code! }])
+    if (d.code && !live) setCodes((cs) => [...cs, { id: `pc${Date.now()}`, project: id, used: 0, ...d.code! }])
     setProject(id)
     flashProject(id)
     return id
-  }, [projects, viewer, flashProject])
+  }, [projects, viewer, flashProject, live])
   const addProjectMembers = useCallback((pid: string, ids: string[]) => {
     setProjects((ps) => ps.map((p) => (p.id !== pid ? p : { ...p, members: [...new Set([...p.members, ...ids])], joined: { ...p.joined, ...Object.fromEntries(ids.filter((i) => !p.members.includes(i)).map((i) => [i, TODAY_LABEL])) } })))
   }, [])
@@ -279,6 +305,7 @@ function useStoreValue() {
   const deleteTask = useCallback((id: string) => setTasks((ts) => ts.filter((t) => t.id !== id)), [])
 
   return {
+    live, document, signOut,
     toggleDone, boardPreset, setBoardPreset, githubConnected, setGithubConnected, guideDismissed, setGuideDismissed,
     viewer, setViewer, isOwner, myProjects, canAccess, currentProject, team, visibleMembers, allTasks,
     codes, setCodes, joinProject, createProject, addProjectMembers, removeProjectMember, generateCode, revokeCode, highlightProject,
@@ -297,7 +324,7 @@ const Ctx = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useStoreValue()
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={value}>{children}{value.live && <DatabaseSaveStatus document={value.document} />}</Ctx.Provider>
 }
 
 export function useStore() {

@@ -15,10 +15,16 @@ import Checkins from './screens/Checkins'
 import Settings from './screens/Settings'
 import { NotificationsPage } from './notifications'
 import { OpenProject, ProjectSettings } from './projects'
+import { DatabaseProvider, useDatabase } from './database'
+import DatabaseAuth from './screens/DatabaseAuth'
 
 function Router() {
   const { route } = useStore()
+  const database = useDatabase()
+  if (database.live && database.recovery) return <DatabaseAuth />
   if (route === 'landing') return <Landing />
+  if (database.live && !database.session) return <DatabaseAuth key={route} register={route === 'join'} />
+  if (database.live && (route === 'login' || route === 'join')) return <DashboardEntry />
   if (route === 'login') return <Login />
   if (route === 'join') return <Join />
   const page = { home: <Dashboard />, board: <Board />, bugs: <Bugs />, changelog: <Changelog />, vault: <Vault />, checkins: <Checkins />, settings: <Settings />, notifications: <NotificationsPage />, task: <TaskPage />, project: <ProjectSettings />, open: <OpenProject /> }[route]
@@ -35,13 +41,20 @@ function Router() {
   )
 }
 
+function DashboardEntry() {
+  const { go } = useStore()
+  return <main className="flex min-h-dvh items-center justify-center bg-bg text-label"><button className="rounded-lg bg-accent px-5 py-3" onClick={() => go('home')}>Open your workspace</button></main>
+}
+
+function AccountWorkspace() {
+  const { session } = useDatabase()
+  return <StoreProvider key={session?.user.id ?? 'signed-out'}><Router /><Toasts /></StoreProvider>
+}
+
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <StoreProvider>
-        <Router />
-        <Toasts />
-      </StoreProvider>
+      <DatabaseProvider><AccountWorkspace /></DatabaseProvider>
     </MotionConfig>
   )
 }

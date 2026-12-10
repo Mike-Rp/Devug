@@ -193,7 +193,7 @@ function ProjectList({ onPick, onNew, onJoin }: { onPick: () => void; onNew: () 
         {s.isOwner && (
           <button onClick={onNew} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><Plus className="h-4 w-4" /></span> New project</button>
         )}
-        <button onClick={onJoin} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><KeyRound className="h-4 w-4" /></span> Join with code</button>
+        {!s.live && <button onClick={onJoin} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><KeyRound className="h-4 w-4" /></span> Join with code</button>}
       </div>
     </>
   )
@@ -210,7 +210,7 @@ function UserCard({ expanded, onNavigate }: { expanded: boolean; onNavigate?: ()
         <div className="font-mono text-[12px] text-label2">@{me.handle}</div>
       </div>
       <MenuItem onClick={() => { setOpen(false); onNavigate?.(); s.go('settings') }}><Settings className="h-4 w-4 text-label2" /> Settings</MenuItem>
-      <MenuItem danger onClick={() => { onNavigate?.(); s.go('landing') }}><LogOut className="h-4 w-4" /> Sign out</MenuItem>
+      <MenuItem danger onClick={() => { onNavigate?.(); void s.signOut() }}><LogOut className="h-4 w-4" /> Sign out</MenuItem>
     </Popover>
   )
   if (!expanded) {

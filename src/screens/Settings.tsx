@@ -14,14 +14,14 @@ export default function Settings() {
   const s = useStore()
   const [tab, setTab] = useState<Tab>('Members')
   const role = memberById(ME)?.role ?? 'Member'
-  const tabs: Tab[] = s.isOwner ? ['Members', 'Projects', 'Integrations', 'Conventions'] : ['Members', 'Conventions']
+  const tabs: Tab[] = s.live ? ['Members', 'Projects'] : s.isOwner ? ['Members', 'Projects', 'Integrations', 'Conventions'] : ['Members', 'Conventions']
   const t = tabs.includes(tab) ? tab : 'Members'
   return (
     <>
       <PageHeader title="Settings" sub={`Devug Team · you're ${role === 'Owner' ? 'the Owner' : `a ${role}`}`} />
       <Segmented id="settings-tab" options={tabs} value={t} onChange={setTab} className="no-scrollbar mb-8 w-full overflow-x-auto sm:w-auto" />
       <motion.div key={t} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', bounce: 0, duration: 0.3 }}>
-        {t === 'Members' && <MembersTab />}
+        {t === 'Members' && (s.live ? <div className="rounded-2xl bg-card p-6"><h2 className="text-lg font-semibold">Your private workspace</h2><p className="mt-2 text-sm text-label2">Signed in as {memberById(ME)?.name}. Your projects and tasks are saved to your account. Team invitations and shared workspaces will be added in a later step.</p></div> : <MembersTab />)}
         {t === 'Projects' && <ProjectsTab />}
         {t === 'Integrations' && <IntegrationsTab />}
         {t === 'Conventions' && <ConventionsTab />}

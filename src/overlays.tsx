@@ -159,21 +159,23 @@ const APP = ['home', 'board', 'bugs', 'changelog', 'vault', 'checkins', 'setting
 
 const OTHER = 'other'
 export function CheckinModal() {
-  const { checkinOpen, setCheckinOpen, setCheckins, toast, throttle, tasks } = useStore()
+  const { checkinOpen, setCheckinOpen, setCheckins, toast, throttle, tasks, live } = useStore()
   const mine = tasks.filter((t) => t.assignee === ME && t.status !== 'Done')
   const [done, setDone] = useState('')
   const [pick, setPick] = useState<string>(OTHER)
   const [doing, setDoing] = useState('')
   const [blocked, setBlocked] = useState('')
   useEffect(() => {
-    if (checkinOpen) { setDone('Changelog grouping by week'); setPick(mine[0]?.id ?? OTHER); setDoing(''); setBlocked('') }
+    if (checkinOpen) { setDone(live ? '' : 'Changelog grouping by week'); setPick(mine[0]?.id ?? OTHER); setDoing(''); setBlocked('') }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkinOpen])
   const picked = tasks.find((t) => t.id === pick)
   const workingOn = picked ? `${picked.id} ${picked.title}` : doing.trim()
   const submit = () => {
     if (!throttle()) return
-    setCheckins((c) => [{ id: `k${Date.now()}`, member: ME, done: done.trim(), doing: workingOn, blocked: blocked.trim(), when: 'Just now', day: 'Today' }, ...c.filter((x) => !(x.member === ME && x.day === 'Today'))])
+    const now = new Date()
+    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    setCheckins((c) => [{ id: `k${Date.now()}`, member: ME, done: done.trim(), doing: workingOn, blocked: blocked.trim(), when: now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), day: 'Today', date }, ...c.filter((x) => !(x.member === ME && (x.date ? x.date === date : x.day === 'Today')))])
     setCheckinOpen(false)
     toast('Update posted')
   }
@@ -204,9 +206,9 @@ export function NewTaskModal() {
   const [assignee, setAssignee] = useState(ME)
   const [priority, setPriority] = useState<Priority>('Medium')
   const [status, setStatus] = useState<Status>('To Do')
-  const [due, setDue] = useState('Dec 20')
+  const [due, setDue] = useState('')
   const [touched, setTouched] = useState(false)
-  useEffect(() => { if (newTask) { setTitle(''); setType(newTask.type ?? 'Feature'); setAssignee(ME); setPriority(newTask.type === 'Bug' ? 'High' : 'Medium'); setStatus(newTask.status); setDue('Dec 20'); setTouched(false) } }, [newTask])
+  useEffect(() => { if (newTask) { setTitle(''); setType(newTask.type ?? 'Feature'); setAssignee(ME); setPriority(newTask.type === 'Bug' ? 'High' : 'Medium'); setStatus(newTask.status); setDue(''); setTouched(false) } }, [newTask])
   const invalid = title.trim().length < 3
   const create = () => {
     setTouched(true)

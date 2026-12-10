@@ -102,7 +102,7 @@ function ProjectSwitcher() {
 }
 
 function AvatarMenu({ size = 30 }: { size?: number }) {
-  const { go } = useStore()
+  const { go, signOut } = useStore()
   const [open, setOpen] = useState(false)
   const me = memberById(ME)!
   return (
@@ -116,7 +116,7 @@ function AvatarMenu({ size = 30 }: { size?: number }) {
           <div className="font-mono text-[12px] text-label2">@{me.handle} · {me.role}</div>
         </div>
         <MenuItem onClick={() => { go('settings'); setOpen(false) }}><Settings className="h-4 w-4 text-label2" /> Settings</MenuItem>
-        <MenuItem danger onClick={() => go('landing')}><LogOut className="h-4 w-4" /> Sign out</MenuItem>
+        <MenuItem danger onClick={() => { void signOut() }}><LogOut className="h-4 w-4" /> Sign out</MenuItem>
       </Popover>
     </div>
   )
