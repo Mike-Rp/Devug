@@ -28,7 +28,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -129,6 +129,33 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await change('tasks', task.id, { ...task, status: 'In Progress' }, { ...task, status: 'Review' })
     await change('prompts', privatePrompt.id, privatePrompt, { ...privatePrompt, title: 'Independent edit' })
     assert.equal((await load()).document.tasks[0].status, 'Review')
+    // Reproduce Settings -> Remove from project, followed by the same shared ticket.
+    const beforeRemoval = (await load()).document.projects.find(p => p.id === 'web')
+    await change('projects', 'web', beforeRemoval, { ...beforeRemoval, members: beforeRemoval.members.filter(id => id !== member) })
+    await actor(member)
+    assert.deepEqual((await load()).document.projects, [], 'signing in alone does not undo removal')
+    assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'joined')
+    assert.deepEqual((await load()).document.projects.map(p => p.id), ['web'])
+    assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'already_member')
+    await actor(owner)
+    assert.equal((await load()).document.codes.find(c => c.id === projectInvite.invite.id).used, 3, 'a rejoin consumes one use; an existing membership does not')
+    const rejoined = (await load()).document.projects.find(p => p.id === 'web')
+    await change('projects', 'web', rejoined, { ...rejoined, members: rejoined.members.filter(id => id !== member) })
+    await rpc('revoke_devug_invite', [projectInvite.invite.id])
+    await actor(member)
+    assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'invalid', 'revoked codes cannot restore a removed member')
+    assert.deepEqual((await load()).document.projects, [])
+    await actor(owner)
+    const singleUse = await rpc('create_devug_invite', ['project', 'Replacement access', 'web', 1, 48])
+    await actor(member)
+    assert.equal((await rpc('redeem_devug_invite', [singleUse.code, 'project'])).status, 'joined')
+    await actor(owner)
+    const lastJoined = (await load()).document.projects.find(p => p.id === 'web')
+    await change('projects', 'web', lastJoined, { ...lastJoined, members: lastJoined.members.filter(id => id !== member) })
+    await actor(member)
+    assert.equal((await rpc('redeem_devug_invite', [singleUse.code, 'project'])).status, 'invalid', 'exhausted codes cannot restore a removed member')
+    assert.deepEqual((await load()).document.projects, [])
+    await actor(owner)
     await assert.rejects(rpc('remove_devug_member', [owner]), /sole owner/)
     const revoked = await rpc('create_devug_invite', ['workspace', 'Revoked', null, 1, 48])
     await rpc('revoke_devug_invite', [revoked.invite.id])

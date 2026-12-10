@@ -32,6 +32,7 @@ function Router() {
   if (database.live && database.session && me?.onboarded === false) return <ProfileSetup member={me} />
   if (database.live && !database.session && route !== 'login' && (pendingInvite('project') || pendingInvite('workspace'))) return <InviteJoin />
   if (database.live && database.session && database.access === 'invite_required') return <InviteJoin />
+  if (database.live && database.session && database.accessNotice && !database.initial?.projects.length) return <InviteJoin />
   if (route === 'landing') return database.live && database.session ? <DashboardEntry /> : <Landing />
   if (database.live && !database.session) return route === 'join' ? <InviteJoin /> : <DatabaseAuth key={route} />
   if (database.live && (route === 'login' || route === 'join')) return <DashboardEntry />

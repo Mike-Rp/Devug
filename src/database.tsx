@@ -84,6 +84,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     const client = supabase
     let active = true
     setError('')
+    setAccessNotice('')
     setInitial(null)
     setLoadedFor('')
     void (async () => {
@@ -91,6 +92,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       const pending = pendingInvite('workspace')
       if (permission.state === 'invite_required' && pending) {
         const redeemed = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: pending, p_kind: 'workspace' })
+        if (!active) return
         forgetInvite('workspace')
         if (redeemed.status === 'joined' || redeemed.status === 'already_member') permission = await teamRpc('devug_access')
         else if (active) setAccessNotice(redeemed.status === 'locked' ? 'Too many attempts. Please wait 15 minutes before trying again.' : 'That invitation is invalid, expired, revoked, or already used. Ask Mike-Rp for a new code.')
@@ -99,6 +101,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       let joinedProject: InviteCheck['project']
       if (projectCode) {
         const result = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: projectCode, p_kind: 'project' })
+        if (!active) return
         forgetInvite('project')
         if (result.status === 'joined' || result.status === 'already_member') {
           permission = await teamRpc('devug_access')

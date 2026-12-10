@@ -51,11 +51,14 @@ export default function InviteJoin() {
   return (
     <AuthFrame stepKey={`invite-${resetKey}`} story={<Story fig="Fig. 03 · Join" card={<InviteCard />} />}>
       {checkingLink ? <><Heading tag="Join your team" title="Opening your invitation." sub="Checking the link from your project owner." /><Item><Loader2 aria-label="Checking invitation" className="h-5 w-5 animate-spin text-accent" /></Item></> : <div className={busy ? 'pointer-events-none opacity-60' : undefined}>
-        <CodeStep key={resetKey} showSignIn={!database.session} verifyCode={async code => {
-          const result = await teamRpc<InviteCheck>('inspect_devug_join_invite', { p_code: code })
-          if (result.status === 'valid') setKind(result.kind ?? 'workspace')
-          return result
-        }} onValid={code => { void continueWithCode(code, kind) }} />
+        <CodeStep key={resetKey} showSignIn={!database.session}
+          verifyCode={code => teamRpc<InviteCheck>('inspect_devug_join_invite', { p_code: code })}
+          onVerified={(code, result) => {
+            const verifiedKind = result.kind ?? 'workspace'
+            setKind(verifiedKind)
+            // The Sign in link can be used without pressing Continue first.
+            rememberInvite(verifiedKind, code)
+          }} onValid={code => { void continueWithCode(code, kind) }} />
       </div>}
       {busy && <Item><p role="status" className="mt-4 text-sm text-label2">Joining Devug Team…</p></Item>}
       {notice && <Item><p role="alert" className="mt-4 text-sm text-danger">{notice}</p></Item>}

@@ -287,7 +287,7 @@ export function Join() {
 type CodeState = 'default' | 'typing' | 'checking' | 'valid' | 'invalid' | 'expired' | 'locked'
 const LOCK_SECONDS = 14 * 60 + 32
 
-export function CodeStep({ onValid, verifyCode, initialCode = '', showSignIn = true }: { onValid: (code: string) => void; verifyCode?: (code: string) => Promise<InviteCheck>; initialCode?: string; showSignIn?: boolean }) {
+export function CodeStep({ onValid, onVerified, verifyCode, initialCode = '', showSignIn = true }: { onValid: (code: string) => void; onVerified?: (code: string, result: InviteCheck) => void; verifyCode?: (code: string) => Promise<InviteCheck>; initialCode?: string; showSignIn?: boolean }) {
   const { go } = useStore()
   const rm = useReducedMotion()
   const [digits, setDigits] = useState<string[]>(() => /^[0-9]{6}$/.test(initialCode) ? initialCode.split('') : Array(6).fill(''))
@@ -315,7 +315,7 @@ export function CodeStep({ onValid, verifyCode, initialCode = '', showSignIn = t
       try {
         const result = await verifyCode(code)
         if (sequence !== request.current) return
-        if (result.status === 'valid') { setState('valid'); return }
+        if (result.status === 'valid') { onVerified?.(code, result); setState('valid'); return }
         if (result.status === 'expired') { setState('expired'); return }
         setAttempts(result.remaining ?? 0)
         if (result.status === 'locked') { setState('locked'); setLockLeft(result.retryAfter ?? 900); setDigits(Array(6).fill('')) }
