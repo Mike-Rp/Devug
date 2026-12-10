@@ -29,7 +29,7 @@ function DrawLine({ className, axis }: { className: string; axis: 'x' | 'y' }) {
   )
 }
 
-function AuthFrame({ story, stepKey, children }: { story: ReactNode; stepKey: string; children: ReactNode }) {
+export function AuthFrame({ story, stepKey, children }: { story: ReactNode; stepKey: string; children: ReactNode }) {
   const { go } = useStore()
   return (
     <div className="grain relative min-h-dvh bg-black text-label">
@@ -68,7 +68,7 @@ function AuthFrame({ story, stepKey, children }: { story: ReactNode; stepKey: st
 
 /* ================= Story panel ================= */
 
-function Story({ fig, card }: { fig: string; card: ReactNode }) {
+export function Story({ fig, card }: { fig: string; card: ReactNode }) {
   const rm = useReducedMotion()
   const { anchor, pointer } = usePointerParallax(!rm)
   return (
@@ -100,7 +100,7 @@ const EXAMPLES = [
 ]
 
 /** "$ git commit …" types out, an arrow draws, the changelog line fades in. Loops every 5s. */
-function CommitCard() {
+export function CommitCard() {
   const rm = useReducedMotion()
   const [i, setI] = useState(0)
   const [typed, setTyped] = useState(rm ? EXAMPLES[0].cmd.length : 0)
@@ -167,7 +167,7 @@ function InviteCard() {
 
 const fieldCls = 'h-11 w-full rounded-[8px] border border-white/[0.08] bg-[#0E0E10] px-3.5 font-sans text-[16px] text-label outline-none transition-[border-color,box-shadow] duration-150 placeholder:font-sans placeholder:text-[15px] placeholder:text-label3 focus:border-accent focus:shadow-[0_0_0_3px_rgba(10,132,255,0.18)] aria-[invalid=true]:border-bug max-md:h-12 md:text-[15px]'
 
-function AuthField({ label, error, children, id, aside }: { label: string; error?: string; children: ReactNode; id: string; aside?: ReactNode }) {
+export function AuthField({ label, error, children, id, aside }: { label: string; error?: string; children: ReactNode; id: string; aside?: ReactNode }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
@@ -180,11 +180,11 @@ function AuthField({ label, error, children, id, aside }: { label: string; error
   )
 }
 
-function TextInput({ id, error, ...p }: React.InputHTMLAttributes<HTMLInputElement> & { id: string; error?: string }) {
+export function TextInput({ id, error, ...p }: React.InputHTMLAttributes<HTMLInputElement> & { id: string; error?: string }) {
   return <input id={id} aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-err` : undefined} className={fieldCls} {...p} />
 }
 
-function PasswordInput({ id, error, value, onChange, placeholder, autoComplete }: { id: string; error?: string; value: string; onChange: (v: string) => void; placeholder: string; autoComplete: string }) {
+export function PasswordInput({ id, error, value, onChange, placeholder, autoComplete }: { id: string; error?: string; value: string; onChange: (v: string) => void; placeholder: string; autoComplete: string }) {
   const [show, setShow] = useState(false)
   return (
     <div className="relative">
@@ -197,7 +197,7 @@ function PasswordInput({ id, error, value, onChange, placeholder, autoComplete }
   )
 }
 
-function OutlineButton({ children, disabled, onClick, type = 'button', variant = 'outline' }: { children: ReactNode; disabled?: boolean; onClick?: () => void; type?: 'button' | 'submit'; variant?: 'outline' | 'solid' }) {
+export function OutlineButton({ children, disabled, onClick, type = 'button', variant = 'outline' }: { children: ReactNode; disabled?: boolean; onClick?: () => void; type?: 'button' | 'submit'; variant?: 'outline' | 'solid' }) {
   return (
     <button type={type} disabled={disabled} onClick={onClick}
       className={cx('inline-flex h-11 w-full items-center justify-center gap-2 rounded-[6px] font-mono text-[11px] font-medium tracking-[0.06em] uppercase transition-[background-color,border-color,opacity] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:cursor-not-allowed disabled:opacity-40 max-md:h-12',
@@ -207,11 +207,11 @@ function OutlineButton({ children, disabled, onClick, type = 'button', variant =
   )
 }
 
-function Divider({ label }: { label: string }) {
+export function Divider({ label }: { label: string }) {
   return <div className={cx('flex items-center gap-3 py-6 text-label3', MONO_LABEL, 'text-[10px]')}><span className="h-px flex-1 bg-white/[0.08]" />{label}<span className="h-px flex-1 bg-white/[0.08]" /></div>
 }
 
-function Heading({ tag, title, sub }: { tag: string; title: string; sub: ReactNode }) {
+export function Heading({ tag, title, sub }: { tag: string; title: string; sub: ReactNode }) {
   return (
     <>
       <Item><Tag>{tag}</Tag></Item>
