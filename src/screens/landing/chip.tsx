@@ -128,7 +128,7 @@ export function HeroChip({ size = 280, animated = true, mobile = false, pointer,
         <svg className="absolute inset-0 overflow-visible" width={SCENE} height={SCENE}>
           <g fill="none" stroke="rgba(255,255,255,0.22)" strokeDasharray="2 5">
             <path d={`M${LEFT_A.from} ${LEFT_A.y}H${LEFT_A.to}`} /><path d={`M${LEFT_B.from} ${LEFT_B.y}H${LEFT_B.to}`} />
-            <path d={`M${C + W / 2 - 6} ${C + 6}H${SCENE + 260}`} /><path d={`M${C - 18} ${C - W / 2 + 6}V${-120}`} /><path d={`M${C + 24} ${C + W / 2 - 6}V${SCENE + 60}`} />
+            <path d={`M${C - 18} ${C - W / 2 + 6}V${-120}`} /><path d={`M${C + 24} ${C + W / 2 - 6}V${SCENE + 60}`} />
           </g>
         </svg>
 
@@ -142,8 +142,8 @@ export function HeroChip({ size = 280, animated = true, mobile = false, pointer,
         <AnimatePresence>
           {live && pulse > 0 && (
             <motion.div key={pulse} className="absolute flex items-center gap-2 rounded-[8px] border border-white/[0.12] bg-[#121214] px-2.5 py-1.5 font-mono text-[11px] whitespace-nowrap text-label shadow-[0_10px_24px_rgba(0,0,0,0.5)]"
-              style={{ top: C - 10, left: C + W / 2 - 30 }}
-              initial={{ x: 0, y: 0, opacity: 0 }} animate={{ x: [0, 70, 96], y: [0, 0, -70], opacity: [0, 1, 0] }} transition={{ duration: 2.6, times: [0, 0.35, 1], ease }}>
+              style={{ top: C - W / 2 - 34, left: C - 18, x: '-50%' }}
+              initial={{ y: 20, opacity: 0 }} animate={{ y: [20, -24, -100], opacity: [0, 1, 0] }} transition={{ duration: 2.6, times: [0, 0.35, 1], ease }}>
               <span className="text-label2">DVG-19</span>
               <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-done"><svg viewBox="0 0 12 12" className="h-2.5 w-2.5"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="#000" strokeWidth="2" strokeLinecap="round" /></svg></span>
               Done
