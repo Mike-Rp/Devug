@@ -25,9 +25,9 @@ function Router() {
   const { route } = useStore()
   const database = useDatabase()
   if (database.live && database.recovery) return <DatabaseAuth />
-  if (route === 'landing') return <Landing />
+  if (database.live && database.session && database.access === 'invite_required') return <InviteJoin />
+  if (route === 'landing') return database.live && database.session ? <DashboardEntry /> : <Landing />
   if (database.live && !database.session) return route === 'join' ? <InviteJoin /> : <DatabaseAuth key={route} />
-  if (database.live && database.access === 'invite_required') return <InviteJoin />
   if (database.live && (route === 'login' || route === 'join')) return <DashboardEntry />
   if (route === 'login') return <Login />
   if (route === 'join') return <Join />
