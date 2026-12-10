@@ -6,7 +6,7 @@ import { readWorkspace, type WorkspaceDocument } from './lib/workspace'
 import { WorkspaceWriter } from './lib/workspace-writer'
 import { teamRpc, workspaceChanges, type InviteCheck } from './lib/team'
 import { captureInviteLink, forgetInvite, pendingInvite } from './lib/invite-context'
-import WorkspaceLoading from './components/WorkspaceLoading'
+import WorkspaceLoadingGate from './components/WorkspaceLoadingGate'
 import { WorkspaceSync } from './lib/workspace-sync'
 
 export interface WorkspaceSnapshot { document: WorkspaceDocument; revision: number; generation: number }
@@ -228,17 +228,15 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   }, [])
 
   if (databaseConfigError) return <DatabaseMessage title="Check database configuration" message={databaseConfigError} />
-  if (databaseConfigured && (!authReady || (userId && loadedFor !== userId && !error))) {
-    return <WorkspaceLoading />
-  }
-  if (databaseConfigured && error) return (
+  const loading = Boolean(databaseConfigured && (!authReady || (userId && loadedFor !== userId && !error)))
+  const failure = databaseConfigured && error ? (
     <DatabaseMessage title="Database setup or connection needs attention" message={error}>
       <p className="mt-4 text-sm text-label2">Check that all migrations in <code>supabase/migrations</code> have been applied. Workspace ownership must be claimed by signing in with the Mike-Rp GitHub account.</p>
       <button className="mt-5 rounded-lg bg-accent px-4 py-2 text-white" onClick={() => { setError(''); setAttempt((n) => n + 1) }}>Try again</button>
       {session && <button className="ml-4 text-sm text-label2" onClick={() => { void signOut().catch(() => setError('Could not sign out. Try again.')) }}>Sign out</button>}
     </DatabaseMessage>
-  )
-  return <Context.Provider value={{ live: databaseConfigured, session, initial, writer: loadedFor === userId ? writerRef.current : null, recovery, finishRecovery: () => setRecovery(false), signOut, access, accessNotice, authError, clearAuthError, reload: () => setAttempt(value => value + 1), incoming, acceptRemote }}>{children}</Context.Provider>
+  ) : null
+  return <WorkspaceLoadingGate loading={loading}>{failure || <Context.Provider value={{ live: databaseConfigured, session, initial, writer: loadedFor === userId ? writerRef.current : null, recovery, finishRecovery: () => setRecovery(false), signOut, access, accessNotice, authError, clearAuthError, reload: () => setAttempt(value => value + 1), incoming, acceptRemote }}>{children}</Context.Provider>}</WorkspaceLoadingGate>
 }
 
 function DatabaseMessage({ title, message, children }: { title: string; message: string; children?: ReactNode }) {

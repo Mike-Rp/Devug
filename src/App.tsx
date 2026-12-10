@@ -22,7 +22,6 @@ import DashboardPreview from './screens/landing/DashboardPreview'
 import InviteJoin from './screens/InviteJoin'
 import { pendingInvite } from './lib/invite-context'
 import ProfileSetup from './screens/ProfileSetup'
-import WorkspaceLoading from './components/WorkspaceLoading'
 
 function Router() {
   const { route } = useStore()
@@ -57,7 +56,7 @@ function Router() {
 function DashboardEntry() {
   const { go } = useStore()
   useEffect(() => { go('home') }, [go])
-  return <WorkspaceLoading />
+  return null
 }
 
 function AccountWorkspace() {
