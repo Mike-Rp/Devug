@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { AlertTriangle, Bug, Calendar as CalendarIcon, Check, ChevronDown, ChevronLeft, ChevronRight, GitPullRequest, Info, Shuffle, Sparkles, TrendingUp, X } from 'lucide-react'
 import { memberById, type Priority, type Severity, type Status, type TaskType } from './data'
-import { useIsMobile, useStore } from './store'
+import { useIsMobile, useOptionalStore, useStore } from './store'
 
 export const SPRING: Transition = { type: 'spring', bounce: 0.2, duration: 0.35 }
 export const SMOOTH: Transition = { type: 'spring', bounce: 0, duration: 0.35 }
@@ -53,7 +53,8 @@ export function Wordmark({ className = 'text-[19px]' }: { className?: string }) 
 /* ---------- People ---------- */
 
 export function Avatar({ id, size = 28, ring = false, presence = false }: { id?: string; size?: number; ring?: boolean; presence?: boolean }) {
-  const m = memberById(id)
+  const store = useOptionalStore()
+  const m = store?.members.find(member => member.id === id) ?? memberById(id)
   const initials = m ? m.name.split(' ').map((p) => p[0]).join('').slice(0, 2) : '?'
   return (
     <span className="relative inline-flex shrink-0" title={m?.name}>

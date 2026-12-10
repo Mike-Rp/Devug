@@ -54,3 +54,20 @@ test('project removal is detected even when other projects are still available',
   assert.equal(lostProjectAccess(['web'], [{ id: 'web' }, { id: 'game' }]), false)
   assert.equal(lostProjectAccess(['web', 'game'], [{ id: 'game' }, { id: 'web' }]), false)
 })
+
+test('an event arriving during a snapshot read schedules a fresh read after it', async () => {
+  let release, reads = 0
+  const received = []
+  const sync = new WorkspaceSync(() => {
+    reads++
+    return reads === 1 ? new Promise(resolve => { release = resolve }) : Promise.resolve('after join')
+  }, value => received.push(value))
+  const first = sync.refresh()
+  sync.invalidate()
+  release('before join')
+  await first
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(received, ['before join', 'after join'])
+  assert.equal(reads, 2)
+  sync.stop()
+})

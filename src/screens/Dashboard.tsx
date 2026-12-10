@@ -494,14 +494,14 @@ export default function Dashboard() {
                 <thead><tr className="text-[12px] text-label3"><th className="px-3 py-2 font-medium">Member</th><th className="py-2 font-medium">Task</th><th className="py-2 font-medium">Status</th><th className="px-3 py-2 text-right font-medium">Updated</th></tr></thead>
                 <tbody>
                   {s.team.map((m) => {
-                    const t = s.tasks.find((x) => x.id === NOW_WORKING[m.id] && x.project === s.project)
+                    const t = s.tasks.find((x) => (s.live ? x.assignee === m.id && (x.status === 'In Progress' || x.status === 'Review') : x.id === NOW_WORKING[m.id]) && x.project === s.project)
                     return (
                       <tr key={m.id} onClick={() => t && s.openTask(t.id, s.team.map((x) => NOW_WORKING[x.id]).filter((x): x is string => !!x))}
                         className={cx('group', t && 'cursor-pointer')}>
                         <td className="rounded-l-[10px] px-3 py-2.5 transition-colors group-hover:bg-[#17171B]"><span className="flex items-center gap-2.5"><Avatar id={m.id} size={28} presence /><span className="font-medium">{m.first}</span></span></td>
-                        <td className="py-2.5 pr-3 transition-colors group-hover:bg-[#17171B]">{t ? <span className="flex min-w-0 items-center gap-2"><Mono className="shrink-0 text-label3">{t.id}</Mono><span className="truncate text-label/90">{t.title}</span></span> : <span className="text-label3">Offline</span>}</td>
+                        <td className="py-2.5 pr-3 transition-colors group-hover:bg-[#17171B]">{t ? <span className="flex min-w-0 items-center gap-2"><Mono className="shrink-0 text-label3">{t.id}</Mono><span className="truncate text-label/90">{t.title}</span></span> : <span className="text-label3">{m.online ? 'Available' : 'Offline'}</span>}</td>
                         <td className="py-2.5 transition-colors group-hover:bg-[#17171B]">{t ? <Pill label={t.status} /> : <span className="text-label3">—</span>}</td>
-                        <td className="rounded-r-[10px] px-3 py-2.5 text-right text-[13px] text-label2 tabular-nums transition-colors group-hover:bg-[#17171B]">{UPDATED[m.id]}</td>
+                        <td className="rounded-r-[10px] px-3 py-2.5 text-right text-[13px] text-label2 tabular-nums transition-colors group-hover:bg-[#17171B]">{s.live ? t?.activity.at(-1)?.when ?? '—' : UPDATED[m.id]}</td>
                       </tr>
                     )
                   })}

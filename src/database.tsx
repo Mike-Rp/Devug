@@ -26,12 +26,14 @@ interface DatabaseContext {
   reload: () => void
   incoming: WorkspaceSnapshot | null
   acceptRemote: (snapshot: WorkspaceSnapshot, current: WorkspaceDocument) => boolean
+  refreshWorkspace: () => void
 }
 const Context = createContext<DatabaseContext | null>(null)
 const previewDatabase: DatabaseContext = {
   live: false, session: null, initial: null, writer: null, recovery: false,
   finishRecovery: () => {}, signOut: async () => {}, access: null, accessNotice: '', authError: '', clearAuthError: () => {}, reload: () => {},
   incoming: null, acceptRemote: () => false,
+  refreshWorkspace: () => {},
 }
 
 /** Public product preview: no account data is loaded and no database writer exists. */
@@ -61,6 +63,8 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   const [incoming, setIncoming] = useState<WorkspaceSnapshot | null>(null)
   const adoptRef = useRef<DatabaseContext['acceptRemote']>(() => false)
   const authorizedProjectsRef = useRef<string[]>([])
+  const refreshRef = useRef<() => void>(() => {})
+  const refreshWorkspace = useCallback(() => refreshRef.current(), [])
   const acceptRemote = useCallback<DatabaseContext['acceptRemote']>((snapshot, current) => adoptRef.current(snapshot, current), [])
   const refreshAccess = useCallback(() => {
     // Stop queued writes and hide stale project screens in the same update.
@@ -217,6 +221,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       // Temporary connection failures retry on the next interval or reconnect.
     })
     const refresh = () => { if (!document.hidden && navigator.onLine) void sync.refresh() }
+    refreshRef.current = () => sync.invalidate()
     const interval = window.setInterval(refresh, 3000)
     window.addEventListener('focus', refresh)
     window.addEventListener('online', refresh)
@@ -224,6 +229,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     refresh()
     return () => {
       sync.stop()
+      refreshRef.current = () => {}
       window.clearInterval(interval)
       window.removeEventListener('focus', refresh)
       window.removeEventListener('online', refresh)
@@ -256,7 +262,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       {session && <button className="ml-4 text-sm text-label2" onClick={() => { void signOut().catch(() => setError('Could not sign out. Try again.')) }}>Sign out</button>}
     </DatabaseMessage>
   ) : null
-  return <WorkspaceLoadingGate loading={loading}>{failure || <Context.Provider value={{ live: databaseConfigured, session, initial, writer: loadedFor === userId ? writerRef.current : null, recovery, finishRecovery: () => setRecovery(false), signOut, access, accessNotice, authError, clearAuthError, reload: () => setAttempt(value => value + 1), incoming, acceptRemote }}>{children}</Context.Provider>}</WorkspaceLoadingGate>
+  return <WorkspaceLoadingGate loading={loading}>{failure || <Context.Provider value={{ live: databaseConfigured, session, initial, writer: loadedFor === userId ? writerRef.current : null, recovery, finishRecovery: () => setRecovery(false), signOut, access, accessNotice, authError, clearAuthError, reload: () => setAttempt(value => value + 1), incoming, acceptRemote, refreshWorkspace }}>{children}</Context.Provider>}</WorkspaceLoadingGate>
 }
 
 function DatabaseMessage({ title, message, children }: { title: string; message: string; children?: ReactNode }) {

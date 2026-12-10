@@ -2,6 +2,14 @@
 @import 'tailwindcss';
 @import './components/workspace-loading.css';
 
+@keyframes devug-member-joined {
+  0% { transform: translateY(8px); opacity: 0; background: rgba(10,132,255,.2); }
+  15% { transform: translateY(0); opacity: 1; background: rgba(10,132,255,.14); }
+  100% { background: transparent; }
+}
+.devug-member-joined { animation: devug-member-joined 2.4s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .devug-member-joined { animation: none; background: rgba(10,132,255,.12); } }
+
 @theme {
   --color-bg: #000000;
   --color-grouped: #1c1c1e;

@@ -457,7 +457,7 @@ function ProjectMembers({ p }: { p: Project }) {
   const [adding, setAdding] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
-  const people = p.members.map((id) => memberById(id)).filter((m): m is NonNullable<typeof m> => !!m)
+  const people = p.members.map((id) => s.members.find(member => member.id === id)).filter((m): m is NonNullable<typeof m> => !!m)
   const codes = s.codes.filter((c) => c.project === p.id && !c.revoked && c.used < c.max)
   const rm = removing ? memberById(removing) : null
   return (
@@ -475,7 +475,7 @@ function ProjectMembers({ p }: { p: Project }) {
             <thead><tr className="hairline-b text-[12px] text-label3"><th className="py-3 pl-5 font-medium">Name</th><th className="font-medium">Joined</th><th className="font-medium">Last active</th><th className="pr-5" /></tr></thead>
             <tbody className="[&>tr+tr]:hairline-t">
               {people.map((m) => (
-                <tr key={m.id}>
+                <tr key={m.id} className={s.highlightMembers.includes(m.id) ? 'devug-member-joined' : undefined}>
                   <td className="h-16 pl-5"><span className="flex items-center gap-3"><Avatar id={m.id} size={32} presence /><span className="min-w-0"><span className="block font-medium">{m.name}{m.id === ME && <span className="font-normal text-label3"> (you)</span>}</span><Mono className="text-[12px] text-label3">@{m.handle}</Mono></span></span></td>
                   <td className="text-label2">{p.joined[m.id] ?? '—'}</td>
                   <td className="text-label2">{LAST_ACTIVE[m.id] ?? '—'}</td>

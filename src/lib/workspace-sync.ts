@@ -7,6 +7,7 @@ export function lostProjectAccess(previous: readonly string[], projects: readonl
 export class WorkspaceSync<T> {
   private running: Promise<void> | null = null
   private stopped = false
+  private invalidated = false
 
   constructor(private load: () => Promise<T>, private receive: (value: T) => void, private onError: (error: unknown) => void = () => {}) {}
 
@@ -17,8 +18,16 @@ export class WorkspaceSync<T> {
       if (!this.stopped) this.receive(value)
     }).catch(error => {
       if (!this.stopped) this.onError(error)
-    }).finally(() => { this.running = null })
+    }).finally(() => {
+      this.running = null
+      if (this.invalidated && !this.stopped) { this.invalidated = false; void this.refresh() }
+    })
     return this.running
+  }
+
+  invalidate() {
+    if (this.running) this.invalidated = true
+    else void this.refresh()
   }
 
   stop() { this.stopped = true }

@@ -16,6 +16,15 @@ test('unchanged data does not write', async () => {
   writer.stop()
 })
 
+test('JSONB key ordering cannot create spurious drafts or block incoming data', async () => {
+  const writer = new WorkspaceWriter({ members: [], projects: [{ name: 'Web', id: 'web' }] }, 1, async () => assert.fail('No data changed'), () => {})
+  const current = { projects: [{ id: 'web', name: 'Web' }], members: [] }
+  writer.update(current)
+  assert.equal(writer.status, 'saved')
+  assert.equal(writer.adoptRemote({ members: [{ id: 'newperson' }], projects: [{ name: 'Web', id: 'web' }] }, 2, current, writer.generation), true)
+  writer.stop()
+})
+
 test('changes made during a save are serialized with the next revision', async () => {
   let release
   const gate = new Promise((resolve) => { release = resolve })

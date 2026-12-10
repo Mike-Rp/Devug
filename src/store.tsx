@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { DatabaseSaveStatus, useDatabase } from './database'
 import type { WorkspaceDocument } from './lib/workspace'
 import { teamRpc, type CreatedInvite, type InviteCheck, type InviteOptions } from './lib/team'
+import { useRealtimeProject } from './lib/realtime-project'
 import {
   CHECKINS, INVITES, MEMBERS, NOTIFICATIONS, OWNER, PROJECTS, PROJECT_CODES, PROMPTS, TASKS, ME, setMe,
   type CheckIn, type Invite, type Member, type Notification, type Project, type ProjectCode, type Prompt, type Status, type Task,
@@ -65,7 +66,10 @@ function useStoreValue(preview = false) {
   const [allPrompts, setPrompts] = useState<Prompt[]>(initial?.prompts ?? (live ? [] : PROMPTS))
   const [allCheckins, setCheckins] = useState<CheckIn[]>(initial?.checkins ?? (live ? [] : CHECKINS))
   const [invites, setInvites] = useState<Invite[]>(initial?.invites ?? (live ? [] : INVITES))
-  const [members, setMembers] = useState<Member[]>(initial?.members ?? (live ? [] : MEMBERS))
+  const [storedMembers, setMembers] = useState<Member[]>(initial?.members ?? (live ? [] : MEMBERS))
+  const [highlightMembers, setHighlightMembers] = useState<string[]>([])
+  const joinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const seenNotifications = useRef(new Set(initial?.notifications.map(item => item.id) ?? []))
   const [toasts, setToasts] = useState<Toast[]>([])
   const [freshProjectInvite, setFreshProjectInvite] = useState<CreatedInvite | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -79,8 +83,8 @@ function useStoreValue(preview = false) {
   const toastId = useRef(0)
   const document = useMemo<WorkspaceDocument>(() => ({
     schemaVersion: 1, projects, codes, notifications: allNotifications, tasks: allTasks,
-    prompts: allPrompts, checkins: allCheckins, invites, members,
-  }), [projects, codes, allNotifications, allTasks, allPrompts, allCheckins, invites, members])
+    prompts: allPrompts, checkins: allCheckins, invites, members: storedMembers,
+  }), [projects, codes, allNotifications, allTasks, allPrompts, allCheckins, invites, storedMembers])
   useLayoutEffect(() => {
     const snapshot = database.incoming
     if (!live || !snapshot || !database.acceptRemote(snapshot, document)) return
@@ -109,6 +113,18 @@ function useStoreValue(preview = false) {
   const canAccess = useCallback((id?: string) => !!id && myProjects.some((p) => p.id === id), [myProjects])
   const project = canAccess(projectPick) ? projectPick : myProjects[0]?.id ?? ''
   const currentProject = myProjects.find((p) => p.id === project)
+  const { onlineIds, connection: realtimeConnection } = useRealtimeProject(live ? project : '')
+  const members = useMemo(() => live ? storedMembers.map(member => ({ ...member, online: onlineIds.has(member.id) })) : storedMembers, [live, storedMembers, onlineIds])
+  useEffect(() => {
+    const joined = allNotifications.filter(item => !seenNotifications.current.has(item.id) && item.kind === 'invite' && item.text.startsWith('joined '))
+    allNotifications.forEach(item => seenNotifications.current.add(item.id))
+    if (!live || !isOwner || !joined.length) return
+    setToasts(items => [...items, ...joined.map(item => ({ id: ++toastId.current, text: `${item.lead} ${item.text}`, tone: 'info' as const }))])
+    setHighlightMembers(joined.map(item => item.who))
+    clearTimeout(joinTimer.current)
+    joinTimer.current = setTimeout(() => setHighlightMembers([]), 2400)
+  }, [allNotifications, live, isOwner])
+  useEffect(() => () => clearTimeout(joinTimer.current), [])
   /** Members of the current project. */
   const team = useMemo(() => members.filter((m) => currentProject?.members.includes(m.id)), [members, currentProject])
   /** Everyone who shares at least one project with the viewer. */
@@ -363,7 +379,7 @@ function useStoreValue(preview = false) {
   }, [allPrompts, live, toast])
 
   return {
-    live, preview, document, signOut, createInvite, revokeInvite, removeMember, votePrompt, freshProjectInvite, setFreshProjectInvite,
+    live, preview, document, signOut, createInvite, revokeInvite, removeMember, votePrompt, freshProjectInvite, setFreshProjectInvite, highlightMembers, realtimeConnection,
     toggleDone, boardPreset, setBoardPreset, githubConnected, setGithubConnected, guideDismissed, setGuideDismissed,
     viewer, setViewer, isOwner, myProjects, canAccess, currentProject, team, visibleMembers, allTasks,
     codes, setCodes, joinProject, createProject, addProjectMembers, removeProjectMember, generateCode, revokeCode, highlightProject,
@@ -390,6 +406,7 @@ export function useStore() {
   if (!s) throw new Error('useStore outside provider')
   return s
 }
+export const useOptionalStore = () => useContext(Ctx)
 
 export function useMedia(query: string) {
   const [match, setMatch] = useState(() => window.matchMedia(query).matches)

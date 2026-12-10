@@ -1,5 +1,9 @@
 export type SaveStatus = 'saved' | 'pending' | 'saving' | 'error'
 
+// Postgres JSONB key order differs from the React document's construction order.
+const encode = (value: unknown) => JSON.stringify(value, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
+  ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item)
+
 /** Serializes saves and uses the database revision to reject stale writes. */
 export class WorkspaceWriter<T> {
   revision: number
@@ -18,15 +22,15 @@ export class WorkspaceWriter<T> {
     private write: (value: T, revision: number) => Promise<number>,
     private notify: () => void,
   ) {
-    this.saved = JSON.stringify(initial)
+    this.saved = encode(initial)
     this.revision = revision
   }
 
   update(value: T) {
-    if (JSON.stringify(value) !== (this.pending === undefined ? this.saved : JSON.stringify(this.pending))) this.generation++
+    if (encode(value) !== (this.pending === undefined ? this.saved : encode(this.pending))) this.generation++
     this.pending = value
     if (this.stopped || this.status === 'error') return
-    if (!this.running && JSON.stringify(value) === this.saved) {
+    if (!this.running && encode(value) === this.saved) {
       clearTimeout(this.timer)
       this.status = 'saved'
       this.notify()
@@ -41,9 +45,9 @@ export class WorkspaceWriter<T> {
   /** Adopt a server read only if no local edit occurred before or during it. */
   adoptRemote(value: T, revision: number, current: T, generation: number): boolean {
     if (this.stopped || this.running || this.status !== 'saved' || generation !== this.generation ||
-      revision < this.revision || JSON.stringify(current) !== this.saved) return false
+      revision < this.revision || encode(current) !== this.saved) return false
     clearTimeout(this.timer)
-    this.saved = JSON.stringify(value)
+    this.saved = encode(value)
     this.pending = value
     this.revision = revision
     this.generation++
@@ -66,7 +70,7 @@ export class WorkspaceWriter<T> {
     try {
       while (!this.stopped && this.pending !== undefined) {
         const value = this.pending
-        const encoded = JSON.stringify(value)
+        const encoded = encode(value)
         if (encoded === this.saved) break
         this.status = 'saving'
         this.notify()

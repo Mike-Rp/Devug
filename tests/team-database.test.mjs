@@ -17,6 +17,11 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await db.exec(`create role anon; create role authenticated; create schema auth;
       create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}',email_confirmed_at timestamptz default now());
       create table auth.identities(user_id uuid references auth.users(id),provider text,identity_data jsonb);
+      create schema realtime;
+      create table realtime.messages(extension text);
+      alter table realtime.messages enable row level security;
+      create function realtime.topic() returns text language sql stable as $$select current_setting('realtime.topic',true)$$;
+      create publication supabase_realtime;
       -- Local contract fixture for Supabase Vault. Production encryption is provided by the Vault extension.
       create schema vault;
       create table vault.secrets(id uuid primary key default gen_random_uuid(),secret text,name text,description text);
@@ -28,7 +33,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -80,12 +85,15 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     const lockedProject = { ...project, id: 'private', name: 'Owner only', prefix: 'OWN' }
     await change('projects', 'web', null, project)
     await change('projects', 'private', null, lockedProject)
+    assert.equal((await db.query("select count(*)::int as n from public.devug_project_events")).rows[0].n, 2, 'owner can select event rows for all projects')
     const task = { id: 'DVG-1', project: 'web', title: 'First task', reporter: owner, status: 'To Do', type: 'Feature', priority: 'Medium', due: '', description: '', comments: [], activity: [], commits: [] }
     await change('tasks', task.id, null, task)
     const privatePrompt = { id: 'secret', author: owner, title: 'Private', visibility: 'Private', versions: [], tags: [] }
     await change('prompts', 'secret', null, privatePrompt)
     await actor(member)
     assert.deepEqual((await load()).document.projects, [])
+    assert.deepEqual((await db.query('select * from public.devug_project_events')).rows, [], 'uninvited project members receive no event metadata')
+    assert.equal(await rpc('devug_can_realtime_project', ['web']), false)
     await assert.rejects(change('tasks', task.id, task, { ...task, title: 'Forbidden' }), /access denied/)
     await actor(owner)
     const projectInvite = await rpc('create_devug_invite', ['project', 'Web access', 'web', 5, 48])
@@ -102,6 +110,11 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await assert.rejects(rpc('update_devug_profile', ['LIACODES', 'Backend']), /already taken/)
     await rpc('update_devug_profile', ['GameCoder', 'Game development'])
     const newcomerView = (await load()).document
+    assert.deepEqual((await db.query('select project_id from public.devug_project_events')).rows.map(row => row.project_id), ['web'])
+    assert.equal(await rpc('devug_can_realtime_project', ['web']), true)
+    assert.equal(await rpc('devug_can_realtime_project', ['private']), false)
+    await assert.rejects(db.query("update public.devug_project_events set revision=0"), /permission denied/)
+    await assert.rejects(db.query('select * from public.devug_workspaces'), /permission denied/)
     assert.deepEqual(newcomerView.projects.map(project => project.id), ['web'], 'a project ticket grants access only to its project')
     assert.equal(newcomerView.members.find(person => person.id === stranger).role, 'Member')
     assert.deepEqual(newcomerView.prompts, [])
@@ -124,9 +137,12 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await assert.rejects(rpc('vote_devug_prompt', ['secret', true]), /access denied/)
     await assert.rejects(rpc('save_devug_workspace', [member, '{}', 0]), /permission denied/)
     await actor(owner)
+    assert.ok((await load()).document.notifications.some(n => n.who === stranger && n.text === 'joined Devug Web' && n.unread), 'a committed join creates an owner notification')
+    const beforeEvent = (await db.query("select revision from public.devug_project_events where project_id='web'")).rows[0].revision
     assert.deepEqual((await load()).document.prompts.map(p => p.id).sort(), ['secret', 'shared'])
     // A stale document revision may still save an unchanged individual record.
     await change('tasks', task.id, { ...task, status: 'In Progress' }, { ...task, status: 'Review' })
+    assert.ok((await db.query("select revision from public.devug_project_events where project_id='web'")).rows[0].revision > beforeEvent, 'task mutations invalidate the project channel')
     await change('prompts', privatePrompt.id, privatePrompt, { ...privatePrompt, title: 'Independent edit' })
     assert.equal((await load()).document.tasks[0].status, 'Review')
     // Reproduce Settings -> Remove from project, followed by the same shared ticket.
@@ -140,7 +156,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     assert.deepEqual((await load()).document.projects.map(p => p.id), ['web'])
     assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'already_member')
     await actor(owner)
-    assert.equal((await load()).document.codes.find(c => c.id === projectInvite.invite.id).used, 3, 'a rejoin consumes one use; an existing membership does not')
+    assert.equal((await load()).document.codes.find(c => c.id === projectInvite.invite.id).used, 2, 'only distinct successful redeemers consume uses; rejoining and duplicate callbacks do not')
     const rejoined = (await load()).document.projects.find(p => p.id === 'web')
     await change('projects', 'web', rejoined, { ...rejoined, members: rejoined.members.filter(id => id !== member) })
     await rpc('revoke_devug_invite', [projectInvite.invite.id])
