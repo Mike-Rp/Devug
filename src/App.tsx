@@ -20,12 +20,14 @@ import { DatabaseProvider, useDatabase } from './database'
 import DatabaseAuth from './screens/DatabaseAuth'
 import DashboardPreview from './screens/landing/DashboardPreview'
 import InviteJoin from './screens/InviteJoin'
+import { pendingInvite } from './lib/invite-context'
 
 function Router() {
   const { route } = useStore()
   const database = useDatabase()
   if (database.live && database.authError && route === 'login') return <DatabaseAuth key="login" />
   if (database.live && database.recovery) return <DatabaseAuth />
+  if (database.live && !database.session && route !== 'login' && (pendingInvite('project') || pendingInvite('workspace'))) return <InviteJoin />
   if (database.live && database.session && database.access === 'invite_required') return <InviteJoin />
   if (route === 'landing') return database.live && database.session ? <DashboardEntry /> : <Landing />
   if (database.live && !database.session) return route === 'join' ? <InviteJoin /> : <DatabaseAuth key={route} />

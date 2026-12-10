@@ -4,7 +4,8 @@ import { setWorkspaceIdentity } from './data'
 import { databaseConfigError, databaseConfigured, initialAuthError, supabase } from './lib/supabase'
 import { readWorkspace, type WorkspaceDocument } from './lib/workspace'
 import { WorkspaceWriter } from './lib/workspace-writer'
-import { PENDING_PROJECT_INVITE, PENDING_WORKSPACE_INVITE, teamRpc, workspaceChanges, type InviteCheck } from './lib/team'
+import { teamRpc, workspaceChanges, type InviteCheck } from './lib/team'
+import { captureInviteLink, forgetInvite, pendingInvite } from './lib/invite-context'
 
 interface DatabaseContext {
   live: boolean
@@ -54,8 +55,14 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase) return
-    const projectCode = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('projectCode')
-    if (projectCode && /^[0-9]{6}$/.test(projectCode)) sessionStorage.setItem(PENDING_PROJECT_INVITE, projectCode)
+    const capture = () => {
+      const result = captureInviteLink(window.location.href)
+      if (result.captured) window.history.replaceState(null, '', result.href)
+      return result.captured
+    }
+    capture()
+    const captureChangedLink = () => { if (capture()) setAttempt(value => value + 1) }
+    window.addEventListener('hashchange', captureChangedLink)
     let active = true
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, value) => {
       if (!active) return
@@ -69,7 +76,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     void supabase.auth.getSession().then(({ error: authError }) => {
       if (active && authError) { if (!initialAuthError) setError(authError.message); setAuthReady(true) }
     }).catch(() => { if (active) { setError('Could not restore your session. Reload to try again.'); setAuthReady(true) } })
-    return () => { active = false; subscription.unsubscribe() }
+    return () => { active = false; subscription.unsubscribe(); window.removeEventListener('hashchange', captureChangedLink) }
   }, [])
 
   useEffect(() => {
@@ -81,12 +88,22 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     setLoadedFor('')
     void (async () => {
       let permission = await teamRpc<{ state: 'owner' | 'member' | 'invite_required'; owner_id?: string }>('devug_access')
-      const pending = sessionStorage.getItem(PENDING_WORKSPACE_INVITE)
+      const pending = pendingInvite('workspace')
       if (permission.state === 'invite_required' && pending) {
         const redeemed = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: pending, p_kind: 'workspace' })
-        sessionStorage.removeItem(PENDING_WORKSPACE_INVITE)
+        forgetInvite('workspace')
         if (redeemed.status === 'joined' || redeemed.status === 'already_member') permission = await teamRpc('devug_access')
         else if (active) setAccessNotice(redeemed.status === 'locked' ? 'Too many attempts. Please wait 15 minutes before trying again.' : 'That invitation is invalid, expired, revoked, or already used. Ask Mike-Rp for a new code.')
+      }
+      const projectCode = pendingInvite('project')
+      let joinedProject: InviteCheck['project']
+      if (projectCode) {
+        const result = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: projectCode, p_kind: 'project' })
+        forgetInvite('project')
+        if (result.status === 'joined' || result.status === 'already_member') {
+          permission = await teamRpc('devug_access')
+          joinedProject = result.project
+        } else if (active) setAccessNotice('That project invitation is invalid, expired, revoked, or already used. Ask Mike-Rp for a new link.')
       }
       if (!active) return
       if (new URLSearchParams(window.location.search).get('auth') === 'callback') {
@@ -97,16 +114,11 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       }
       setAccess(permission.state)
       if (permission.state === 'invite_required') { setLoadedFor(userId); return }
-      sessionStorage.removeItem(PENDING_WORKSPACE_INVITE)
-      const projectCode = sessionStorage.getItem(PENDING_PROJECT_INVITE)
-      if (projectCode) {
-        const result = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: projectCode, p_kind: 'project' })
-        sessionStorage.removeItem(PENDING_PROJECT_INVITE)
-        if ((result.status === 'joined' || result.status === 'already_member') && result.project) {
-          sessionStorage.setItem('devug.current-project', result.project.id)
-          window.location.hash = `/open/${encodeURIComponent(result.project.id)}`
-        } else if (active) setAccessNotice('That project code is invalid, expired, or already used. Ask Mike-Rp for a new one.')
-      }
+      forgetInvite('workspace')
+      if (joinedProject) {
+        sessionStorage.setItem('devug.current-project', joinedProject.id)
+        window.location.hash = `/open/${encodeURIComponent(joinedProject.id)}`
+      } else if (pending) window.location.hash = '/home'
       const { data, error: loadError } = await client.rpc('load_devug_workspace')
       if (loadError) throw loadError
       const row = data?.[0]
@@ -159,7 +171,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   }
   if (databaseConfigured && error) return (
     <DatabaseMessage title="Database setup or connection needs attention" message={error}>
-      <p className="mt-4 text-sm text-label2">Check that both migrations in <code>supabase/migrations</code> have been applied. Workspace ownership must be claimed by signing in with the Mike-Rp GitHub account.</p>
+      <p className="mt-4 text-sm text-label2">Check that all migrations in <code>supabase/migrations</code> have been applied. Workspace ownership must be claimed by signing in with the Mike-Rp GitHub account.</p>
       <button className="mt-5 rounded-lg bg-accent px-4 py-2 text-white" onClick={() => { setError(''); setAttempt((n) => n + 1) }}>Try again</button>
       {session && <button className="ml-4 text-sm text-label2" onClick={() => { void signOut().catch(() => setError('Could not sign out. Try again.')) }}>Sign out</button>}
     </DatabaseMessage>

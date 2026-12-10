@@ -287,7 +287,7 @@ export function Join() {
 type CodeState = 'default' | 'typing' | 'checking' | 'valid' | 'invalid' | 'expired' | 'locked'
 const LOCK_SECONDS = 14 * 60 + 32
 
-export function CodeStep({ onValid, verifyCode, initialCode = '' }: { onValid: (code: string) => void; verifyCode?: (code: string) => Promise<InviteCheck>; initialCode?: string }) {
+export function CodeStep({ onValid, verifyCode, initialCode = '', showSignIn = true }: { onValid: (code: string) => void; verifyCode?: (code: string) => Promise<InviteCheck>; initialCode?: string; showSignIn?: boolean }) {
   const { go } = useStore()
   const rm = useReducedMotion()
   const [digits, setDigits] = useState<string[]>(() => /^[0-9]{6}$/.test(initialCode) ? initialCode.split('') : Array(6).fill(''))
@@ -392,10 +392,10 @@ export function CodeStep({ onValid, verifyCode, initialCode = '' }: { onValid: (
       </Item>
       {serverError && <Item><p role="alert" className="mb-4 text-[13px] text-danger">{serverError}</p><button type="button" className="text-[13px] text-accent" onClick={() => { void verify(digits.join('')) }}>Try checking again</button></Item>}
       {!verifyCode && <Item><p className="mt-2 rounded-[8px] border border-white/[0.06] px-3.5 py-3 font-mono text-[11px] leading-relaxed text-label3">Demo: <span className="text-label2">482913</span> valid · <span className="text-label2">250117</span> expired · anything else invalid (4 tries, then locked)</p></Item>}
-      <Item className="mt-8 flex items-center justify-between gap-3 border-t border-white/[0.08] pt-6">
+      {showSignIn && <Item className="mt-8 flex items-center justify-between gap-3 border-t border-white/[0.08] pt-6">
         <span className="text-[13px] text-label2">Already a member?</span>
         <button onClick={() => go('login')} className={cx('inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-white/[0.16] px-3 text-label hover:border-white/30', MONO_LABEL)}>Sign in <ArrowRight className="h-3.5 w-3.5" /></button>
-      </Item>
+      </Item>}
     </>
   )
 }

@@ -6,9 +6,10 @@ import { useStore } from '../store'
 import { AuthField, AuthFrame, CommitCard, Divider, Heading, Item, OutlineButton, PasswordInput, Story, TextInput } from './Auth'
 import { GithubCTA, InviteCTA, MONO_LABEL } from './landing/parts'
 import { cx } from '../ui'
-import { PENDING_WORKSPACE_INVITE, teamRpc, type InviteCheck } from '../lib/team'
+import { teamRpc, type InviteCheck } from '../lib/team'
+import { rememberInvite, type InviteKind } from '../lib/invite-context'
 
-export default function DatabaseAuth({ register = false, inviteCode, onBackToCode }: { register?: boolean; inviteCode?: string; onBackToCode?: () => void }) {
+export default function DatabaseAuth({ register = false, inviteCode, inviteKind = 'workspace', onBackToCode }: { register?: boolean; inviteCode?: string; inviteKind?: InviteKind; onBackToCode?: () => void }) {
   const { go } = useStore()
   const { recovery, finishRecovery, authError, clearAuthError } = useDatabase()
   const uid = useId()
@@ -43,7 +44,7 @@ export default function DatabaseAuth({ register = false, inviteCode, onBackToCod
       const settings = await response.json()
       if (!settings.external?.github) throw new Error('GitHub sign-in is not configured yet. Ask Mike-Rp to enable GitHub in Supabase.')
       if (register && !inviteCode) throw new Error('Enter a valid invitation before creating an account.')
-      if (inviteCode) sessionStorage.setItem(PENDING_WORKSPACE_INVITE, inviteCode)
+      if (inviteCode) rememberInvite(inviteKind, inviteCode)
       const { error } = await supabase.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: `${window.location.origin}/?auth=callback` } })
       if (error) throw error
     } catch (cause) {
@@ -68,9 +69,9 @@ export default function DatabaseAuth({ register = false, inviteCode, onBackToCod
         setNotice('If that address has an account, you will receive a password reset email.')
       } else if (register) {
         if (!inviteCode) throw new Error('Enter a valid invitation before creating an account.')
-        const invitation = await teamRpc<InviteCheck>('inspect_devug_invite', { p_code: inviteCode })
+        const invitation = await teamRpc<InviteCheck>(inviteKind === 'project' ? 'inspect_devug_project_invite' : 'inspect_devug_invite', { p_code: inviteCode })
         if (invitation.status !== 'valid') throw new Error('That invitation is no longer valid. Ask Mike-Rp for a new code.')
-        sessionStorage.setItem(PENDING_WORKSPACE_INVITE, inviteCode)
+        rememberInvite(inviteKind, inviteCode)
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password,
           options: { data: { name: name.trim() }, emailRedirectTo: `${window.location.origin}/` } })
         if (error) throw error
@@ -91,7 +92,7 @@ export default function DatabaseAuth({ register = false, inviteCode, onBackToCod
       {reset && <Item><button type="button" onClick={() => changeReset(false)} className={cx('-ml-1 mb-5 inline-flex h-9 items-center gap-1.5 text-label2 hover:text-label', MONO_LABEL)}><ArrowLeft className="h-3.5 w-3.5" /> Sign in</button></Item>}
       <Heading tag={recovery ? 'Password recovery' : reset ? 'Reset password' : register ? 'Create account' : 'Sign in'}
         title={recovery ? 'Choose a new password.' : reset ? 'Reset your password.' : register ? 'Create your account.' : 'Welcome back.'}
-        sub={recovery ? 'Use at least 8 characters.' : reset ? "We'll email you a link to reset your password." : register ? 'Invite accepted · join Devug Team as a Member.' : 'Your team is mid-sprint.'} />
+        sub={recovery ? 'Use at least 8 characters.' : reset ? "We'll email you a link to reset your password." : register ? inviteKind === 'project' ? 'Project invitation accepted · continue to join as a Member.' : 'Invite accepted · join Devug Team as a Member.' : 'Your team is mid-sprint.'} />
       {!reset && !recovery && <>
         <Item><GithubCTA github block label={register ? 'Continue with GitHub' : 'Sign in with GitHub'} disabled={busy} onClick={() => { void signInWithGithub() }} /></Item>
         <Item><Divider label="Or with email" /></Item>

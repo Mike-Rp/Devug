@@ -22,7 +22,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -62,6 +62,19 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await assert.rejects(change('tasks', task.id, task, { ...task, title: 'Forbidden' }), /access denied/)
     await actor(owner)
     const projectInvite = await rpc('create_devug_invite', ['project', 'Web access', 'web', 5, 48])
+    await actor('', 'anon')
+    assert.equal((await rpc('inspect_devug_project_invite', [projectInvite.code])).status, 'valid')
+    assert.equal((await rpc('inspect_devug_join_invite', [projectInvite.code])).kind, 'project')
+    await actor(stranger)
+    assert.equal((await rpc('devug_access')).state, 'invite_required')
+    assert.notEqual((await rpc('redeem_devug_invite', ['not-a-code', 'project'])).status, 'joined')
+    assert.equal((await rpc('devug_access')).state, 'invite_required', 'invalid project codes never admit a new person')
+    assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'joined')
+    assert.equal((await rpc('devug_access')).state, 'member')
+    const newcomerView = (await load()).document
+    assert.deepEqual(newcomerView.projects.map(project => project.id), ['web'], 'a project ticket grants access only to its project')
+    assert.equal(newcomerView.members.find(person => person.id === stranger).role, 'Member')
+    assert.deepEqual(newcomerView.prompts, [])
     await actor(member)
     assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'joined')
     const visible = (await load()).document
