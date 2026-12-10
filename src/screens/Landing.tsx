@@ -9,6 +9,7 @@ import {
 import { ISO_STEPS } from './landing/iso'
 import { MockBoard, MockHome } from './landing/mocks'
 import { HeroChip, usePointerParallax } from './landing/chip'
+import DecryptedText from '../components/DecryptedText'
 import { Band, Brackets, EASE_OUT, GithubCTA, GlyphField, InviteCTA, MONO_LABEL, RAIL, Scaled, Serif, StatusCaption, Tag, useCountUp, usePlay, useWidth } from './landing/parts'
 
 const H2 = 'font-display text-[32px] leading-[1.04] font-semibold tracking-[-0.03em] text-balance md:text-[44px]'
@@ -97,7 +98,20 @@ function Hero() {
             </div>
           )}
           <h1 className="font-display text-[44px] leading-[0.98] font-semibold tracking-[-0.04em] text-balance sm:text-[56px] md:text-[64px]">
-            Your team's work, <Serif>without</Serif> the meetings.
+            <DecryptedText
+              text="Your team's work, without the meetings."
+              animateOn="inViewHover"
+              effect="scramble"
+              sequential
+              revealDirection="start"
+              speed={35}
+              maxIterations={10}
+              hoverRadius={100}
+              scrambleColor="#0A84FF"
+              loop={false}
+              style={{ display: 'inline', whiteSpace: 'normal' }}
+              wordClassName={(word) => word === 'without' ? 'font-serif font-normal tracking-[-0.01em] italic' : ''}
+            />
           </h1>
           <p className="mt-6 max-w-[580px] text-[17px] leading-relaxed text-label2 md:text-[18px]">
             Devug is a quiet, private workspace for small dev teams. See who's working on what, track bugs, ship features, and share prompts. Connect GitHub and it mostly updates itself.
