@@ -96,15 +96,13 @@ function Hero() {
               <HeroChip size={md ? 200 : 150} mobile={!md} pointer={pointer} />
             </div>
           )}
-          <Tag>Private beta · v0.4</Tag>
-          <h1 className="mt-7 font-display text-[44px] leading-[0.98] font-semibold tracking-[-0.04em] text-balance sm:text-[56px] md:text-[64px]">
+          <h1 className="font-display text-[44px] leading-[0.98] font-semibold tracking-[-0.04em] text-balance sm:text-[56px] md:text-[64px]">
             Your team's work, <Serif>without</Serif> the meetings.
           </h1>
           <p className="mt-6 max-w-[580px] text-[17px] leading-relaxed text-label2 md:text-[18px]">
             Devug is a quiet, private workspace for small dev teams. See who's working on what, track bugs, ship features, and share prompts. Connect GitHub and it mostly updates itself.
           </p>
           <div className="mt-9 flex flex-col gap-2.5 sm:flex-row"><GithubCTA /><InviteCTA /></div>
-          <div className="mt-6"><StatusCaption>Invite only · Built for teams of 2–10</StatusCaption></div>
         </div>
       </div>
       <div className={cx('border-t px-5 pt-8 pb-14 md:px-10 md:pb-20', RAIL)}><HeroShot /></div>
@@ -553,11 +551,9 @@ function Footer() {
 }
 
 export default function Landing() {
-  const { live } = useStore()
   return (
     <div className="min-h-dvh bg-black text-label">
       <Nav />
-      {live && <div className="border-b border-white/10 bg-accent/10 px-5 py-3 text-center text-sm text-label2">Early access: private account storage is available. Team sharing and integrations shown below are planned.</div>}
       <main>
         <Hero />
         <WhatItDoes />
