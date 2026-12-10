@@ -1,4 +1,6 @@
 import CodeSlots from './components/CodeSlots'
+import GitHubRepoField from './components/GitHubRepoField'
+import { normalizeGitHubRepository } from './lib/github-repositories'
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleCheck, Copy, Eye, KeyRound, Link2, ListTodo, Lock, Plus, Search, Trash2, UserPlus } from 'lucide-react'
@@ -148,10 +150,9 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
     setAccess('Add members'); setPicked([]); setCode(newCode()); setShareOn(false); setUses('Up to 5'); setExpires('48h'); setCreateError(''); setBusy(false)
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-  const repos = ['none', ...(slug ? [`devug-team/${slug}`] : []), 'devug-team/devug-web', 'devug-team/landing', 'devug-team/mobile', 'devug-team/cli']
+  const normalizedRepo = repo === 'none' || !repo.trim() ? '' : normalizeGitHubRepository(repo)
   const prefixTaken = s.projects.some((p) => p.prefix === prefix)
-  const detailsOk = name.trim().length >= 2 && /^[A-Z][A-Z0-9]{1,4}$/.test(prefix) && !prefixTaken
+  const detailsOk = name.trim().length >= 2 && /^[A-Z][A-Z0-9]{1,4}$/.test(prefix) && !prefixTaken && normalizedRepo !== null
   const onName = (v: string) => { setName(v); if (!prefixTouched) setPrefix(suggestPrefix(v)) }
   const pickAccess = (a: Access) => { setAccess(a); if (a === 'Share a code') setShareOn(true) }
 
@@ -160,7 +161,7 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
     setBusy(true); setCreateError('')
     try {
     const id = await s.createProject({
-      name: name.trim(), prefix, color, repo: repo === 'none' ? '' : repo, members: picked,
+      name: name.trim(), prefix, color, repo: normalizedRepo ?? '', members: picked,
       code: shareOn && !s.live ? { code, max: USES_N[uses], expiresIn: EXPIRES_H[expires] } : undefined,
     })
     if (s.live && shareOn) {
@@ -232,11 +233,7 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
                 </div>
               </Field>
             </div>
-            <Field label={<span className="flex items-center justify-between">GitHub repo <span className="font-normal text-label3">Optional</span></span>}
-              hint={<button type="button" onClick={() => setRepo('none')} className="text-accent hover:underline">Connect later</button>}>
-              <Select label="GitHub repo" value={repo} onChange={setRepo} options={repos} disabled={!s.githubConnected}
-                render={(r) => (r === 'none' ? 'No repo yet' : r)} icon={() => <GithubIcon className="h-4 w-4 text-label2" />} />
-            </Field>
+            <GitHubRepoField value={repo} onChange={setRepo} />
           </motion.div>
         ) : (
           <motion.div key="s2" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} transition={{ duration: 0.16 }}>

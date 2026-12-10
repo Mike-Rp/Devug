@@ -536,7 +536,7 @@ function useLockScroll(open: boolean) {
   }, [open])
 }
 
-/** Centered blurred modal on desktop, bottom sheet on mobile. */
+/** Solid modal on desktop, bottom sheet on mobile. */
 export function Modal({ open, onClose, title, children, footer, width = 480 }: {
   open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; width?: number
 }) {
@@ -552,7 +552,7 @@ export function Modal({ open, onClose, title, children, footer, width = 480 }: {
             role="dialog"
             aria-modal
             aria-label={title}
-            className="material-thick float-shadow relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[20px] md:rounded-[20px]"
+            className="float-shadow relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[20px] bg-card md:rounded-[20px]"
             style={{ maxWidth: mobile ? undefined : width }}
             initial={mobile ? { y: '100%' } : { opacity: 0, scale: 0.96, filter: 'blur(6px)' }}
             animate={mobile ? { y: 0 } : { opacity: 1, scale: 1, filter: 'blur(0px)' }}
