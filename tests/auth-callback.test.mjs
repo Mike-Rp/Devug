@@ -11,13 +11,13 @@ test('token-exchange failures in either callback format produce a safe sign-in e
   const params = new URLSearchParams({ error: 'server_error', error_description: 'Unable to exchange external code: private-test-value' })
   for (const [search, hash] of [[`?auth=callback&${params}`, ''], ['', `#${params}`]]) {
     const message = authCallbackError(search, hash)
-    assert.match(message, /Client ID and Client Secret/)
-    assert.doesNotMatch(message, /private-test-value/)
+    assert.match(message, /sign in with email/)
+    assert.doesNotMatch(message, /private-test-value|Supabase|Client ID|Client Secret|Mike-Rp/)
   }
 })
 
 test('successful callbacks and ordinary URLs do not become errors; denied consent is explained', () => {
   assert.equal(authCallbackError('?auth=callback', '#access_token=test'), '')
   assert.equal(authCallbackError('', '#/home'), '')
-  assert.match(authCallbackError('?error=access_denied', ''), /cancelled or denied/)
+  assert.match(authCallbackError('?error=access_denied', ''), /cancelled or not approved/)
 })
