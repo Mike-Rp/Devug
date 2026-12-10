@@ -363,4 +363,3 @@ export function Sidebar({ expanded, overlay, toggle, close }: { expanded: boolea
   )
 }
 
-

@@ -229,4 +229,3 @@ export function GlyphField({ className = '' }: { className?: string }) {
   }, [])
   return <canvas ref={ref} aria-hidden className={cx('pointer-events-none absolute', className)} />
 }
-

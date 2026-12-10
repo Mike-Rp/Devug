@@ -40,4 +40,3 @@ Vercel documentation: https://vercel.com/docs/frameworks/frontend/vite
 ## Next stage
 
 Add server-verified authentication, a shared database with server-side permissions, and real GitHub OAuth/webhooks before using Devug as a team service. Deploying this repository does not enable those features.
-

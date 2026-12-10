@@ -464,4 +464,3 @@ function Welcome({ onGo }: { onGo: () => void }) {
     </>
   )
 }
-

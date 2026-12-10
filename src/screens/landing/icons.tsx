@@ -107,4 +107,3 @@ export function DrawnMark({ size = 28 }: { size?: number }) {
     </span>
   )
 }
-

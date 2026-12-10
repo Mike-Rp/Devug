@@ -660,4 +660,3 @@ export function MemberStack({ ids, size = 18, max = 4 }: { ids: string[]; size?:
     </span>
   )
 }
-

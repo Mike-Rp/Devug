@@ -530,4 +530,3 @@ function ListView({ rows, tab, setTab, counts, onOpen, onToggle, onAdd }: {
     </div>
   )
 }
-

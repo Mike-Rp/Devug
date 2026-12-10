@@ -5,4 +5,3 @@
   "buildCommand": "pnpm build",
   "outputDirectory": "dist"
 }
-

@@ -331,4 +331,3 @@ export const NOTIFICATIONS: Notification[] = [
   { id: 'n6', who: 'mike', lead: 'Mike’s commit', text: '“feat: github webhook” added to Changelog v0.4', when: '1d', group: 'Yesterday', unread: false, kind: 'changelog', task: 'DVG-17', target: { type: 'route', route: 'changelog' } },
   { id: 'n7', who: 'lia', lead: 'Lia', text: 'shared a prompt “Clean React component refactor” to Team', when: '2d', group: 'Earlier', unread: false, kind: 'prompt', target: { type: 'prompt', id: 'p1' } },
 ]
-

@@ -323,4 +323,3 @@ export function useProjectTasks() {
   const { tasks, project } = useStore()
   return useMemo(() => tasks.filter((t) => t.project === project), [tasks, project])
 }
-

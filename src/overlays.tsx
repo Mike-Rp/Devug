@@ -327,4 +327,3 @@ export function UpvoteButton({ n, on, onClick }: { n: number; on: boolean; onCli
   )
 }
 
-

@@ -267,4 +267,3 @@ export function usePointerParallax(live: boolean) {
   }, [live, x, y])
   return { anchor, pointer: { x, y } }
 }
-

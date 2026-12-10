@@ -223,4 +223,3 @@ export function NotificationsPage() {
     </div>
   )
 }
-

@@ -187,4 +187,3 @@ svg.lucide { stroke-width: 1.5px; }
   .press:active:not(:disabled) { transform: none; }
   .animate-shake, .animate-page-in, .animate-soft-blink, .animate-marquee { animation: none; }
 }
-
