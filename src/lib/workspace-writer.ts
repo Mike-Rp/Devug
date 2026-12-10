@@ -10,6 +10,7 @@ export class WorkspaceWriter<T> {
   private running: Promise<void> | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   private stopped = false
+  generation = 0
 
   constructor(
     initial: T,
@@ -22,6 +23,7 @@ export class WorkspaceWriter<T> {
   }
 
   update(value: T) {
+    if (JSON.stringify(value) !== (this.pending === undefined ? this.saved : JSON.stringify(this.pending))) this.generation++
     this.pending = value
     if (this.stopped || this.status === 'error') return
     if (!this.running && JSON.stringify(value) === this.saved) {
@@ -34,6 +36,18 @@ export class WorkspaceWriter<T> {
     this.notify()
     clearTimeout(this.timer)
     this.timer = setTimeout(() => { void this.flush().catch(() => {}) }, 450)
+  }
+
+  /** Adopt a server read only if no local edit occurred before or during it. */
+  adoptRemote(value: T, revision: number, current: T, generation: number): boolean {
+    if (this.stopped || this.running || this.status !== 'saved' || generation !== this.generation ||
+      revision < this.revision || JSON.stringify(current) !== this.saved) return false
+    clearTimeout(this.timer)
+    this.saved = JSON.stringify(value)
+    this.pending = value
+    this.revision = revision
+    this.generation++
+    return true
   }
 
   async flush(): Promise<void> {

@@ -2,7 +2,7 @@ import CodeSlots from './components/CodeSlots'
 import GitHubRepoField from './components/GitHubRepoField'
 import { normalizeGitHubRepository } from './lib/github-repositories'
 import InviteCodeReveal from './components/InviteCodeReveal'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleCheck, Copy, Eye, KeyRound, Link2, ListTodo, Lock, Plus, Search, Trash2, UserPlus } from 'lucide-react'
 import { LAST_ACTIVE, ME, OWNER, PROJECT_COLORS, memberById, type Project, type ProjectCode } from './data'
@@ -589,6 +589,13 @@ function ProjectGeneral({ p }: { p: Project }) {
   const s = useStore()
   const [name, setName] = useState(p.name)
   const [color, setColor] = useState(p.color)
+  const previous = useRef({ id: p.id, name: p.name, color: p.color })
+  useEffect(() => {
+    const before = previous.current
+    setName(value => before.id !== p.id || value === before.name ? p.name : value)
+    setColor(value => before.id !== p.id || value === before.color ? p.color : value)
+    previous.current = { id: p.id, name: p.name, color: p.color }
+  }, [p.id, p.name, p.color])
   const owner = s.isOwner
   const dirty = name.trim() !== p.name || color !== p.color
   const save = () => {

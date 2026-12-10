@@ -7,6 +7,9 @@ import { WorkspaceWriter } from './lib/workspace-writer'
 import { teamRpc, workspaceChanges, type InviteCheck } from './lib/team'
 import { captureInviteLink, forgetInvite, pendingInvite } from './lib/invite-context'
 import WorkspaceLoading from './components/WorkspaceLoading'
+import { WorkspaceSync } from './lib/workspace-sync'
+
+export interface WorkspaceSnapshot { document: WorkspaceDocument; revision: number; generation: number }
 
 interface DatabaseContext {
   live: boolean
@@ -21,11 +24,14 @@ interface DatabaseContext {
   authError: string
   clearAuthError: () => void
   reload: () => void
+  incoming: WorkspaceSnapshot | null
+  acceptRemote: (snapshot: WorkspaceSnapshot, current: WorkspaceDocument) => boolean
 }
 const Context = createContext<DatabaseContext | null>(null)
 const previewDatabase: DatabaseContext = {
   live: false, session: null, initial: null, writer: null, recovery: false,
   finishRecovery: () => {}, signOut: async () => {}, access: null, accessNotice: '', authError: '', clearAuthError: () => {}, reload: () => {},
+  incoming: null, acceptRemote: () => false,
 }
 
 /** Public product preview: no account data is loaded and no database writer exists. */
@@ -52,6 +58,9 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState(initialAuthError)
   const [, redraw] = useState(0)
   const writerRef = useRef<WorkspaceWriter<WorkspaceDocument> | null>(null)
+  const [incoming, setIncoming] = useState<WorkspaceSnapshot | null>(null)
+  const adoptRef = useRef<DatabaseContext['acceptRemote']>(() => false)
+  const acceptRemote = useCallback<DatabaseContext['acceptRemote']>((snapshot, current) => adoptRef.current(snapshot, current), [])
   const userId = session?.user.id
 
   useEffect(() => {
@@ -87,6 +96,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     setError('')
     setAccessNotice('')
     setInitial(null)
+    setIncoming(null)
     setLoadedFor('')
     void (async () => {
       let permission = await teamRpc<{ state: 'owner' | 'member' | 'invite_required'; owner_id?: string }>('devug_access')
@@ -143,6 +153,15 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
         baseline = value
         return next
       }, () => { if (active) redraw((n) => n + 1) })
+      const writer = writerRef.current
+      adoptRef.current = (snapshot, current) => {
+        if (!active || writerRef.current !== writer || !writer.adoptRemote(snapshot.document, snapshot.revision, current, snapshot.generation)) return false
+        baseline = snapshot.document
+        const member = snapshot.document.members.find(item => item.id === userId)
+        if (member) setWorkspaceIdentity(member, permission.owner_id!, snapshot.document.members)
+        setInitial(snapshot.document)
+        return true
+      }
       setInitial(original)
       setLoadedFor(userId)
     })().catch((cause) => {
@@ -150,8 +169,47 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       const message = cause && typeof cause === 'object' && 'message' in cause ? String(cause.message) : 'Could not reach Supabase.'
       setError(message)
     })
-    return () => { active = false; writerRef.current?.stop(); writerRef.current = null }
+    return () => { active = false; adoptRef.current = () => false; writerRef.current?.stop(); writerRef.current = null }
   }, [userId, attempt])
+
+  useEffect(() => {
+    if (!supabase || !userId || loadedFor !== userId) return
+    const client = supabase
+    const sync = new WorkspaceSync(async () => {
+      if (access === 'invite_required') {
+        const permission = await teamRpc<{ state: string }>('devug_access')
+        return { admitted: permission.state !== 'invite_required', snapshot: null }
+      }
+      const writer = writerRef.current
+      if (!writer || writer.status !== 'saved') return { admitted: false, snapshot: null }
+      const generation = writer.generation
+      const { data, error: loadError } = await client.rpc('load_devug_workspace')
+      if (loadError) throw loadError
+      const row = data?.[0]
+      if (!row || !Number.isSafeInteger(row.revision)) throw new Error('Invalid workspace response.')
+      return { admitted: false, snapshot: { document: readWorkspace(row.document), revision: row.revision, generation } }
+    }, result => {
+      if (result.admitted) setAttempt(value => value + 1)
+      else if (result.snapshot) setIncoming(result.snapshot)
+    }, cause => {
+      // Access removals must take effect even if the page is already open.
+      if (cause && typeof cause === 'object' && 'code' in cause && cause.code === '42501') setAttempt(value => value + 1)
+      // Temporary connection failures retry on the next interval or reconnect.
+    })
+    const refresh = () => { if (!document.hidden && navigator.onLine) void sync.refresh() }
+    const interval = window.setInterval(refresh, 3000)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    refresh()
+    return () => {
+      sync.stop()
+      window.clearInterval(interval)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('online', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [userId, loadedFor, attempt, access])
 
   const signOut = useCallback(async () => {
     if (!supabase) return
@@ -180,7 +238,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       {session && <button className="ml-4 text-sm text-label2" onClick={() => { void signOut().catch(() => setError('Could not sign out. Try again.')) }}>Sign out</button>}
     </DatabaseMessage>
   )
-  return <Context.Provider value={{ live: databaseConfigured, session, initial, writer: loadedFor === userId ? writerRef.current : null, recovery, finishRecovery: () => setRecovery(false), signOut, access, accessNotice, authError, clearAuthError, reload: () => setAttempt(value => value + 1) }}>{children}</Context.Provider>
+  return <Context.Provider value={{ live: databaseConfigured, session, initial, writer: loadedFor === userId ? writerRef.current : null, recovery, finishRecovery: () => setRecovery(false), signOut, access, accessNotice, authError, clearAuthError, reload: () => setAttempt(value => value + 1), incoming, acceptRemote }}>{children}</Context.Provider>
 }
 
 function DatabaseMessage({ title, message, children }: { title: string; message: string; children?: ReactNode }) {

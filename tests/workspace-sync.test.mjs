@@ -1,0 +1,49 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import ts from 'typescript'
+
+const source = await readFile(new URL('../src/lib/workspace-sync.ts', import.meta.url), 'utf8')
+const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
+const { WorkspaceSync } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+
+test('simultaneous timer, focus, and reconnect checks share a single read', async () => {
+  let release, reads = 0
+  const received = []
+  const sync = new WorkspaceSync(() => { reads++; return new Promise(resolve => { release = resolve }) }, value => received.push(value))
+  const check = sync.refresh()
+  assert.equal(sync.refresh(), check)
+  assert.equal(sync.refresh(), check)
+  assert.equal(reads, 1)
+  release({ members: ['Mike', 'New member'], uses: 2 })
+  await check
+  assert.deepEqual(received, [{ members: ['Mike', 'New member'], uses: 2 }])
+  sync.stop()
+})
+
+test('a temporary connection failure leaves existing data in place and the next check retries', async () => {
+  let fail = true
+  const received = [], errors = []
+  const sync = new WorkspaceSync(async () => {
+    if (fail) throw new Error('Offline')
+    return { tasks: ['New task'] }
+  }, value => received.push(value), error => errors.push(error.message))
+  await sync.refresh()
+  assert.deepEqual(received, [])
+  assert.deepEqual(errors, ['Offline'])
+  fail = false
+  await sync.refresh()
+  assert.deepEqual(received, [{ tasks: ['New task'] }])
+  sync.stop()
+})
+
+test('signing out discards late responses and prevents further reads', async () => {
+  let release, reads = 0
+  const sync = new WorkspaceSync(() => { reads++; return new Promise(resolve => { release = resolve }) }, () => assert.fail('Closed account received a snapshot'))
+  const check = sync.refresh()
+  sync.stop()
+  release({ privateData: true })
+  await check
+  await sync.refresh()
+  assert.equal(reads, 1)
+})

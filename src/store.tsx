@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DatabaseSaveStatus, useDatabase } from './database'
 import type { WorkspaceDocument } from './lib/workspace'
 import { teamRpc, type CreatedInvite, type InviteCheck, type InviteOptions } from './lib/team'
@@ -81,6 +81,14 @@ function useStoreValue(preview = false) {
     schemaVersion: 1, projects, codes, notifications: allNotifications, tasks: allTasks,
     prompts: allPrompts, checkins: allCheckins, invites, members,
   }), [projects, codes, allNotifications, allTasks, allPrompts, allCheckins, invites, members])
+  useLayoutEffect(() => {
+    const snapshot = database.incoming
+    if (!live || !snapshot || !database.acceptRemote(snapshot, document)) return
+    const next = snapshot.document
+    setProjects(next.projects); setCodes(next.codes); setNotifications(next.notifications)
+    setTasks(next.tasks); setPrompts(next.prompts); setCheckins(next.checkins)
+    setInvites(next.invites); setMembers(next.members)
+  }, [live, database.incoming, database.acceptRemote, document])
   const signOut = useCallback(async () => {
     if (!live) { window.location.hash = '/landing'; setRoute('landing'); return }
     try { await database.signOut() }

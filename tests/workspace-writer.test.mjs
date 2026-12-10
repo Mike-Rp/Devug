@@ -63,3 +63,49 @@ test('stopping an account writer cancels queued writes', async () => {
   await writer.flush()
   assert.equal(writes, 0)
 })
+
+test('background snapshots update the save baseline without writing them back', async () => {
+  const calls = []
+  const writer = new WorkspaceWriter({ tasks: [] }, 3, async (value, revision) => {
+    calls.push({ value, revision }); return revision + 1
+  }, () => {})
+  const remote = { tasks: ['Teammate task'] }
+  assert.equal(writer.adoptRemote(remote, 4, { tasks: [] }, writer.generation), true)
+  writer.update(remote)
+  await writer.flush()
+  assert.deepEqual(calls, [])
+  writer.update({ tasks: [...remote.tasks, 'My task'] })
+  await writer.flush()
+  assert.deepEqual(calls, [{ value: { tasks: ['Teammate task', 'My task'] }, revision: 4 }])
+  writer.stop()
+})
+
+test('background reads cannot replace queued, in-flight, failed, or just-rendered local edits', async () => {
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const writer = new WorkspaceWriter(0, 1, async () => { await gate; return 2 }, () => {})
+  assert.equal(writer.adoptRemote(9, 2, 1, writer.generation), false, 'a React edit may not have reached the save effect yet')
+  writer.update(1)
+  assert.equal(writer.adoptRemote(9, 2, 1, writer.generation), false, 'queued draft stays intact')
+  const saving = writer.flush()
+  assert.equal(writer.adoptRemote(9, 2, 1, writer.generation), false, 'an in-flight save stays intact')
+  release(); await saving
+  writer.stop()
+  assert.equal(writer.adoptRemote(9, 3, 1, writer.generation), false, 'closed sessions reject late data')
+  const failed = new WorkspaceWriter(0, 1, async () => { throw new Error('Offline') }, () => {})
+  failed.update(1)
+  await assert.rejects(failed.flush(), /Offline/)
+  assert.equal(failed.adoptRemote(9, 2, 1, failed.generation), false)
+  failed.stop()
+})
+
+test('a read that started before a local save cannot roll back the completed edit', async () => {
+  const writer = new WorkspaceWriter({ uses: 1 }, 3, async () => 3, () => {})
+  const readGeneration = writer.generation
+  writer.update({ uses: 2 })
+  await writer.flush()
+  assert.equal(writer.adoptRemote({ uses: 1 }, 3, { uses: 2 }, readGeneration), false, 'invite metadata may change without a document revision')
+  assert.equal(writer.adoptRemote({ uses: 3 }, 2, { uses: 2 }, writer.generation), false, 'older revisions are rejected')
+  assert.equal(writer.adoptRemote({ uses: 3 }, 3, { uses: 2 }, writer.generation), true)
+  writer.stop()
+})
