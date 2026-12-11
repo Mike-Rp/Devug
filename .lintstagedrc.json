@@ -1,9 +1,4 @@
 {
-  "*.{ts,tsx,mjs}": [
-    "eslint --no-warn-ignored",
-    "oxfmt"
-  ],
-  "*.{json,yml,yaml,md}": [
-    "oxfmt"
-  ]
+  "*.{ts,tsx,mjs}": ["eslint --no-warn-ignored --max-warnings=0", "oxfmt"],
+  "*.{json,yml,yaml,md}": ["oxfmt"]
 }
