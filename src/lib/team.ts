@@ -7,6 +7,10 @@ export interface CreatedInvite { code: string; invite: Invite & ProjectCode }
 export interface InviteOptions { kind: 'project'; name?: string; project?: string; maxUses?: number; hours?: number }
 export { PENDING_PROJECT_INVITE } from './invite-context'
 
+/**
+ * Call an authenticated RPC; the server remains responsible for authorization.
+ * Preserve database error codes for callers without logging sensitive parameters.
+ */
 export async function teamRpc<T>(name: string, parameters?: Record<string, unknown>): Promise<T> {
   if (!supabase) throw new Error('Database connection is not configured.')
   const { data, error } = await supabase.rpc(name, parameters)
@@ -21,7 +25,11 @@ const canonical = (value: unknown): string => {
 }
 type Collection = 'projects' | 'tasks' | 'prompts' | 'checkins' | 'notifications'
 export interface RecordChange { collection: Collection; id: string; before: unknown; after: unknown }
-/** Only changed records are sent. The server compares each previous value before applying it. */
+/**
+ * Build ID-based record changes for server comparison against previous values.
+ * Exclude derived prompt votes and order project creation before dependent records
+ * (deletion after them). This diff is not an authorization decision.
+ */
 export function workspaceChanges(before: WorkspaceDocument, after: WorkspaceDocument): RecordChange[] {
   const changes: RecordChange[] = []
   for (const collection of ['projects', 'tasks', 'prompts', 'checkins', 'notifications'] as const) {
