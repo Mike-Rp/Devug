@@ -22,7 +22,7 @@ function ScreenshotImage({ screenshot, full = false }: { screenshot: BugScreensh
     const timer = setInterval(() => { void refresh() }, 90000)
     return () => { active = false; clearInterval(timer) }
   }, [screenshot.path, screenshot.previewUrl, screenshot.bucket])
-  return url ? <img src={url} alt={screenshot.name} className={full ? 'max-h-[85vh] max-w-[92vw] object-contain' : 'h-[88px] w-[88px] rounded-lg bg-white/5 object-cover'} />
+  return url ? <img src={url} loading={full ? "eager" : "lazy"} alt={screenshot.name} className={full ? 'max-h-[85vh] max-w-[92vw] object-contain' : 'h-[88px] w-[88px] rounded-lg bg-white/5 object-cover'} />
     : <span className="flex h-[88px] w-[88px] items-center justify-center rounded-lg bg-white/5 text-xs text-label2">Unavailable</span>
 }
 
