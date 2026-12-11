@@ -172,7 +172,7 @@ export default function ImportRecordsModal({
       if (result.created.length) {
         onCreated();
         const deadline = Date.now() + 30000;
-        toast(`Created ${result.created.length} ${config.label}`, "success", {
+        toast(`Created ${result.created.length} ${result.created.length===1?'record':'records'}`, "success", {
           duration: 30000,
           action: {
             label: "Undo",
@@ -286,7 +286,7 @@ export default function ImportRecordsModal({
               disabled={busy || !config.canCreate || (!selected.length && !locked)}
               onClick={() => void create()}
             >
-              {busy ? "Creating…" : locked ? "Retry import" : `Create ${selected.length} records`}
+              {busy ? "Creating…" : locked ? "Retry import" : `Create ${selected.length} ${selected.length===1?'record':'records'}`}
             </Button>
           )}
         </div>
@@ -537,7 +537,7 @@ export default function ImportRecordsModal({
                         aria-label="Select all valid rows"
                         type="checkbox"
                         checked={
-                          !!rows.length &&
+                          rows.some(row=>!Object.keys(row.errors).length) &&
                           rows
                             .filter((row) => !Object.keys(row.errors).length)
                             .every((row) => row.selected)
