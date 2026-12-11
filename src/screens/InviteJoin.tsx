@@ -53,7 +53,7 @@ export default function InviteJoin() {
       {checkingLink ? <><Heading tag="Join your team" title="Opening your invitation." sub="Checking the link from your project owner." /><Item><Loader2 aria-label="Checking invitation" className="h-5 w-5 animate-spin text-accent" /></Item></> : <div className={busy ? 'pointer-events-none opacity-60' : undefined}>
         <CodeStep key={resetKey} showSignIn={!database.session}
           verifyCode={code => teamRpc<InviteCheck>('inspect_devug_project_invite', { p_code: code })}
-          onVerified={(code, result) => {
+          onVerified={(code, _result) => {
             const verifiedKind = 'project' as const
             setKind(verifiedKind)
             // The Sign in link can be used without pressing Continue first.
