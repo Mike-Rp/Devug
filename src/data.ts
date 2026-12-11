@@ -102,6 +102,8 @@ export interface Activity { id: string; who: string; text: string; when: string 
 
 export interface BugScreenshot { id: string; name: string; path: string; previewUrl?: string; bucket?: string; size?: number; kind?: 'image' | 'markdown' }
 export interface Task {
+  /** Set by bulk import for its scoped, time-limited Undo. */
+  importId?: string
   id: string
   project: string
   type: TaskType

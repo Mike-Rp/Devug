@@ -673,11 +673,17 @@ export function Toasts() {
             {t.tone === 'warn' && <AlertTriangle className="h-[18px] w-[18px] text-[#FFD60A]" />}
             {t.tone === 'info' && <Info className="h-[18px] w-[18px] text-accent" />}
             {t.text}
+            {t.action && <ToastAction action={t.action} id={t.id} />}
           </motion.div>
         ))}
       </AnimatePresence>
     </div>
   )
+}
+
+function ToastAction({action,id}:{action:NonNullable<import('./store').Toast['action']>;id:number}) {
+  const [busy,setBusy]=useState(false),{dismissToast,toast}=useStore()
+  return <button type="button" disabled={busy} className="ml-2 rounded px-2 py-1 text-accent hover:bg-white/8 disabled:opacity-50" onClick={()=>{if(busy)return;setBusy(true);void Promise.resolve().then(action.run).then(()=>dismissToast(id)).catch(error=>toast(error instanceof Error?error.message:'Could not undo.','warn')).finally(()=>setBusy(false))}}>{busy?'Undoing…':action.label}</button>
 }
 
 export function EmptyState({ icon, title, line, action }: { icon: ReactNode; title: string; line: string; action?: ReactNode }) {

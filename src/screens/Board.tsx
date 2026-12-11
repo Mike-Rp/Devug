@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, animate, motion, useMotionValue } from 'motion/react'
-import { ArrowRightLeft, Check, ChevronDown, Copy, FolderOpen, LayoutGrid, List, Plus, Search, SquareKanban, X, MoreHorizontal } from 'lucide-react'
+import { ArrowRightLeft, Check, ChevronDown, Copy, FolderOpen, LayoutGrid, List, Plus, Search, SquareKanban, X, MoreHorizontal, FileInput } from 'lucide-react'
+import ImportRecordsModal from '../components/ImportRecordsModal'
+import { useTaskImportConfig } from '../lib/importer/tasks'
 import { ME, STATUSES, TYPES, type Status, type Task, type TaskType } from '../data'
 import { useIsMobile, useMedia, useProjectTasks, useStore } from '../store'
 import { PageHeader } from '../shell'
@@ -20,6 +22,8 @@ interface DragState { id: string; w: number; over: Status | null; from: Status; 
 
 export default function Board() {
   const s = useStore()
+  const importConfig=useTaskImportConfig()
+  const [importOpen,setImportOpen]=useState(false)
   const projectTasks = useProjectTasks()
   const mobile = useIsMobile()
   const desktop = useMedia('(min-width: 1024px)')
@@ -206,7 +210,7 @@ export default function Board() {
           {list.length === 0 && (
             <div className={cx('flex flex-1 flex-col items-center justify-center rounded-[14px] border border-dashed px-4 py-8 text-center text-[13px] transition-colors', isOver ? 'border-accent/60 text-accent' : 'border-white/10 text-label3')}>
               {isOver ? 'Drop to move here' : hasFilters ? 'Nothing matches here' : 'Nothing here yet'}
-              {!isOver && !hasFilters && <button onClick={() => s.setNewTask({ status: st })} className="mt-2 h-9 text-accent">+ Add task</button>}
+              {!isOver && !hasFilters && <><button onClick={() => s.setNewTask({ status: st })} className="mt-2 h-9 text-accent">+ Add task</button>{st==='To Do'&&<button disabled={!importConfig.canCreate} onClick={()=>setImportOpen(true)} className="text-xs text-label2 hover:text-accent">or import a list</button>}</>}
             </div>
           )}
         </div>
@@ -223,7 +227,7 @@ export default function Board() {
       <PageHeader
         title="Board"
         sub={<>{project} · {filtered.length} tasks<span className="text-label3"> · tick the circle when something's done</span></>}
-        actions={<Button variant="primary" onClick={() => s.setNewTask({ status: mobile ? tab : 'To Do' })}><Plus className="h-4 w-4" /> New task</Button>}
+        actions={<><Button variant="secondary" disabled={!importConfig.canCreate} onClick={()=>setImportOpen(true)}><FileInput className="h-4 w-4" />Import</Button><Button variant="primary" onClick={() => s.setNewTask({ status: mobile ? tab : 'To Do' })}><Plus className="h-4 w-4" /> New task</Button></>}
       />
 
       {projectTasks.length === 0 ? (
@@ -238,6 +242,7 @@ export default function Board() {
                   <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-[12px] bg-white/[0.05] text-label3"><SquareKanban className="h-5 w-5" /></span>
                   <div className="text-[14px] font-medium">No tasks yet</div>
                   <button onClick={() => s.setNewTask({ status: 'To Do' })} className="press mt-2 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-accent hover:bg-accent/10"><Plus className="h-4 w-4" /> Add the first task</button>
+                  <button disabled={!importConfig.canCreate} onClick={()=>setImportOpen(true)} className="text-xs text-label2 hover:text-accent">or import a list</button>
                 </div>
               )}
             </section>
@@ -292,6 +297,7 @@ export default function Board() {
         </>
       )}
 
+      {importOpen&&<ImportRecordsModal key={s.project} config={importConfig} onClose={()=>setImportOpen(false)} onCreated={()=>{clear();setTab('To Do');setListTab('To Do')}} />}
       {/* Drag ghost (follows the pointer 1:1, respecting grab offset) */}
       {drag && dragTask && (
         <motion.div className={cx('pointer-events-none fixed top-0 left-0 z-[90] rounded-[14px] transition-[background-color,box-shadow] duration-300', drag.dropping ? 'bg-card' : 'bg-elev')}

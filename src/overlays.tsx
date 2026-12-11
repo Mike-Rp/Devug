@@ -13,6 +13,7 @@ import { projectNavigation } from './navigation'
 import { UpdateLabel } from './screens/Checkins'
 import ScreenshotUploader, { type ScreenshotUploaderHandle } from './components/ScreenshotUploader'
 import RemarksEditor from './components/RemarksEditor'
+import { taskField } from './lib/task-schema'
 import type { BugScreenshot } from './data'
 import {
   Avatar, Button, CompletionCaption, TaskTitle, CommitTag, DatePicker, Field, Input, Kbd, Modal, Mono, PrIcon, Shortcut, SMOOTH, SPRING, Select, SeverityBadge,
@@ -220,7 +221,7 @@ export function NewTaskModal() {
   const [due, setDue] = useState('')
   const [touched, setTouched] = useState(false)
   useEffect(() => { if (newTask) { setTitle(''); setRemarks(''); setType(newTask.type ?? 'Feature'); setAssignee(newTask.type === 'Bug' ? UNASSIGNED : ME); setPriority(newTask.type === 'Bug' ? 'High' : 'Medium'); setStatus(newTask.status); setDue(''); setTouched(false); setScreenshots([]); setCreateError(''); createdId.current = '' } }, [newTask])
-  const invalid = title.trim().length < 3
+  const invalid = title.trim().length < taskField('title').minLength! || title.trim().length > taskField('title').maxLength!
   const insertRemarks = (text: string) => {
     const description = remarks ? `${remarks}\n\n${text}` : text
     setRemarks(description)
@@ -244,13 +245,13 @@ export function NewTaskModal() {
       footer={<><Button variant="ghost" disabled={uploading || creating} onClick={() => setNewTask(null)}>Cancel</Button><Button variant="primary" className="!shadow-none" disabled={uploading || creating} onClick={() => void create()}>{creating ? 'Saving…' : type === 'Bug' ? 'Report bug' : 'Create task'}</Button></>}>
       <div className="space-y-4">
         <fieldset disabled={creating || !!createdId.current} className="space-y-4">
-        <Field label="Title" hint={touched && invalid ? <span className="text-bug">Give it at least 3 characters.</span> : undefined}>
+        <Field label={taskField('title').label} hint={touched && invalid ? <span className="text-bug">Use 3–500 characters.</span> : undefined}>
           <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create() }} placeholder="e.g. Add Telegram webhook" />
         </Field>
         <RemarksEditor value={remarks} onChange={setRemarks} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Type"><Select label="Type" value={type} onChange={setType} options={TYPES} icon={typeIcon} disabled={uploading} /></Field>
-          <Field label="Status"><Select label="Status" value={status} onChange={setStatus} options={STATUSES} icon={statusIcon} /></Field>
+          <Field label={taskField('type').label}><Select label={taskField('type').label} value={type} onChange={setType} options={taskField('type').options!.map(option=>option.value as TaskType)} icon={typeIcon} disabled={uploading} /></Field>
+          <Field label={taskField('status').label}><Select label={taskField('status').label} value={status} onChange={setStatus} options={taskField('status').options!.map(option=>option.value as Status)} icon={statusIcon} /></Field>
           <Field label="Assignee (optional)"><Select label="Assignee" value={assignee} onChange={setAssignee} options={[UNASSIGNED, ...(team.length ? team : MEMBERS.filter((m) => m.id === ME)).map((m) => m.id)]} render={assigneeName} icon={assigneeIcon} detail={assigneeHandle} /></Field>
           <Field label="Priority"><Select label="Priority" value={priority} onChange={setPriority} options={PRIORITIES} icon={priorityIcon} /></Field>
           <div className="col-span-2"><Field label="Due date (optional)"><DatePicker value={due} onChange={setDue} /></Field></div>

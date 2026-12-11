@@ -7,6 +7,7 @@ import { teamRpc, type CreatedInvite, type InviteCheck, type InviteOptions } fro
 import { useRealtimeProject } from './lib/realtime-project'
 import { completionFields } from './lib/task-completion'
 import { hasProjectFlow, starterTasks, type ProjectType } from './lib/project-types'
+import { buildTasks } from './lib/task-creation'
 import {
   CHECKINS, INVITES, MEMBERS, NOTIFICATIONS, OWNER, PROJECTS, PROJECT_CODES, PROMPTS, TASKS, ME, setMe,
   type CheckIn, type Invite, type Member, type Notification, type Project, type ProjectCode, type Prompt, type Status, type Task,
@@ -34,7 +35,7 @@ export const VIEWERS: { id: Viewer; member: string; label: string; detail: strin
 export const TODAY_LABEL = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 export const localDateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
-export interface Toast { id: number; text: string; tone: 'success' | 'warn' | 'info' }
+export interface Toast { id: number; text: string; tone: 'success' | 'warn' | 'info'; action?: { label:string; run:()=>void|Promise<void> } }
 
 function readHash(): { route: Route; param: string | null } {
   return readAppRoute(window.location) as { route: Route; param: string | null }
@@ -325,11 +326,28 @@ function useStoreValue(preview = false) {
     window.scrollTo({ top: 0 })
   }, [route])
 
-  const toast = useCallback((text: string, tone: Toast['tone'] = 'success') => {
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'success', options?: { duration?:number;action?:Toast['action'] }) => {
     const id = ++toastId.current
-    setToasts((t) => [...t.slice(-2), { id, text, tone }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
+    setToasts((t) => [...t.filter(item=>item.action), ...t.filter(item=>!item.action).slice(-2), { id, text, tone, action:options?.action }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), options?.duration ?? 2600)
   }, [])
+  const dismissToast = useCallback((id:number)=>setToasts(items=>items.filter(item=>item.id!==id)),[])
+
+  const importMutation = useCallback(async <T,>(name:string,parameters:Record<string,unknown>):Promise<T> => {
+    const writer=database.writer
+    if(!writer)throw new Error('Your session is still loading. Please try again.')
+    await writer.flush()
+    const result=await teamRpc<T>(name,parameters)
+    try {
+      const next=await adoptJoinedWorkspace({writer,current:()=>currentDocument.current,adopt:database.acceptRemote,load:async()=>{
+        const [row]=await teamRpc<{document:unknown;revision:number}[]>('load_devug_workspace')
+        if(!row)throw new Error('Could not refresh imported records.')
+        return {document:readWorkspace(row.document),revision:row.revision}
+      }})
+      currentDocument.current=next;setTasks(next.tasks);setProjects(next.projects);setCodes(next.codes);setNotifications(next.notifications);setPrompts(next.prompts);setCheckins(next.checkins);setInvites(next.invites);setMembers(next.members)
+    } catch { database.refreshWorkspace();throw new Error('The import was saved, but the board could not refresh. Retry to reload it safely.') }
+    return result
+  },[database.writer,database.acceptRemote,database.refreshWorkspace])
 
   /** Returns false (and shows the slow-down toast) when actions arrive too fast. */
   const throttle = useCallback(() => {
@@ -382,11 +400,8 @@ function useStoreValue(preview = false) {
   }, [])
 
   const addTask = useCallback(async (t: Omit<Task, 'id' | 'commits' | 'comments' | 'activity' | 'reporter'>) => {
-    // Existing projects keep their historical DVG numbering; new projects count from their own prefix.
-    const prefix = projects.find((p) => p.id === t.project)?.prefix ?? 'DVG'
-    const nums = allTasks.filter((x) => x.id.startsWith(`${prefix}-`)).map((x) => parseInt(x.id.split('-')[1], 10)).filter(Number.isFinite)
-    const id = `${prefix}-${nums.length ? Math.max(...nums) + 1 : 1}`
-    const next = [...allTasks, { ...t, ...completionFields(t, t.status === 'Done', ME, TODAY_LABEL), id, reporter: ME, commits: [], comments: [], activity: [{ id: 'new', who: ME, text: 'created this task', when: 'just now' }] }]
+    const [created] = buildTasks([t],allTasks,projects,ME,TODAY_LABEL)
+    const id=created.id,next=[...allTasks,created]
     // Persist the task before Storage validates its project/task folder.
     if (live && database.writer) { database.writer.update({ ...document, tasks: next }); await database.writer.flush() }
     setTasks(next)
@@ -446,7 +461,7 @@ function useStoreValue(preview = false) {
     route, go, goWith, pageTaskId, backRoute, goTaskPage, taskNav, promptNav, openTask, openPrompt, duplicateTask, deleteTask, project, setProject, projects, setProjects, seenCheckins,
     notifications, setNotifications, mutedTasks, setMutedTasks, taskFocus, setTaskFocus, highlightCheckin, setHighlightCheckin, tasks, setTasks, moveTask, updateTask, addTask,
     prompts, setPrompts, checkins, setCheckins, invites, setInvites, members, setMembers,
-    toasts, toast, throttle, copy,
+    toasts, toast, dismissToast, throttle, copy, importMutation,
     paletteOpen, setPaletteOpen, checkinOpen, setCheckinOpen, newTask, setNewTask,
     newPromptOpen, setNewPromptOpen, openTaskId, setOpenTaskId, openPromptId, setOpenPromptId,
     promptsThisHour, setPromptsThisHour,
