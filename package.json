@@ -13,7 +13,8 @@
     "db:check": "node --env-file=.env scripts/check-supabase.mjs",
     "lint": "eslint src scripts --no-warn-ignored && npm run security:check",
     "security:check": "node scripts/check-client-env.mjs && node scripts/check-external-links.mjs",
-    "format:check": "oxfmt --check .oxfmtrc.json eslint.config.mjs .lintstagedrc.json"
+    "format:check": "oxfmt --check .oxfmtrc.json eslint.config.mjs .lintstagedrc.json",
+    "lint:staged": "lint-staged"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
