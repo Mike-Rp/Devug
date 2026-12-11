@@ -1,3 +1,4 @@
+import { errorMessage } from "../lib/error-message";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -44,7 +45,7 @@ export default function MarkdownFilePreview({
       setDownload(objectUrl);
     })().catch((cause) => {
       if (!abort.signal.aborted)
-        setError(cause instanceof Error ? cause.message : "Could not load file.");
+        setError(errorMessage(cause, "Could not load file."));
     });
     return () => {
       abort.abort();
