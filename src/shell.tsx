@@ -2,16 +2,14 @@ import AccountMenu from './components/AccountMenu'
 import DeletedProject, {useDeletedProject} from './components/DeletedProject'
 import { useEffect, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
-import {
-  ChevronDown, House, LogOut, MoreHorizontal, Search, Settings, Settings2,
-} from 'lucide-react'
-import { ME, memberById } from './data'
+import { ChevronDown, House, MoreHorizontal, Search, Settings2 } from 'lucide-react';
+import './data';
 import { NotificationsBell } from './notifications'
 import { PROJECT_ROUTES, useIsMobile, useStore, type Route } from './store'
 import { NoProjects, ViewAsSwitcher } from './projects'
 import { Sidebar, SidebarBody, useNavShortcuts, useSidebarState, widthTransition } from './sidebar'
 import { NAV } from './navigation'
-import { Avatar, Shortcut, MenuItem, Modal, Popover, cx } from './ui'
+import { Shortcut, MenuItem, Modal, Popover, cx } from './ui';
 
 export { NAV }
 
