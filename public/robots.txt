@@ -1,0 +1,12 @@
+User-agent: *
+Disallow: /task
+Disallow: /join
+Disallow: /settings
+Disallow: /api
+Disallow: /home
+Disallow: /board
+Disallow: /bugs
+Disallow: /vault
+Disallow: /checkins
+Disallow: /notifications
+Sitemap: https://devug.vercel.app/sitemap.xml
