@@ -1,0 +1,16 @@
+name: Bug report
+description: Report a reproducible problem without private data
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps and expected result
+      description: Include the deployment commit and synthetic reproduction; never include secrets or invite codes.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
