@@ -1,16 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  FileCode2,
-  GitBranch,
-  GitCommitHorizontal,
-  Image,
-  RefreshCw,
-  Workflow,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, Copy, FileCode2, GitBranch, GitCommitHorizontal, Image, RefreshCw, Workflow, X } from "lucide-react";
 import { useDatabase } from "../database";
 import { useStore } from "../store";
 import { supabase } from "../lib/supabase";
@@ -22,7 +11,7 @@ import { authRedirectUrl, captureAuthDestination } from "../lib/auth-return";
 import { linkedFlowTasks, safeLiveUrl } from "../lib/flow-utils";
 import type { FlowDeployment, FlowNode, FlowSnapshot } from "../lib/flow-types";
 import type { Project } from "../data";
-import { Button, Input, Modal, Shortcut, Textarea } from "../ui";
+import { Button, Modal, Shortcut, Textarea } from "../ui";
 import { PageHeader } from "../shell";
 import FlowCanvas from "../components/FlowCanvas";
 const MermaidCanvas = lazy(() => import("../components/MermaidCanvas"));
