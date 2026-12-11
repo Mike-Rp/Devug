@@ -119,7 +119,7 @@ export default function MarkdownFilePreview({
               {error}
             </p>
           ) : text === null ? (
-            <p className="text-sm text-label2">Loading document…</p>
+            <p role="status" className="text-sm text-label2">Loading document…</p>
           ) : raw ? (
             <pre className="whitespace-pre-wrap break-words rounded-lg bg-[#0E0E10] p-4 font-mono text-xs leading-relaxed">
               {text}
