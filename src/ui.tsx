@@ -538,8 +538,8 @@ function useLockScroll(open: boolean) {
 }
 
 /** Solid modal on desktop, bottom sheet on mobile. */
-export function Modal({ open, onClose, title, children, footer, width = 480 }: {
-  open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; width?: number
+export function Modal({ open, onClose, title, children, footer, width = 480, maxHeight = '92dvh' }: {
+  open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; width?: number; maxHeight?: string
 }) {
   const mobile = useIsMobile()
   useEscape(open, onClose)
@@ -554,7 +554,7 @@ export function Modal({ open, onClose, title, children, footer, width = 480 }: {
             aria-modal
             aria-label={title}
             className="float-shadow relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[20px] bg-card md:rounded-[20px]"
-            style={{ maxWidth: mobile ? undefined : width }}
+            style={{ maxWidth: mobile ? undefined : width, maxHeight }}
             initial={mobile ? { y: '100%' } : { opacity: 0, scale: 0.96, filter: 'blur(6px)' }}
             animate={mobile ? { y: 0 } : { opacity: 1, scale: 1, filter: 'blur(0px)' }}
             exit={mobile ? { y: '100%' } : { opacity: 0, scale: 0.97, filter: 'blur(4px)' }}
@@ -565,12 +565,12 @@ export function Modal({ open, onClose, title, children, footer, width = 480 }: {
             onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose() }}
           >
             {mobile && <div className="mx-auto mt-2 h-[5px] w-9 rounded-full bg-white/25" />}
-            <div className="flex items-center justify-between px-5 pt-4 pb-2 md:px-6 md:pt-5">
+            <div className="flex shrink-0 items-center justify-between bg-card px-5 pt-4 pb-2 md:px-6 md:pt-5">
               <h2 className="text-[17px] font-semibold">{title}</h2>
               <IconButton label="Close" onClick={onClose} className="-mr-2 bg-white/8 !h-8 !w-8"><X className="h-4 w-4" /></IconButton>
             </div>
-            <div className="thin-scroll overflow-y-auto px-5 pt-2 pb-5 md:px-6">{children}</div>
-            {footer && <div className="hairline-t flex justify-end gap-2 px-5 py-4 pb-[max(16px,env(safe-area-inset-bottom))] md:px-6">{footer}</div>}
+            <div className="thin-scroll min-h-0 overflow-y-auto px-5 pt-2 pb-5 md:px-6">{children}</div>
+            {footer && <div className="hairline-t flex shrink-0 justify-end gap-2 bg-card px-5 py-4 pb-[max(16px,env(safe-area-inset-bottom))] md:px-6">{footer}</div>}
           </motion.div>
         </div>
       )}

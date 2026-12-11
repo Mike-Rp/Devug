@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export function connectProjectChannel(client: SupabaseClient, projectId: string, userId: string, callbacks: {
-  invalidate: () => void; presence: (ids: Set<string>) => void; connection: (status: string) => void
+  invalidate: () => void; presence: (ids: Set<string>) => void; connection: (status: string) => void; attachments?: () => void
 }) {
   let active = true
   const channel = client.channel(`devug:project:${projectId}`, { config: { private: true, presence: { key: userId } } })
@@ -14,14 +14,16 @@ export function connectProjectChannel(client: SupabaseClient, projectId: string,
     callbacks.presence(ids)
   }
   channel.on('postgres_changes', { event: '*', schema: 'public', table: 'devug_project_events', filter: `project_id=eq.${projectId}` }, () => {
-    if (active) callbacks.invalidate()
+    if (active) { callbacks.invalidate(); callbacks.attachments?.() }
+  }).on('postgres_changes', { event: '*', schema: 'public', table: 'task_attachments', filter: `project_id=eq.${projectId}` }, () => {
+    if (active) callbacks.attachments?.()
   }).on('presence', { event: 'sync' }, syncPresence)
     .on('presence', { event: 'join' }, syncPresence)
     .on('presence', { event: 'leave' }, syncPresence)
     .subscribe(status => {
       if (!active) return
       callbacks.connection(status)
-      if (status === 'SUBSCRIBED') { void channel.track({ user_id: userId }); callbacks.invalidate() }
+      if (status === 'SUBSCRIBED') { void channel.track({ user_id: userId }); callbacks.invalidate(); callbacks.attachments?.() }
       else callbacks.presence(new Set())
     })
   return () => { active = false; void client.removeChannel(channel) }

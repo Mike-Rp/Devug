@@ -11,7 +11,7 @@ import {
 import { useIsMobile, useStore, type Route } from './store'
 import { NAV } from './shell'
 import { UpdateLabel } from './screens/Checkins'
-import BugScreenshots from './components/BugScreenshots'
+import ScreenshotUploader, { type ScreenshotUploaderHandle } from './components/ScreenshotUploader'
 import type { BugScreenshot } from './data'
 import {
   Avatar, Button, CommitTag, DatePicker, Field, Input, Kbd, Modal, Mono, PrIcon, SMOOTH, SPRING, Select, SeverityBadge,
@@ -205,6 +205,11 @@ export function NewTaskModal() {
   const { newTask, setNewTask, addTask, project, team, toast, throttle, live } = useStore()
   const [screenshots, setScreenshots] = useState<BugScreenshot[]>([])
   const [uploading, setUploading] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState('')
+  const uploader = useRef<ScreenshotUploaderHandle>(null)
+  const createdId = useRef('')
+  const creatingRef = useRef(false)
   const [title, setTitle] = useState('')
   const [type, setType] = useState<TaskType>('Feature')
   const [assignee, setAssignee] = useState(ME)
@@ -212,21 +217,28 @@ export function NewTaskModal() {
   const [status, setStatus] = useState<Status>('To Do')
   const [due, setDue] = useState('')
   const [touched, setTouched] = useState(false)
-  useEffect(() => { if (newTask) { setTitle(''); setType(newTask.type ?? 'Feature'); setAssignee(newTask.type === 'Bug' ? UNASSIGNED : ME); setPriority(newTask.type === 'Bug' ? 'High' : 'Medium'); setStatus(newTask.status); setDue(''); setTouched(false); setScreenshots([]) } }, [newTask])
+  useEffect(() => { if (newTask) { setTitle(''); setType(newTask.type ?? 'Feature'); setAssignee(newTask.type === 'Bug' ? UNASSIGNED : ME); setPriority(newTask.type === 'Bug' ? 'High' : 'Medium'); setStatus(newTask.status); setDue(''); setTouched(false); setScreenshots([]); setCreateError(''); createdId.current = '' } }, [newTask])
   const invalid = title.trim().length < 3
-  const create = () => {
+  const create = async () => {
     setTouched(true)
-    if (uploading || invalid || !throttle()) return
-    const id = addTask({ project, title: title.trim(), type, assignee: assignee === UNASSIGNED ? undefined : assignee, priority, status, due, description: '', severity: type === 'Bug' ? 'High' : undefined, steps: type === 'Bug' ? [] : undefined, screenshots: type === 'Bug' ? screenshots : undefined })
-    setNewTask(null)
-    toast(`${id} created`)
+    if (creatingRef.current || uploading || invalid || !throttle()) return
+    creatingRef.current = true; setCreating(true); setCreateError('')
+    try {
+      const id = createdId.current || await addTask({ project, title: title.trim(), type, assignee: assignee === UNASSIGNED ? undefined : assignee, priority, status, due, description: '', severity: type === 'Bug' ? 'High' : undefined, steps: type === 'Bug' ? [] : undefined, screenshots: live ? undefined : screenshots })
+      createdId.current = id
+      await uploader.current?.upload(id)
+      setNewTask(null)
+      toast(`${id} created`)
+    } catch (cause) { setCreateError(createdId.current ? 'Task created. Some images could not upload. Retry to finish attaching them.' : cause instanceof Error ? cause.message : 'Could not create task.') }
+    finally { creatingRef.current = false; setCreating(false) }
   }
   return (
-    <Modal open={!!newTask} onClose={() => { if (!uploading) setNewTask(null) }} title={newTask?.type === 'Bug' ? 'Report bug' : 'New task'}
-      footer={<><Button variant="ghost" disabled={uploading} onClick={() => setNewTask(null)}>Cancel</Button><Button variant="primary" disabled={uploading} onClick={create}>{uploading ? 'Uploading…' : type === 'Bug' ? 'Report bug' : 'Create task'}</Button></>}>
+    <Modal open={!!newTask} onClose={() => { if (!uploading && !creating) setNewTask(null) }} title={type === 'Bug' ? 'Report bug' : 'New task'} maxHeight="86vh"
+      footer={<><Button variant="ghost" disabled={uploading || creating} onClick={() => setNewTask(null)}>Cancel</Button><Button variant="primary" className="!shadow-none" disabled={uploading || creating} onClick={() => void create()}>{creating ? 'Saving…' : type === 'Bug' ? 'Report bug' : 'Create task'}</Button></>}>
       <div className="space-y-4">
+        <fieldset disabled={creating || !!createdId.current} className="space-y-4">
         <Field label="Title" hint={touched && invalid ? <span className="text-bug">Give it at least 3 characters.</span> : undefined}>
-          <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} placeholder="e.g. Add Telegram webhook" />
+          <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create() }} placeholder="e.g. Add Telegram webhook" />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Type"><Select label="Type" value={type} onChange={setType} options={TYPES} icon={typeIcon} disabled={uploading} /></Field>
@@ -235,7 +247,12 @@ export function NewTaskModal() {
           <Field label="Priority"><Select label="Priority" value={priority} onChange={setPriority} options={PRIORITIES} icon={priorityIcon} /></Field>
           <div className="col-span-2"><Field label="Due date (optional)"><DatePicker value={due} onChange={setDue} /></Field></div>
         </div>
-        {type === 'Bug' && <div><p className="mb-1.5 text-[13px] font-medium text-label2">Screenshots (optional)</p><BugScreenshots project={project} screenshots={screenshots} onChange={setScreenshots} live={live} onBusyChange={setUploading} /></div>}
+        </fieldset>
+        <div><p className="mb-1.5 text-[13px] font-medium text-label2">{type === 'Bug' ? 'Screenshots (optional)' : 'References (optional)'}</p>
+          {type !== 'Bug' && <p className="mb-3 text-xs text-label2">Mockups, examples, or anything that helps explain it.</p>}
+          {newTask && <ScreenshotUploader ref={uploader} project={project} task={createdId.current || undefined} screenshots={screenshots} onChange={setScreenshots} live={live} onBusyChange={setUploading} />}
+        </div>
+        {createError && <p role="alert" className="text-sm text-danger">{createError}</p>}
       </div>
     </Modal>
   )

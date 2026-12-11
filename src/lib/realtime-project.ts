@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useDatabase } from '../database'
 import { supabase } from './supabase'
 import { connectProjectChannel } from './project-channel'
+import { notifyAttachments } from './attachment-events'
 
 const EMPTY = new Set<string>()
 
@@ -17,6 +18,7 @@ export function useRealtimeProject(projectId: string) {
       invalidate: refreshWorkspace,
       presence: ids => setPresence({ project: projectId, ids }),
       connection: setConnection,
+      attachments: () => notifyAttachments(projectId),
     })
   }, [live, userId, projectId, refreshWorkspace])
   return { onlineIds: presence.project === projectId ? presence.ids : EMPTY, connection }

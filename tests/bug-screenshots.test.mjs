@@ -8,8 +8,8 @@ const { validateScreenshots, clipboardScreenshots } = await import(`data:text/ja
 test('screenshots are optional and image count, MIME type, and size are checked before upload', () => {
   assert.doesNotThrow(() => validateScreenshots([]))
   assert.doesNotThrow(() => validateScreenshots([{ type: 'image/png', size: 5242880 }], 2))
-  assert.throws(() => validateScreenshots([{ type: 'image/png', size: 10 }], 3), /up to 3/)
-  assert.throws(() => validateScreenshots([{ type: 'image/svg+xml', size: 10 }]), /PNG, JPG, or WebP/)
+  assert.throws(() => validateScreenshots([{ type: 'image/png', size: 10 }], 3), /Max 3 images/)
+  assert.throws(() => validateScreenshots([{ type: 'image/svg+xml', size: 10 }]), /Only PNG, JPG or WebP/)
   assert.throws(() => validateScreenshots([{ type: 'image/jpeg', size: 5242881 }]), /5 MB/)
 })
 test('clipboard screenshots use image files and leave text/HTML paste alone', () => {

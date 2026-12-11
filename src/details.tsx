@@ -1,6 +1,6 @@
 import { PageHeader } from './shell'
 import { NoAccess } from './projects'
-import BugScreenshots from './components/BugScreenshots'
+import ScreenshotUploader from './components/ScreenshotUploader'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useDragControls } from 'motion/react'
@@ -316,11 +316,13 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
               {(t.steps ?? []).length === 0 && <li className="text-[14px] text-label3">No steps yet.</li>}
             </ol>
           </Section>
-          <Section title="Screenshots">
-            <BugScreenshots key={t.id} project={t.project} screenshots={t.screenshots ?? []} onChange={screenshots => up({ screenshots })} live={s.live} />
-          </Section>
         </>
       )}
+
+      <Section title={isBug ? 'Screenshots' : 'References'}>
+        {!isBug && <p className="mb-3 text-xs text-label2">Mockups, examples, or anything that helps explain it.</p>}
+        <ScreenshotUploader key={`${t.project}/${t.id}`} project={t.project} task={t.id} screenshots={t.screenshots ?? []} onChange={screenshots => up({ screenshots })} live={s.live} compact />
+      </Section>
 
       <div data-focus-key="prs" className={flashCls('prs')}>
         <Section title="Linked commits & PRs">

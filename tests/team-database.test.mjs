@@ -24,7 +24,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create publication supabase_realtime;
       create schema storage;
       create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
-      create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
+      create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,metadata jsonb);
       alter table storage.objects enable row level security;
       create function storage.foldername(path text) returns text[] language sql immutable as $$select string_to_array(path,'/')$$;
       grant usage on schema storage to authenticated;
@@ -40,7 +40,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql', '202612110007_bug_screenshots.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql', '202612110007_bug_screenshots.sql', '202612110008_task_attachments.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -140,6 +140,28 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     assert.equal(savedBug.assignee, undefined)
     assert.equal(savedBug.due, '')
     assert.equal(savedBug.screenshots.length, 1)
+    const attachmentPath = n => `web/DVG-1/44444444-4444-4444-8444-${String(n).padStart(12, '0')}.png`
+    const upload = (n, metadata = { size: 100, mimetype: 'image/png' }, path = attachmentPath(n)) => db.query(
+      'insert into storage.objects(bucket_id,name,metadata) values($1,$2,$3)', ['task-attachments', path, JSON.stringify(metadata)])
+    const beforeAttachmentRevision = (await db.query("select revision from public.devug_project_events where project_id='web'")).rows[0].revision
+    await upload(1)
+    assert.equal((await db.query('select * from public.task_attachments')).rows[0].uploaded_by, member)
+    assert.equal((await db.query('select * from public.task_attachments')).rows[0].task_id, 'DVG-1', 'Feature tasks support attachments')
+    assert.ok((await db.query("select revision from public.devug_project_events where project_id='web'")).rows[0].revision > beforeAttachmentRevision, 'metadata changes invalidate the project live')
+    await assert.rejects(upload(9, { size: 5242881, mimetype: 'image/png' }), /File too large/)
+    await assert.rejects(upload(9, { size: 1, mimetype: 'image/svg+xml' }), /Only PNG, JPG or WebP/)
+    await assert.rejects(upload(9, { size: 1, mimetype: 'image/jpeg' }), /Only PNG, JPG or WebP/, 'extension must match the MIME type')
+    await assert.rejects(upload(9, undefined, attachmentPath(9).replace('DVG-1', 'MISSING')), /Task does not exist/)
+    await assert.rejects(upload(9, undefined, attachmentPath(9).replace('web/', 'private/')), /row-level security/)
+    await assert.rejects(db.query('insert into public.task_attachments(id,task_id,project_id,path,uploaded_by,size) values(gen_random_uuid(),$1,$2,$3,$4,1)', ['DVG-1', 'web', 'fake', member]), /permission denied/, 'clients cannot forge metadata')
+    await upload(2); await upload(3)
+    await assert.rejects(upload(4), /Max 3 images/)
+    await actor(owner)
+    assert.equal((await db.query('select * from public.task_attachments')).rows.length, 3, 'another project member sees attachments')
+    await db.query('delete from storage.objects where bucket_id=$1 and name=$2', ['task-attachments', attachmentPath(1)])
+    assert.equal((await db.query('select * from public.task_attachments')).rows.length, 2, 'members can delete another member\'s image and metadata is removed atomically')
+    await actor(member)
+    await upload(4)
     assert.deepEqual(visible.projects.map(p => p.id), ['web'])
     assert.equal(visible.tasks.length, 1)
     assert.deepEqual(visible.prompts, [])
@@ -175,6 +197,9 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await change('projects', 'web', beforeRemoval, { ...beforeRemoval, members: beforeRemoval.members.filter(id => id !== member) })
     await actor(member)
     assert.deepEqual((await load()).document.projects, [], 'signing in alone does not undo removal')
+    assert.deepEqual((await db.query('select * from public.task_attachments')).rows, [], 'removed members cannot read attachment metadata')
+    await assert.rejects(upload(5), /row-level security/, 'removed members cannot upload')
+    assert.equal((await db.query('delete from storage.objects where bucket_id=$1 returning id', ['task-attachments'])).rows.length, 0, 'removed members cannot delete')
     await assert.rejects(change('tasks', 'DVG-REMOVED', null, { ...task, id: 'DVG-REMOVED', reporter: member }), /access denied/, 'a removed member cannot create a task from a stale board')
     await assert.rejects(change('tasks', task.id, { ...task, status: 'Review' }, { ...task, status: 'Done' }), /access denied/, 'a removed member cannot edit an existing task')
     assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'joined')

@@ -330,17 +330,17 @@ function useStoreValue(preview = false) {
     setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)))
   }, [])
 
-  const addTask = useCallback((t: Omit<Task, 'id' | 'commits' | 'comments' | 'activity' | 'reporter'>) => {
-    let id = ''
+  const addTask = useCallback(async (t: Omit<Task, 'id' | 'commits' | 'comments' | 'activity' | 'reporter'>) => {
     // Existing projects keep their historical DVG numbering; new projects count from their own prefix.
     const prefix = projects.find((p) => p.id === t.project)?.prefix ?? 'DVG'
-    setTasks((ts) => {
-      const nums = ts.filter((x) => x.id.startsWith(`${prefix}-`)).map((x) => parseInt(x.id.split('-')[1], 10))
-      id = `${prefix}-${nums.length ? Math.max(...nums) + 1 : 1}`
-      return [...ts, { ...t, id, reporter: ME, commits: [], comments: [], activity: [{ id: 'new', who: ME, text: 'created this task', when: 'just now' }] }]
-    })
+    const nums = allTasks.filter((x) => x.id.startsWith(`${prefix}-`)).map((x) => parseInt(x.id.split('-')[1], 10)).filter(Number.isFinite)
+    const id = `${prefix}-${nums.length ? Math.max(...nums) + 1 : 1}`
+    const next = [...allTasks, { ...t, id, reporter: ME, commits: [], comments: [], activity: [{ id: 'new', who: ME, text: 'created this task', when: 'just now' }] }]
+    // Persist the task before Storage validates its project/task folder.
+    if (live && database.writer) { database.writer.update({ ...document, tasks: next }); await database.writer.flush() }
+    setTasks(next)
     return id
-  }, [projects])
+  }, [projects, allTasks, live, database.writer, document])
 
   const duplicateTask = useCallback((id: string) => {
     let nid = ''
