@@ -14,7 +14,7 @@ export function autoMapping(source: SourceData, config: ImportConfig): Record<st
     ]),
   );
 }
-export function normalizeDate(raw: string) {
+export function normalizeDate(raw: string): string | null {
   if (!raw.trim()) return "";
   const text = raw.trim(),
     iso = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/),
@@ -86,7 +86,7 @@ export interface DraftRecord {
   errors: Record<string, string>;
   failure?: string;
 }
-export const duplicateValue = (values: ImportValues, config: ImportConfig) =>
+export const duplicateValue = (values: ImportValues, config: ImportConfig): string =>
   config.duplicateKey.map((key) => keyOf(values[key] ?? "")).join("|");
 export function validateValues(values: ImportValues, config: ImportConfig) {
   const result: ImportValues = {},
@@ -145,7 +145,7 @@ export function makeDrafts(
   if (!rows.length) throw new Error("No records found. Check your data and column mapping.");
   return { rows, skipped };
 }
-export function csvTemplate(config: ImportConfig) {
+export function csvTemplate(config: ImportConfig): string {
   const quote = (value: string) =>
     '"' + (/^[=+@-]/.test(value) ? "'" : "") + value.replace(/"/g, '""') + '"';
   return (
