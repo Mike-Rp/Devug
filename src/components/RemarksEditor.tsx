@@ -39,6 +39,8 @@ export default function RemarksEditor({
               type="button"
               role="tab"
               aria-selected={mode === option}
+              id={`${label}-${option}-tab`}
+              aria-controls={mode === option ? `${label}-${option === "Write" ? "write" : "Preview-panel"}` : undefined}
               key={option}
               onClick={() => setMode(option)}
               className={`rounded-md px-2 py-1 text-xs ${mode === option ? "bg-white/10 text-white" : "text-label2"}`}
@@ -52,7 +54,8 @@ export default function RemarksEditor({
         <textarea
           ref={textarea}
           id={`${label}-write`}
-          aria-labelledby={label}
+          role="tabpanel"
+          aria-labelledby={`${label}-Write-tab`}
           rows={4}
           autoFocus={detail}
           value={value}
@@ -64,7 +67,8 @@ export default function RemarksEditor({
       ) : (
         <div
           role="tabpanel"
-          aria-label="Remarks preview"
+          id={`${label}-Preview-panel`}
+          aria-labelledby={`${label}-Preview-tab`}
           tabIndex={0}
           onClick={(event) => {
             if (detail && !(event.target as HTMLElement).closest("a,input")) setMode("Write");
