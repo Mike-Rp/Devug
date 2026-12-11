@@ -33,7 +33,7 @@ export default function InviteCodeReveal({ id, code, kind: _kind, active = true 
   const label = revealed ? 'Hide invitation code' : `Reveal invitation code ending in ${code.slice(-3)}`
   return <span className="inline-flex max-w-full flex-col gap-1">
     <span className="inline-flex items-center gap-1">
-      <Mono className="text-[13px] tracking-[0.06em] tabular-nums">{revealed ?? `â€¢â€¢â€¢${code.slice(-3)}`}</Mono>
+      <Mono className="text-[13px] tracking-[0.06em] tabular-nums">{revealed ?? `•••${code.slice(-3)}`}</Mono>
       {isOwner && active && <button type="button" aria-label={label} aria-pressed={Boolean(revealed)} title={label} disabled={busy} onClick={() => { void toggle() }} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-label2 hover:bg-white/8 hover:text-label disabled:opacity-40">
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
       </button>}
