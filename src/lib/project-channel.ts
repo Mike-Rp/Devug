@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+/**
+ * Subscribe to one authorized private project channel and track user presence.
+ * Events invalidate authorized snapshots instead of publishing workspace contents;
+ * successful subscriptions also refresh data after reconnects. The returned cleanup
+ * disables callbacks before removing the channel, including late socket events.
+ */
 export function connectProjectChannel(client: SupabaseClient, projectId: string, userId: string, callbacks: {
   invalidate: () => void; presence: (ids: Set<string>) => void; connection: (status: string) => void; attachments?: () => void
 }) {
