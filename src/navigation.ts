@@ -1,4 +1,4 @@
-import { BookMarked, Bug, House, MessageSquareText, ScrollText, Settings, SquareKanban, Workflow } from 'lucide-react'
+import { BookMarked, Bug, House, MessageSquareText, ScrollText, SquareKanban, Workflow } from 'lucide-react';
 import type { Route } from './store'
 import { hasProjectFlow } from './lib/project-types'
 
