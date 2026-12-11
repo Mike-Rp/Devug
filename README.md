@@ -130,3 +130,7 @@ Pushes to main deploy through the existing Vercel Git integration. Confirm the d
 ## Repository ownership map
 
 `src/screens` contains page components; `src/components` holds shared UI; `src/lib` contains pure helpers and service adapters. `supabase/migrations` records ordered SQL changes, `supabase/functions` contains authenticated server handlers, and `tests` contains isolated checks. Generated dist and local fixtures are not source.
+
+## Toolchain policy
+
+React 19, Vite 8 and Tailwind 4 are the established application stack. TypeScript checks browser code; Node tests exercise utilities and isolated database fixtures. Keep dependency changes compatible with the lockfile and the pinned Node/pnpm toolchain. Do not migrate frameworks during maintenance.
