@@ -122,3 +122,7 @@ Use Node 24 and the packageManager-pinned pnpm version. Run `corepack enable` an
 ## Command reference
 
 `pnpm dev` starts Vite, `pnpm typecheck` checks TypeScript, `pnpm test` runs Node tests, and `pnpm build` checks types and generates dist. `pnpm db:check` requires a local .env and reports connection status without printing keys. Run commands from the repository root.
+
+## Release verification
+
+Pushes to main deploy through the existing Vercel Git integration. Confirm the deployment commit and successful build before declaring a release live. Smoke-test read-only navigation and account restoration. Never delete a production project or consume a real invite as a smoke test.
