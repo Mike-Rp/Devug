@@ -40,14 +40,15 @@ export async function uploadAttachment(file: File, shot: BugScreenshot, project:
       if (xhr.status >= 200 && xhr.status < 300) { progress(100); resolve(); return }
       let message = 'Could not upload attachment. Please try again.'
       try {
-        const result = parseJsonOr(xhr.responseText, null) as { message?: string } | null
+        const result = parseJsonOr(xhr.responseText, null) as { message?: unknown } | null
         if (!result) throw new Error('No readable upload response.')
-        if (/Max 5 attachments/.test(result.message)) message = 'Max 5 attachments'
-        else if (/\.md files max 1 MB/.test(result.message)) message = '.md files max 1 MB'
-        else if (/Images max 5 MB/.test(result.message)) message = 'Images max 5 MB'
-        else if (/file content|UTF-8/i.test(result.message)) message = 'The file content does not match its extension.'
-        else if (/mime|PNG|\.md files/.test(result.message)) message = 'Only PNG, JPG, WebP or .md files'
-        else if (/access|policy|permission/i.test(result.message)) message = 'You no longer have access to this project.'
+        const details = String(result.message)
+        if (/Max 5 attachments/.test(details)) message = 'Max 5 attachments'
+        else if (/\.md files max 1 MB/.test(details)) message = '.md files max 1 MB'
+        else if (/Images max 5 MB/.test(details)) message = 'Images max 5 MB'
+        else if (/file content|UTF-8/i.test(details)) message = 'The file content does not match its extension.'
+        else if (/mime|PNG|\.md files/.test(details)) message = 'Only PNG, JPG, WebP or .md files'
+        else if (/access|policy|permission/i.test(details)) message = 'You no longer have access to this project.'
       } catch { /* Keep a readable fallback. */ }
       reject(new Error(message))
     }
