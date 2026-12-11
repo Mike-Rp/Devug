@@ -126,3 +126,7 @@ Use Node 24 and the packageManager-pinned pnpm version. Run `corepack enable` an
 ## Release verification
 
 Pushes to main deploy through the existing Vercel Git integration. Confirm the deployment commit and successful build before declaring a release live. Smoke-test read-only navigation and account restoration. Never delete a production project or consume a real invite as a smoke test.
+
+## Repository ownership map
+
+`src/screens` contains page components; `src/components` holds shared UI; `src/lib` contains pure helpers and service adapters. `supabase/migrations` records ordered SQL changes, `supabase/functions` contains authenticated server handlers, and `tests` contains isolated checks. Generated dist and local fixtures are not source.
