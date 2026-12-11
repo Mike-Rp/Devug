@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {loadTs,inlineModule} from './helpers/load-ts.mjs';
+import {readFile} from 'node:fs/promises';
+test('deployment security headers remain unique and CSP cannot silently become enforcing',async()=>{const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));const headers=config.headers[0].headers;const values=new Map(headers.map(header=>[header.key.toLowerCase(),header.value]));assert.equal(values.size,headers.length);assert.ok(values.has('content-security-policy-report-only'));assert.equal(values.has('content-security-policy'),false);assert.equal(values.get('x-frame-options'),'DENY');assert.equal(values.get('x-content-type-options'),'nosniff');assert.match(values.get('content-security-policy-report-only'),/wss:\/\/\*\.supabase\.co/);assert.equal(config.rewrites[0].destination,'/index.html')});
