@@ -9,11 +9,8 @@ import ScreenshotUploader from './components/ScreenshotUploader'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useDragControls } from 'motion/react'
-import {
-  ArrowLeft, ArrowUp, BookMarked, Check, ChevronDown, Flag, ChevronLeft, ChevronUp, Copy, CopyPlus, FolderInput, GitCommitHorizontal,
-  GitPullRequest, History, ImagePlus, Link2, MoreHorizontal, SquareArrowOutUpRight, Trash2, X,
-} from 'lucide-react'
-import { COMMITS, ME, MEMBERS, PRIORITIES, SEVERITIES, STATUSES, TYPES, memberById, type Prompt, type Task } from './data'
+import { ArrowLeft, ArrowUp, BookMarked, Check, ChevronDown, Flag, ChevronLeft, ChevronUp, Copy, CopyPlus, FolderInput, GitCommitHorizontal, GitPullRequest, History, MoreHorizontal, SquareArrowOutUpRight, Trash2, X } from 'lucide-react';
+import { COMMITS, ME, PRIORITIES, SEVERITIES, STATUSES, TYPES, memberById, type Prompt, type Task } from './data';
 import { useIsMobile, useMedia, useStore } from './store'
 import { SkillBadge, UpvoteButton, VisibilityBadge, VisibilitySelect, visFromValue, visValue } from './overlays'
 import {
@@ -208,24 +205,7 @@ function EditableTitle({ value, onChange, done }: { value: string; onChange: (v:
   )
 }
 
-function FakeShot({ name }: { name: string }) {
-  return (
-    <div className="relative aspect-[16/10] overflow-hidden rounded-[12px] bg-[#0d0d0f] p-2 ring-1 ring-white/8">
-      <div className="mb-1.5 flex gap-1"><span className="h-1.5 w-1.5 rounded-full bg-danger/70" /><span className="h-1.5 w-1.5 rounded-full bg-[#FFD60A]/70" /><span className="h-1.5 w-1.5 rounded-full bg-done/70" /></div>
-      <div className="grid h-[78%] grid-cols-3 gap-1">
-        {[0, 1, 2].map((c) => (
-          <div key={c} className="space-y-1 rounded bg-white/[0.04] p-1">
-            <div className="h-3 rounded-sm bg-white/10" />
-            {c === 0 && <div className="h-3 rounded-sm bg-bug/40 ring-1 ring-bug" />}
-            <div className="h-3 rounded-sm bg-white/10" />
-            {c === 2 && <div className="h-3 rounded-sm bg-bug/40 ring-1 ring-bug" />}
-          </div>
-        ))}
-      </div>
-      <span className="absolute right-2 bottom-1.5 font-mono text-[9px] text-label3">{name}</span>
-    </div>
-  )
-}
+
 
 function createdCaption(t: Task) {
   const created = t.activity.find((a) => /created|reported|duplicated/.test(a.text))
