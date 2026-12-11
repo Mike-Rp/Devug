@@ -1,5 +1,8 @@
 # Devug
 
+[![CI](https://github.com/Mike-Rp/Devug/actions/workflows/ci.yml/badge.svg)](https://github.com/Mike-Rp/Devug/actions/workflows/ci.yml)
+[![License: All rights reserved](https://img.shields.io/badge/license-All%20rights%20reserved-lightgrey)](LICENSE)
+
 A workspace UI for small developer teams, built with React 19, TypeScript, Vite, Tailwind CSS, and Motion. Exported from Figma Make and configured to build independently.
 
 ## Current status
