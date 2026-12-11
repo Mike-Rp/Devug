@@ -1,3 +1,4 @@
+import { parseJsonOr } from './parse-json'
 import { supabase } from './supabase'
 import type { BugScreenshot } from '../data'
 
@@ -39,7 +40,8 @@ export async function uploadAttachment(file: File, shot: BugScreenshot, project:
       if (xhr.status >= 200 && xhr.status < 300) { progress(100); resolve(); return }
       let message = 'Could not upload attachment. Please try again.'
       try {
-        const result = JSON.parse(xhr.responseText)
+        const result = parseJsonOr(xhr.responseText, null) as { message?: string } | null
+        if (!result) throw new Error('No readable upload response.')
         if (/Max 5 attachments/.test(result.message)) message = 'Max 5 attachments'
         else if (/\.md files max 1 MB/.test(result.message)) message = '.md files max 1 MB'
         else if (/Images max 5 MB/.test(result.message)) message = 'Images max 5 MB'
