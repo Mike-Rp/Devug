@@ -328,6 +328,9 @@ export type NotifTarget =
   | { type: 'prompt'; id: string }
 export interface Notification {
   id: string
+  recipient?: string
+  created_at?: string
+  sequence?: number
   who: string // member id or 'system'
   lead: string // bold actor text
   text: string

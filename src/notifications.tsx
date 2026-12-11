@@ -1,5 +1,6 @@
 import CopyLinkButton from './components/CopyLinkButton'
 import { notificationLink } from './lib/app-url'
+import { newestNotifications, notificationTime, ownsNotification, setNotificationRead } from './lib/notifications'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
@@ -13,11 +14,13 @@ type Filter = 'All' | 'Mentions' | 'Unread'
 
 export function useNotifications() {
   const s = useStore()
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 10000); return () => window.clearInterval(timer) }, [])
   const preferences = s.members.find(member => member.id === ME)?.notificationPreferences
-  const visible = s.notifications.filter(n => (!n.task || !s.mutedTasks.includes(n.task)) && (n.kind === 'mention' ? preferences?.mentions !== false : preferences?.activity !== false))
+  const visible = newestNotifications(s.notifications.filter(n => ownsNotification(n, ME, s.isOwner) && (!n.task || !s.mutedTasks.includes(n.task)) && (n.kind === 'mention' ? preferences?.mentions !== false : preferences?.activity !== false)))
   const unread = visible.filter((n) => n.unread).length
-  const setRead = (id: string, unread = false) => s.setNotifications((ns) => ns.map((n) => (n.id === id ? { ...n, unread } : n)))
-  const markAll = () => s.setNotifications((ns) => ns.map((n) => ({ ...n, unread: false })))
+  const setRead = (id: string, unread = false) => s.setNotifications(ns => setNotificationRead(ns, ME, s.isOwner, id, unread))
+  const markAll = () => s.setNotifications(ns => setNotificationRead(ns, ME, s.isOwner, null))
   const mute = (n: Notification) => { if (n.task) { s.setMutedTasks((m) => [...m, n.task!]); s.toast(`Muted ${n.task}`, 'info') } }
 
   const open = (n: Notification) => {
@@ -36,7 +39,7 @@ export function useNotifications() {
       s.openPrompt(t.id)
     } else s.go(t.route)
   }
-  return { visible, unread, setRead, markAll, mute, open }
+  return { visible, unread, setRead, markAll, mute, open, now }
 }
 
 const filterList = (list: Notification[], f: Filter) =>
@@ -77,8 +80,9 @@ function RowMenu({ n, api }: { n: Notification; api: ReturnType<typeof useNotifi
 }
 
 export function NotificationRow({ n, api, onOpen }: { n: Notification; api: ReturnType<typeof useNotifications>; onOpen?: () => void }) {
+  const time = notificationTime(n, api.now)
   return (
-    <div role="button" tabIndex={0} onClick={() => { onOpen?.(); api.open(n) }} onKeyDown={(e) => { if (e.key === 'Enter') { onOpen?.(); api.open(n) } }}
+    <div role="button" tabIndex={0} onClick={() => { onOpen?.(); api.open(n) }} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen?.(); api.open(n) } }}
       className="group relative flex cursor-pointer items-start gap-3 rounded-[10px] py-2.5 pr-1.5 pl-5 outline-none transition-colors hover:bg-white/6 focus-visible:bg-white/6">
       {n.unread && <span className="absolute top-[22px] left-1.5 h-2 w-2 rounded-full bg-accent" aria-label="Unread" />}
       {n.who === 'system'
@@ -86,10 +90,10 @@ export function NotificationRow({ n, api, onOpen }: { n: Notification; api: Retu
         : <Avatar id={n.who} size={32} />}
       <div className="min-w-0 flex-1">
         <p className={cx('text-[14px] leading-snug', n.unread ? 'text-label' : 'text-label2')}>
-          <span className={cx('font-semibold', n.unread ? 'text-label' : 'text-label/80')}>{n.lead}</span> {n.text}
+          <span className="font-semibold">{n.lead}</span> {n.text}
         </p>
         {n.quote && <p className="mt-1 truncate rounded-[6px] bg-white/[0.05] px-2 py-1 text-[13px] text-label2">“{n.quote}”</p>}
-        <p className="mt-0.5 text-[12px] text-label3">{n.when}{n.task && <> · <span className="font-mono">{n.task}</span></>}</p>
+        <p className="mt-0.5 text-[12px] text-label3"><time dateTime={n.created_at} title={time.exact}>{time.label}</time>{n.task && <> · <span className="font-mono">{n.task}</span></>}</p>
       </div>
       <RowMenu n={n} api={api} />
     </div>
@@ -208,7 +212,7 @@ export function NotificationsPage() {
   const api = useNotifications()
   const [filter, setFilter] = useState<Filter>('All')
   const list = filterList(api.visible, filter)
-  const groups = (['Today', 'Yesterday', 'Earlier'] as const).map((g) => [g, list.filter((n) => n.group === g)] as const).filter(([, ns]) => ns.length)
+  const groups = (['Today', 'Yesterday', 'Earlier'] as const).map((g) => [g, list.filter((n) => notificationTime(n, api.now).group === g)] as const).filter(([, ns]) => ns.length)
   return (
     <div className="mx-auto max-w-[760px]">
       <PageHeader title="Notifications" sub={api.unread ? `${api.unread} unread` : 'Nothing new'}
