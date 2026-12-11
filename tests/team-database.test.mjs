@@ -24,7 +24,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create publication supabase_realtime;
       create schema storage;
       create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
-      create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,metadata jsonb);
+      create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,metadata jsonb,owner uuid,owner_id text);
       alter table storage.objects enable row level security;
       create function storage.foldername(path text) returns text[] language sql immutable as $$select string_to_array(path,'/')$$;
       grant usage on schema storage to authenticated;
@@ -40,7 +40,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql', '202612110007_bug_screenshots.sql', '202612110008_task_attachments.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql', '202612110007_bug_screenshots.sql', '202612110008_task_attachments.sql', '202612110009_storage_upload_probe.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -144,7 +144,12 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     const upload = (n, metadata = { size: 100, mimetype: 'image/png' }, path = attachmentPath(n)) => db.query(
       'insert into storage.objects(bucket_id,name,metadata) values($1,$2,$3)', ['task-attachments', path, JSON.stringify(metadata)])
     const beforeAttachmentRevision = (await db.query("select revision from public.devug_project_events where project_id='web'")).rows[0].revision
-    await upload(1)
+    await db.exec('begin')
+    await upload(1, { mimetype: 'image/png', contentLength: 100 })
+    assert.equal((await db.query('select * from public.task_attachments')).rows.length, 0, 'Storage permission probes have no final file metadata and create no attachment')
+    await db.exec('rollback; reset role; set request.jwt.claim.sub=\'\'')
+    await db.query('insert into storage.objects(bucket_id,name,metadata,owner_id) values($1,$2,$3,$4)', ['task-attachments', attachmentPath(1), JSON.stringify({ size: 100, mimetype: 'image/png' }), member])
+    await actor(member)
     assert.equal((await db.query('select * from public.task_attachments')).rows[0].uploaded_by, member)
     assert.equal((await db.query('select * from public.task_attachments')).rows[0].task_id, 'DVG-1', 'Feature tasks support attachments')
     assert.ok((await db.query("select revision from public.devug_project_events where project_id='web'")).rows[0].revision > beforeAttachmentRevision, 'metadata changes invalidate the project live')
