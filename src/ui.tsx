@@ -1,7 +1,7 @@
 import { useAvatarUrl } from './lib/avatars'
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react'
 import { createPortal } from 'react-dom'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react'
 import { AlertTriangle, Bug, Calendar as CalendarIcon, Check, ChevronDown, ChevronLeft, ChevronRight, GitPullRequest, Info, Shuffle, Sparkles, TrendingUp, X } from 'lucide-react'
 import { memberById, type Priority, type Severity, type Status, type Task, type TaskType } from './data'
 import { completionActor } from './lib/task-completion'
@@ -250,7 +250,7 @@ const inputCls = 'w-full rounded-[10px] bg-elev px-3.5 text-[16px] md:text-[15px
 export function Input({ className = '', ...p }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cx(inputCls, 'h-11', className)} {...p} />
 }
-export function Textarea({ className = '', ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({ className = '', ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & {ref?: Ref<HTMLTextAreaElement>}) {
   return <textarea className={cx(inputCls, 'min-h-[84px] resize-none py-2.5', className)} {...p} />
 }
 
@@ -561,8 +561,8 @@ function useLockScroll(open: boolean) {
 }
 
 /** Solid modal on desktop, bottom sheet on mobile. */
-export function Modal({ open, onClose, title, children, footer, width = 480, maxHeight = '92dvh', closeOnOutside = true }: {
-  open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; width?: number; maxHeight?: string; closeOnOutside?: boolean
+export function Modal({ open, onClose, title, children, footer, width = 480, maxHeight = '92dvh', closeOnOutside = true, height, onFilesDrop }: {
+  open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; width?: number; maxHeight?: string; closeOnOutside?: boolean; height?:string; onFilesDrop?:(files:FileList)=>void
 }) {
   const mobile = useIsMobile()
   useEscape(open, onClose)
@@ -577,7 +577,9 @@ export function Modal({ open, onClose, title, children, footer, width = 480, max
             aria-modal
             aria-label={title}
             className="float-shadow relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[20px] bg-card md:rounded-[20px]"
-            style={{ maxWidth: mobile ? undefined : width, maxHeight }}
+            style={{ maxWidth: mobile ? undefined : width, maxHeight, height }}
+            onDragOver={event=>{if(onFilesDrop&&event.dataTransfer.types.includes('Files'))event.preventDefault()}}
+            onDrop={event=>{if(onFilesDrop&&event.dataTransfer.files.length){event.preventDefault();event.stopPropagation();onFilesDrop(event.dataTransfer.files)}}}
             initial={mobile ? { y: '100%' } : { opacity: 0, scale: 0.96, filter: 'blur(6px)' }}
             animate={mobile ? { y: 0 } : { opacity: 1, scale: 1, filter: 'blur(0px)' }}
             exit={mobile ? { y: '100%' } : { opacity: 0, scale: 0.97, filter: 'blur(4px)' }}
@@ -592,7 +594,7 @@ export function Modal({ open, onClose, title, children, footer, width = 480, max
               <h2 className="text-[17px] font-semibold">{title}</h2>
               <IconButton label="Close" onClick={onClose} className="-mr-2 bg-white/8 !h-8 !w-8"><X className="h-4 w-4" /></IconButton>
             </div>
-            <div className="thin-scroll min-h-0 overflow-y-auto px-5 pt-2 pb-5 md:px-6">{children}</div>
+            <div className={cx("thin-scroll min-h-0 overflow-y-auto px-5 pt-2 pb-5 md:px-6",height&&'flex-1')}>{children}</div>
             {footer && <div className="hairline-t flex shrink-0 justify-end gap-2 bg-card px-5 py-4 pb-[max(16px,env(safe-area-inset-bottom))] md:px-6">{footer}</div>}
           </motion.div>
         </div>

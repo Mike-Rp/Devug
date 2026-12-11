@@ -46,6 +46,48 @@ const config = {
   maxRows: 100,
   existing: [{ title: "Existing task" }],
 };
+
+const guidance = await import(await url('../src/lib/importer/guidance.ts', {'./parse': parse}));
+test('guided import detects real samples and keeps them valid for the existing preview', () => {
+  assert.equal(guidance.detectImport(guidance.CSV_EXAMPLE, config), 'Detected: CSV, 3 rows, 4 columns');
+  assert.equal(guidance.detectImport('- Build login\n- Fix button', config), 'Detected: bullet list, 2 items');
+  assert.equal(guidance.detectImport('   ', config), '');
+  assert.equal(guidance.detectImport('title,type\n"Unclosed,Feature', config), '');
+  const source=parseSource(guidance.CSV_EXAMPLE,config);
+  const draft=makeDrafts(source,autoMapping(source,config),config);
+  assert.equal(draft.rows.length,3);
+  assert.ok(draft.rows.every(row=>row.selected&&!Object.keys(row.errors).length));
+  assert.equal(draft.rows[0].values.description,'Users can sign in with email');
+});
+test('AI import prompts require a description and read exact options and limits from the config', () => {
+  const tasks={...config,label:'tasks'};
+  assert.throws(()=>guidance.buildImportPrompt(tasks,'  ','OCAA'),/at least 10 characters/);
+  assert.throws(()=>guidance.buildImportPrompt(tasks,'short','OCAA'),/at least 10 characters/);
+  const description='A launch checklist for my website, from setup to going live';
+  const prompt=guidance.buildImportPrompt(tasks,description,'OCAA');
+  assert.ok(prompt.includes('title,type,priority,remarks,phase'));
+  assert.ok(prompt.includes(`Here is what I need:\n${description}`));
+  assert.ok(prompt.includes('ask me one short question instead of returning only the header row'));
+  assert.ok(prompt.includes('Return at least 5 rows'));
+  assert.ok(prompt.includes('Maximum 100 rows.'));
+  assert.ok(!prompt.includes('[describe'));
+  assert.ok(prompt.endsWith('No text before or after the code block.'));
+  const changed={...tasks,maxRows:12,fields:tasks.fields.map(field=>field.key==='priority'?{...field,options:[{value:'Immediate',label:'Immediate'}]}:field)};
+  const updated=guidance.buildImportPrompt(changed,description,'OCAA');
+  assert.ok(updated.includes('allowed values: Immediate.'));
+  assert.ok(updated.includes('Maximum 12 rows.'));
+  assert.ok(!updated.includes('High, Medium, Low'));
+});
+test('import guidance explains what failed and the available correction', () => {
+  const field=TASK_FIELDS.find(field=>field.key==='priority');
+  const explanation=guidance.explainFieldError(field,'Important','Unmatched priority: Important',4);
+  assert.match(explanation,/Row 4.*unknown priority 'Important'/);
+  assert.ok(explanation.includes(field.options.map(option=>option.label).join(', ')));
+  assert.match(explanation,/Fix it in the preview/);
+  assert.match(guidance.explainImportError('Invalid quoted value.'),/Close each quoted value/);
+  assert.match(guidance.explainImportError('No records found.'),/each task on its own line/);
+  assert.match(guidance.explainImportError('Use .csv, .tsv, .txt, .md, .json or .xlsx.'),/Upload/);
+});
 const preview = (text, extension = "") => {
   const source = parseSource(text, config, extension);
   return makeDrafts(source, autoMapping(source, config), config);

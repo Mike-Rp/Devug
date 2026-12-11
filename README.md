@@ -93,6 +93,8 @@ To add an entity, export its existing form/schema metadata as `ImportField[]` an
 
 Other discovered create flows are Projects, Prompts, Daily updates, task Comments and project Invite codes; Bugs are Tasks. Changelog's Create version labels current-week entries rather than creating a separate record. These can receive configs later without duplicating the importer UI. Authentication/account setup and file uploads remain their dedicated flows.
 
+The guided importer starts with List, AI helper and CSV template choices. The example can be cleared in one click and parsed straight into the existing review table. Detection uses the same parser as the real import. The AI helper requires a description, copies a complete prompt for an external AI (it does not send data to an AI itself), and provides a selectable fallback if clipboard access is blocked. Its header, allowed values and row limit derive from the configuration. Tasks currently support Urgent priority and have no stored phase field: phase is explicitly described as a source grouping column to map or ignore during review. Preview validation, batch creation, permissions and Undo are unchanged.
+
 ## Permanent project deletion
 
 Apply `202612110017_project_deletion.sql` and `202612110018_project_delete_storage.sql` before deploying the Danger zone UI. The sole Owner opens Project settings → General → Danger zone, types the exact name, and signs in again using GitHub or their password. A signed authentication-method timestamp and a new session ID are required; refreshing an old token does not satisfy verification. Verification lasts five minutes; confirmation/auth attempts are rate-limited across tabs.
