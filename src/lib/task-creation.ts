@@ -3,9 +3,9 @@ import { completionFields } from "./task-completion";
 export type NewTask = Omit<Task, "id" | "commits" | "comments" | "activity" | "reporter">;
 /** Shared by New task and bulk import; existing task fields and numbering only. */
 export function buildTasks(
-  inputs: NewTask[],
-  existing: Task[],
-  projects: Project[],
+  inputs: readonly NewTask[],
+  existing: readonly Task[],
+  projects: readonly Project[],
   actor: string,
   date: string,
 ): Task[] {
