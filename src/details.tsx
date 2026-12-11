@@ -1,3 +1,7 @@
+import CopyLinkButton from './components/CopyLinkButton'
+import { taskLink, promptLink } from './lib/app-url'
+import { useDatabase } from './database'
+import { teamRpc } from './lib/team'
 import { PageHeader } from './shell'
 import { NoAccess } from './projects'
 import ScreenshotUploader from './components/ScreenshotUploader'
@@ -445,7 +449,7 @@ export function TaskDetailModal() {
   }, [s.taskNav, s.tasks, s.project, t?.project])
   const goTo = useCallback((id: string) => s.openTask(id, list), [s, list])
   useJK(!!t && !confirm, list, t?.id ?? null, goTo)
-  const link = t ? `https://devug.app/task/${t.id}` : ''
+  const link = t ? taskLink(t.id) : ''
 
   return (
     <>
@@ -454,7 +458,7 @@ export function TaskDetailModal() {
           <Mono className="pl-1 text-[13px] text-label2">{t.id}</Mono>
           <TypeTag type={t.type} />
           <div className="flex-1" />
-          {!mobile && <HeaderBtn label="Copy link" className="px-3" onClick={() => s.copy(link, 'Link copied')}><Link2 className="h-4 w-4" /> Copy link</HeaderBtn>}
+          {!mobile && <CopyLinkButton url={link} />}
           {!mobile && <HeaderBtn label="Open as page" className="px-3" onClick={() => s.goTaskPage(t.id)}><SquareArrowOutUpRight className="h-4 w-4" /> Open as page</HeaderBtn>}
           {t.type === 'Bug' && t.status !== 'Done' && (
             <motion.button type="button" whileTap={{ scale: 0.97 }} onClick={() => { s.toggleDone(t.id); s.toast(`${t.id} marked as fixed`) }}
@@ -464,7 +468,7 @@ export function TaskDetailModal() {
           )}
           <NavArrows list={list} current={t.id} onGo={goTo} />
           <TaskMenu t={t} onDelete={() => setConfirm(true)} extra={mobile ? <>
-            <button type="button" className="flex h-9 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-[14px] hover:bg-white/8" onClick={() => s.copy(link, 'Link copied')}><Link2 className="h-4 w-4 text-label2" /> Copy link</button>
+            <CopyLinkButton url={link} className="w-full !justify-start !rounded-[8px]" />
             <button type="button" className="flex h-9 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-[14px] hover:bg-white/8" onClick={() => s.goTaskPage(t.id)}><SquareArrowOutUpRight className="h-4 w-4 text-label2" /> Open as page</button>
           </> : undefined} />
           <HeaderBtn label="Close (Esc)" onClick={close}><X className="h-[18px] w-[18px]" /></HeaderBtn>
@@ -491,13 +495,31 @@ export function TaskPage() {
   const t = s.tasks.find((x) => x.id === s.pageTaskId)
   const [confirm, setConfirm] = useState(false)
   const back = s.backRoute in BACK_LABEL ? s.backRoute : 'board'
-  // The task exists but lives in a project the viewer isn't in.
-  if (!t && s.allTasks.some((x) => x.id === s.pageTaskId)) return <NoAccess />
+  const database = useDatabase()
+  const [lookup, setLookup] = useState<{ id: string | null; status: string }>({ id: null, status: 'loading' })
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    if (!t) return
+    const query = new URLSearchParams(window.location.search)
+    const comment = query.get('comment')
+    if (comment || query.get('section') === 'prs') s.setTaskFocus({ id: t.id, key: comment ? `comment-${comment}` : 'prs' })
+  }, [t?.id, s.setTaskFocus])
+  useEffect(() => { if (t && s.project !== t.project) s.setProject(t.project) }, [t?.project, s.project, s.setProject])
+  useEffect(() => {
+    if (!database.live || t || !s.pageTaskId) return
+    let active = true
+    void teamRpc<{ status: string }>('resolve_devug_task', { p_task: s.pageTaskId }).then(result => {
+      if (active) { setLookup({ id: s.pageTaskId, status: result.status === 'accessible' ? 'error' : result.status }); if (result.status === 'accessible') database.refreshWorkspace() }
+    }).catch(() => { if (active) setLookup({ id: s.pageTaskId, status: 'error' }) })
+    return () => { active = false }
+  }, [database.live, s.pageTaskId, Boolean(t), retry])
+  if (!t && (s.allTasks.some(x => x.id === s.pageTaskId) || (lookup.id === s.pageTaskId && lookup.status === 'forbidden'))) return <NoAccess />
+  if (!t && database.live && (lookup.id !== s.pageTaskId || lookup.status !== 'not_found')) return <div className="rounded-[20px] bg-card p-8 text-label2" role="status">{lookup.id === s.pageTaskId && lookup.status === 'error' ? <>Could not check this task. <button className="text-accent" onClick={() => setRetry(value => value + 1)}>Try again</button></> : 'Checking task access…'}</div>
   return (
     <div>
       {!t ? (
         <>
-          <PageHeader title="Task not found" sub={<button type="button" onClick={() => s.go(back)} className="inline-flex items-center gap-1 text-accent hover:underline"><ArrowLeft className="h-3.5 w-3.5" /> Back to {BACK_LABEL[back]}</button>} />
+          <PageHeader title="Task not found" sub={<button type="button" onClick={() => s.go('board')} className="inline-flex items-center gap-1 text-accent hover:underline"><ArrowLeft className="h-3.5 w-3.5" /> Back to Board</button>} />
           <div className="rounded-[20px] bg-card px-6 py-16 text-center text-[15px] text-label2">This task doesn't exist anymore.</div>
         </>
       ) : (
@@ -505,7 +527,7 @@ export function TaskPage() {
           <PageHeader title={<span className="font-mono">{t.id}</span>}
             sub={<span className="flex items-center gap-2"><TypeTag type={t.type} /><button type="button" onClick={() => s.go(back)} className="inline-flex items-center gap-1 text-accent hover:underline"><ArrowLeft className="h-3.5 w-3.5" /> Back to {BACK_LABEL[back]}</button></span>}
             actions={<>
-              <HeaderBtn label="Copy link" className="px-3" onClick={() => s.copy(`https://devug.app/task/${t.id}`, 'Link copied')}><Link2 className="h-4 w-4" /> <span className="hidden sm:inline">Copy link</span></HeaderBtn>
+              <CopyLinkButton url={taskLink(t.id)} />
               <TaskMenu t={t} onDelete={() => setConfirm(true)} />
             </>} />
           <div className="rounded-[20px] bg-card p-4 md:p-6"><TaskContent t={t} scroll={false} /></div>
@@ -600,7 +622,7 @@ export function PromptDetailModal() {
   const s = useStore()
   const mobile = useIsMobile()
   const p = s.prompts.find((x) => x.id === s.openPromptId) ?? null
-  const close = useCallback(() => s.setOpenPromptId(null), [s])
+  const close = useCallback(() => { s.setOpenPromptId(null); if (s.route === 'vault' && s.pageTaskId) s.go('vault') }, [s])
   const list = useMemo(() => (s.promptNav.length ? s.promptNav : s.prompts.map((x) => x.id)), [s.promptNav, s.prompts])
   const goTo = useCallback((id: string) => s.openPrompt(id, list), [s, list])
   useJK(!!p, list, p?.id ?? null, goTo)
@@ -611,7 +633,7 @@ export function PromptDetailModal() {
         <span className="min-w-0 truncate text-[14px] font-medium">{mobile ? 'Prompt' : p.title}</span>
         <VisibilityBadge p={p} />
         <div className="flex-1" />
-        <HeaderBtn label="Copy link" className={mobile ? '' : 'px-3'} onClick={() => s.copy(`https://devug.app/vault/${p.id}`, 'Link copied')}><Link2 className="h-4 w-4" />{!mobile && ' Copy link'}</HeaderBtn>
+        <CopyLinkButton url={promptLink(p.id)} iconOnly={mobile} />
         <NavArrows list={list} current={p.id} onGo={goTo} />
         <HeaderBtn label="Close (Esc)" onClick={close}><X className="h-[18px] w-[18px]" /></HeaderBtn>
       </>}>

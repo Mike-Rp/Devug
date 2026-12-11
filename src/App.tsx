@@ -30,7 +30,8 @@ function Router() {
   if (database.live && database.recovery) return <DatabaseAuth />
   const me = database.initial?.members.find(member => member.id === database.session?.user.id)
   if (database.live && database.session && me?.onboarded === false) return <ProfileSetup member={me} />
-  if (database.live && !database.session && route !== 'login' && (pendingInvite('project') || pendingInvite('workspace'))) return <InviteJoin />
+  if (database.live && !database.session && route !== 'login' && route !== 'task' && (pendingInvite('project') || pendingInvite('workspace'))) return <InviteJoin />
+  if (database.live && database.session && route === 'task' && database.access === 'invite_required') return <main className="mx-auto max-w-5xl px-6 py-12"><TaskPage /></main>
   if (database.live && database.session && database.access === 'invite_required') return <InviteJoin />
   if (database.live && database.session && database.accessNotice && !database.initial?.projects.length) return <InviteJoin />
   if (route === 'landing') return database.live && database.session ? <DashboardEntry /> : <Landing />

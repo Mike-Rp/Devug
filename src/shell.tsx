@@ -180,7 +180,7 @@ function TabItem({ icon: Icon, label, active, onClick, disabled }: { icon: typeo
 export function Shell({ children }: { children: ReactNode }) {
   const { route, myProjects, viewer } = useStore()
   const mobile = useIsMobile()
-  const blocked = PROJECT_ROUTES.includes(route) && myProjects.length === 0
+  const blocked = route !== 'task' && PROJECT_ROUTES.includes(route) && myProjects.length === 0
   const sb = useSidebarState()
   useNavShortcuts(sb.toggle)
   // Desktop pushes content (the centered container re-centers as the padding springs); tablet overlays.

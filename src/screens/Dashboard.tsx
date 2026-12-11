@@ -1,3 +1,5 @@
+import CopyLinkButton from '../components/CopyLinkButton'
+import { appLink } from '../lib/app-url'
 import { PageHeader } from '../shell'
 import { Children, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useMotionTemplate, useReducedMotion, useSpring } from 'motion/react'
@@ -52,7 +54,7 @@ function Num({ to, className = '' }: { to: number; className?: string }) {
   return <span ref={ref} className={cx('font-display font-semibold tabular-nums', className)}>{n}</span>
 }
 
-function MoreMenu({ items }: { items: { label: string; icon: ReactNode; run: () => void }[] }) {
+function MoreMenu({ items }: { items: { label: string; icon: ReactNode; run?: () => void; url?: string }[] }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="relative">
@@ -61,8 +63,8 @@ function MoreMenu({ items }: { items: { label: string; icon: ReactNode; run: () 
         <MoreHorizontal className="h-4 w-4" />
       </button>
       <Popover open={open} onClose={() => setOpen(false)} className="w-56">
-        {items.map((it) => (
-          <button key={it.label} onClick={() => { setOpen(false); it.run() }} className="flex h-9 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left text-[14px] hover:bg-white/8">
+        {items.map((it) => it.url ? <CopyLinkButton key={it.label} label={it.label} url={it.url} className="w-full !justify-start !rounded-[8px]" /> : (
+          <button key={it.label} onClick={() => { setOpen(false); it.run?.() }} className="flex h-9 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left text-[14px] hover:bg-white/8">
             <span className="text-label2 [&_svg]:h-4 [&_svg]:w-4">{it.icon}</span>{it.label}
           </button>
         ))}
@@ -403,7 +405,7 @@ export default function Dashboard() {
         <Button variant="primary" onClick={() => { s.go('board'); s.setNewTask({ status: 'To Do' }) }}><Plus className="h-4 w-4" /> New task</Button>
         <MoreMenu items={[
           { label: 'Show getting-started guide', icon: <Sparkles />, run: () => s.setGuideDismissed(false) },
-          { label: 'Copy link to Home', icon: <Link2 />, run: () => s.copy('https://devug.app/home', 'Link copied') },
+          { label: 'Copy link to Home', icon: <Link2 />, url: appLink('/home') },
         ]} />
       </>} />
 

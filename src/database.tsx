@@ -1,3 +1,5 @@
+import { captureAuthDestination, clearAuthDestination, resumeAuthDestination } from './lib/auth-return'
+import { navigateApp } from './lib/app-route'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { setWorkspaceIdentity } from './data'
@@ -83,6 +85,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       if (result.captured) window.history.replaceState(null, '', result.href)
       return result.captured
     }
+    captureAuthDestination(window.location.href)
     capture()
     const captureChangedLink = () => { if (capture()) setAttempt(value => value + 1) }
     window.addEventListener('hashchange', captureChangedLink)
@@ -133,14 +136,15 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
         } else if (active) setAccessNotice('That project invitation is invalid, expired, revoked, or already used. Ask Mike-Rp for a new link.')
       }
       if (!active) return
-      if (new URLSearchParams(window.location.search).get('auth') === 'callback') {
+      const callback = new URLSearchParams(window.location.search).get('auth') === 'callback'
+      if (callback) {
         const callbackUrl = new URL(window.location.href)
         callbackUrl.searchParams.delete('auth')
+        callbackUrl.searchParams.delete('next')
         window.history.replaceState(null, '', callbackUrl)
-        window.location.hash = '/home'
       }
       setAccess(permission.state)
-      if (permission.state === 'invite_required') { setLoadedFor(userId); return }
+      if (permission.state === 'invite_required') { resumeAuthDestination(); setLoadedFor(userId); return }
       forgetInvite('workspace')
       if (joinedProject) {
         sessionStorage.setItem('devug.current-project', joinedProject.id)
@@ -182,6 +186,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
         setInitial(snapshot.document)
         return true
       }
+      resumeAuthDestination(callback ? joinedProject ? `/open/${encodeURIComponent(joinedProject.id)}` : '/home' : undefined)
       setInitial(original)
       setLoadedFor(userId)
     })().catch((cause) => {
@@ -242,7 +247,8 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     await writerRef.current?.flush()
     const { error: signOutError } = await supabase.auth.signOut()
     if (signOutError) throw new Error(signOutError.message)
-    window.location.hash = '/login'
+    clearAuthDestination()
+    navigateApp('/login')
   }, [])
 
   const clearAuthError = useCallback(() => {

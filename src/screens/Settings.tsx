@@ -1,3 +1,4 @@
+import CopyLinkButton from '../components/CopyLinkButton'
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { ArrowRight, Check, ChevronRight, Copy, Hash, KeyRound, Link2, MessageCircle, RefreshCw, Send, Trash2, UserPlus, Webhook } from 'lucide-react'
@@ -211,7 +212,7 @@ function InviteModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           <div className="my-6"><CodeDisplay code={code} /></div>
           <div className="flex justify-center gap-2">
             <Button variant="primary" onClick={() => s.copy(code)}><Copy className="h-4 w-4" /> Copy code</Button>
-            <Button onClick={() => s.copy(inviteLink(code), 'Link copied')}><Link2 className="h-4 w-4" /> Copy link</Button>
+            <CopyLinkButton url={inviteLink(code)} />
           </div>
           <p className="mt-5 text-[13px] text-label3">Expires in 48h · single use</p>
         </div>

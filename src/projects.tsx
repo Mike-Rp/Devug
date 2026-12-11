@@ -1,3 +1,5 @@
+import CopyLinkButton from './components/CopyLinkButton'
+import { projectInviteLink } from './lib/app-url'
 import CodeSlots from './components/CodeSlots'
 import GitHubRepoField from './components/GitHubRepoField'
 import { normalizeGitHubRepository } from './lib/github-repositories'
@@ -112,7 +114,7 @@ function SharePanel({ code, onRegenerate, uses, setUses, expires, setExpires }: 
         <CodeDisplay code={code} />
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Button size="sm" variant="primary" onClick={() => s.copy(code, 'Code copied')}><Copy className="h-3.5 w-3.5" /> Copy code</Button>
-          <Button size="sm" onClick={() => s.copy(`${window.location.origin}/#/home?projectCode=${code}`, 'Link copied')}><Link2 className="h-3.5 w-3.5" /> Copy link</Button>
+          <CopyLinkButton url={projectInviteLink(code)} />
           {onRegenerate && <Button size="sm" variant="ghost" onClick={onRegenerate}>New code</Button>}
         </div>
       </div>
@@ -580,7 +582,7 @@ export function FreshProjectInvite() {
   const close = () => s.setFreshProjectInvite(null)
   return <Modal open={!!fresh} onClose={close} title="Project invite code" width={480} footer={<Button variant="primary" onClick={close}>Done</Button>}>
     {fresh && <div className="space-y-5 text-center"><p className="text-sm text-label2">Share this with anyone who should join {s.projects.find(project => project.id === fresh.invite.project)?.name ?? 'this project'}. You can reveal the code again in project settings.</p>
-      <CodeDisplay code={fresh.code} /><div className="flex justify-center gap-3"><Button onClick={() => s.copy(fresh.code)}><Copy className="h-4 w-4" /> Copy code</Button><Button onClick={() => s.copy(`${window.location.origin}/#/home?projectCode=${fresh.code}`, 'Link copied')}><Link2 className="h-4 w-4" /> Copy link</Button></div>
+      <CodeDisplay code={fresh.code} /><div className="flex justify-center gap-3"><Button onClick={() => s.copy(fresh.code)}><Copy className="h-4 w-4" /> Copy code</Button><CopyLinkButton url={projectInviteLink(fresh.code)} /></div>
       <p className="text-[13px] text-label3">Up to {fresh.invite.max} uses · {fresh.invite.expiresIn}h</p></div>}
   </Modal>
 }

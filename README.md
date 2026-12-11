@@ -18,7 +18,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open http://localhost:8443. Navigation uses hash routes such as `/#/board`.
+Open http://localhost:8443. Navigation uses clean routes such as `/board` and `/task/RGM-1`. Existing hash links remain supported. Vercel rewrites application routes to `index.html` for direct visits and refreshes.
 
 ```sh
 pnpm typecheck
@@ -52,7 +52,7 @@ Vercel documentation: https://vercel.com/docs/frameworks/frontend/vite
 ## Supabase setup
 
 1. On a new Supabase project, run all SQL files in `supabase/migrations` once, in filename order. All five have been applied to the configured Devug project. The second migration replaces personal-workspace access with owner-controlled team access and disables the old whole-document save RPC; the third lets project invitations admit new Members to their invited project; the fourth adds preferred usernames and developer specialties; the fifth adds owner-only invite-code reveal using Supabase Vault. Vault must be available before the fifth migration (it is available in the configured project). Existing personal documents are preserved; only the verified owner's document becomes the team's backing document.
-2. In Supabase Authentication → URL Configuration, set Site URL to `https://devug.vercel.app`. Allow `https://devug.vercel.app/`, `https://devug.vercel.app/?auth=callback`, `http://localhost:8443/`, and `http://localhost:8443/?auth=callback` as redirect URLs. Add preview origins separately when testing preview deployments.
+2. In Supabase Authentication → URL Configuration, set Site URL to `https://devug.vercel.app`. Allow `https://devug.vercel.app/`, `https://devug.vercel.app/?auth=callback`, `http://localhost:8443/`, and `http://localhost:8443/?auth=callback` as redirect URLs. Allow `https://devug.vercel.app/?auth=callback**` too, so the validated `next` query can carry a task destination through OAuth. Add preview origins separately when testing preview deployments. Set `VITE_SITE_URL=https://devug.vercel.app` in the Production environment only; leave it unset for previews/local development so sharing uses the current origin.
 3. Email/password authentication must be enabled. Keep email confirmation enabled; configure your email delivery before inviting real users.
 4. Run `pnpm db:check` locally to check connection and migration availability without printing environment values.
 5. Create a GitHub OAuth App at https://github.com/settings/developers. Set homepage to `https://devug.vercel.app` and callback to `https://mhaarlhztajvvzylfxtq.supabase.co/auth/v1/callback`. Enter the Client ID and Client Secret directly in Supabase Authentication → Sign In / Providers → GitHub, enable the provider and save. The OAuth secret belongs in Supabase, never in this repository or a `VITE_` variable.

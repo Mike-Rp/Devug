@@ -1,3 +1,4 @@
+import { authRedirectUrl } from '../lib/auth-return'
 import { useId, useState, type FormEvent } from 'react'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { useDatabase } from '../database'
@@ -45,7 +46,7 @@ export default function DatabaseAuth({ register = false, inviteCode, inviteKind 
       if (!settings.external?.github) throw new Error('GitHub sign-in is not configured yet. Ask Mike-Rp to enable GitHub in Supabase.')
       if (register && !inviteCode) throw new Error('Enter a valid invitation before creating an account.')
       if (inviteCode) rememberInvite(inviteKind, inviteCode)
-      const { error } = await supabase.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: `${window.location.origin}/?auth=callback` } })
+      const { error } = await supabase.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: authRedirectUrl() } })
       if (error) throw error
     } catch (cause) {
       setError(cause && typeof cause === 'object' && 'message' in cause ? String(cause.message) : 'Could not start GitHub sign-in.')
@@ -62,9 +63,9 @@ export default function DatabaseAuth({ register = false, inviteCode, inviteKind 
       if (recovery) {
         const { error } = await supabase.auth.updateUser({ password })
         if (error) throw error
-        finishRecovery(); go('home')
+        finishRecovery()
       } else if (reset) {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/` })
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: authRedirectUrl() })
         if (error) throw error
         setNotice('If that address has an account, you will receive a password reset email.')
       } else if (register) {
@@ -73,14 +74,13 @@ export default function DatabaseAuth({ register = false, inviteCode, inviteKind 
         if (invitation.status !== 'valid') throw new Error('That invitation is no longer valid. Ask Mike-Rp for a new code.')
         rememberInvite(inviteKind, inviteCode)
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password,
-          options: { data: { name: name.trim() }, emailRedirectTo: `${window.location.origin}/` } })
+          options: { data: { name: name.trim() }, emailRedirectTo: authRedirectUrl() } })
         if (error) throw error
-        if (data.session) go('home')
-        else setNotice('Check your email to confirm your account, then sign in. If you already registered, use Sign in below.')
+        if (!data.session) setNotice('Check your email to confirm your account, then sign in. If you already registered, use Sign in below.')
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (error) throw error
-        go('home')
+
       }
     } catch (cause) {
       setError(cause && typeof cause === 'object' && 'message' in cause ? String(cause.message) : 'Could not connect. Please try again.')

@@ -22,7 +22,7 @@ export default function MemberProfileForm({ member, onboarding = false }: { memb
     try {
       await database.writer?.flush()
       await teamRpc('update_devug_profile', { p_username: username.trim(), p_specialty: specialty })
-      if (onboarding && store.route !== 'open' && store.route !== 'project') store.go('home')
+      if (onboarding && ['landing', 'login', 'join'].includes(store.route)) store.go('home')
       database.reload()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save your profile.'); setBusy(false) }
   }

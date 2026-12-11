@@ -1,3 +1,5 @@
+import CopyLinkButton from './components/CopyLinkButton'
+import { notificationLink } from './lib/app-url'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
@@ -59,6 +61,7 @@ function RowMenu({ n, api }: { n: Notification; api: ReturnType<typeof useNotifi
       </button>
       <AnchoredMenu open={open} pos={pos} menuRef={menu} role="menu" className="!w-[200px]">
         <div data-keep-open onClick={(e) => e.stopPropagation()}>
+          <CopyLinkButton url={notificationLink(n)} className="w-full !justify-start !rounded-[8px]" />
           <button className={item} onClick={() => { api.setRead(n.id, !n.unread); setOpen(false) }}>
             {n.unread ? <Check className="h-4 w-4 text-label2" /> : <Circle className="h-4 w-4 text-label2" />}
             {n.unread ? 'Mark as read' : 'Mark as unread'}

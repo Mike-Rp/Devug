@@ -1,3 +1,4 @@
+import { navigateApp, readAppRoute, routePath } from './lib/app-route'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DatabaseSaveStatus, useDatabase } from './database'
 import type { WorkspaceDocument } from './lib/workspace'
@@ -32,10 +33,7 @@ export const localDateKey = (date = new Date()) => `${date.getFullYear()}-${Stri
 export interface Toast { id: number; text: string; tone: 'success' | 'warn' | 'info' }
 
 function readHash(): { route: Route; param: string | null } {
-  const [r, param] = window.location.hash.replace(/^#\/?/, '').split('?')[0].split('/') as [Route, string | undefined]
-  if (r === 'task') return param ? { route: 'task', param: decodeURIComponent(param) } : { route: 'board', param: null }
-  if (r === 'project' || r === 'open') return param ? { route: r, param: decodeURIComponent(param) } : { route: 'home', param: null }
-  return { route: (['landing', 'login', 'join', ...APP_ROUTES] as Route[]).includes(r) ? r : 'landing', param: null }
+  return readAppRoute(window.location) as { route: Route; param: string | null }
 }
 
 function useStoreValue(preview = false) {
@@ -80,6 +78,7 @@ function useStoreValue(preview = false) {
   const [newPromptOpen, setNewPromptOpen] = useState(false)
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
   const [openPromptId, setOpenPromptId] = useState<string | null>(null)
+  useEffect(() => { if (route === 'vault' && pageTaskId) setOpenPromptId(pageTaskId) }, [route, pageTaskId])
   const [promptsThisHour, setPromptsThisHour] = useState(28)
   const actionLog = useRef<number[]>([])
   const toastId = useRef(0)
@@ -231,7 +230,8 @@ function useStoreValue(preview = false) {
   useEffect(() => {
     const on = () => { const h = readHash(); setRoute(h.route); setPageTaskId(h.param) }
     window.addEventListener('hashchange', on)
-    return () => window.removeEventListener('hashchange', on)
+    window.addEventListener('popstate', on)
+    return () => { window.removeEventListener('hashchange', on); window.removeEventListener('popstate', on) }
   }, [])
 
   useEffect(() => {
@@ -239,7 +239,7 @@ function useStoreValue(preview = false) {
   }, [route, checkins])
 
   const go = useCallback((r: Route) => {
-    window.location.hash = `/${r}`
+    navigateApp(routePath(r))
     setRoute(r)
     setPageTaskId(null)
     setPaletteOpen(false)
@@ -257,7 +257,7 @@ function useStoreValue(preview = false) {
   }, [])
   /** Routes that carry an id: project settings (#/project/:id) and project links (#/open/:id). */
   const goWith = useCallback((r: 'project' | 'open', id: string) => {
-    window.location.hash = `/${r}/${encodeURIComponent(id)}`
+    navigateApp(routePath(r, id))
     setRoute(r)
     setPageTaskId(id)
     setPaletteOpen(false)
@@ -267,7 +267,7 @@ function useStoreValue(preview = false) {
   const goTaskPage = useCallback((id: string) => {
     setBackRoute((b) => (route === 'task' ? b : route))
     setOpenTaskId(null)
-    window.location.hash = `/task/${encodeURIComponent(id)}`
+    navigateApp(routePath('task', id))
     setRoute('task')
     setPageTaskId(id)
     window.scrollTo({ top: 0 })

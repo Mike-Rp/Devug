@@ -1,3 +1,4 @@
+import { workspaceInviteLink } from './app-url'
 import { supabase } from './supabase'
 import type { WorkspaceDocument } from './workspace'
 import type { Invite, ProjectCode } from '../data'
@@ -42,4 +43,4 @@ export function workspaceChanges(before: WorkspaceDocument, after: WorkspaceDocu
   return changes.sort((a, b) => (a.collection === 'projects' ? a.after ? -1 : 1 : 0) - (b.collection === 'projects' ? b.after ? -1 : 1 : 0))
 }
 
-export function inviteLink(code: string) { return `${window.location.origin}/#/join?code=${encodeURIComponent(code)}` }
+export const inviteLink = workspaceInviteLink

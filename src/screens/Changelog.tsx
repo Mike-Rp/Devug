@@ -1,3 +1,4 @@
+import { taskLink } from '../lib/app-url'
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Bug, Check, Copy, Plus, ScrollText, Tag, Wrench } from 'lucide-react'
@@ -62,7 +63,7 @@ export default function Changelog() {
 
   const md = () => weeks.map(([k, w]) => `## ${versions[k] ? `${versions[k]} — ` : ''}${w.label}\n` + KIND_ORDER.map((kd) => {
     const items = w.items.filter((i) => i.kind === kd)
-    return items.length ? `### ${kd}\n${items.map((i) => `- ${i.text} by @${memberById(i.by)?.handle}${i.hash ? ` (${i.hash})` : ''}`).join('\n')}` : ''
+    return items.length ? `### ${kd}\n${items.map((i) => `- ${i.task ? `[${i.text}](${taskLink(i.task)})` : i.text} by @${memberById(i.by)?.handle}${i.hash ? ` (${i.hash})` : ''}`).join('\n')}` : ''
   }).filter(Boolean).join('\n')).join('\n\n')
 
   const thisWeekKey = THIS_WEEK
@@ -137,7 +138,7 @@ export default function Changelog() {
                                 {i.source === 'commit' ? <GithubIcon className="h-3.5 w-3.5 text-label2" /> : <CompletionMark done size={18} />}
                               </span>
                               <span>{task ? <><TaskTitle task={task} /><CompletionCaption task={task} /></> : i.text}</span>
-                              {i.task && <button onClick={() => s.openTask(i.task!)} className="font-mono text-[12px] text-label2 hover:text-label">{i.task}</button>}
+                              {i.task && <a href={taskLink(i.task!)} onClick={event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) { event.preventDefault(); s.openTask(i.task!) } }} className="font-mono text-[12px] text-label2 hover:text-label">{i.task}</a>}
                               {!task && <span className="text-[13px] text-label2">by <span className="text-label">@{memberById(i.by)?.handle}</span></span>}
                               <span className="ml-auto">
                                 {i.hash

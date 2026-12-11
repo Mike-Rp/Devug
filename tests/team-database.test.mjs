@@ -40,7 +40,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql', '202612110007_bug_screenshots.sql', '202612110008_task_attachments.sql', '202612110009_storage_upload_probe.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql', '202612110007_bug_screenshots.sql', '202612110008_task_attachments.sql', '202612110009_storage_upload_probe.sql', '202612110010_task_links.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -96,8 +96,14 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     assert.equal((await db.query("select count(*)::int as n from public.devug_project_events")).rows[0].n, 2, 'owner can select event rows for all projects')
     const task = { id: 'DVG-1', project: 'web', title: 'First task', reporter: owner, status: 'To Do', type: 'Feature', priority: 'Medium', due: '', description: '', comments: [], activity: [], commits: [] }
     await change('tasks', task.id, null, task)
+    assert.equal((await rpc('resolve_devug_task', [task.id])).status, 'accessible')
+    assert.equal((await rpc('resolve_devug_task', ['MISSING'])).status, 'not_found')
     const privatePrompt = { id: 'secret', author: owner, title: 'Private', visibility: 'Private', versions: [], tags: [] }
     await change('prompts', 'secret', null, privatePrompt)
+    await actor(member)
+    assert.equal((await rpc('resolve_devug_task', [task.id])).status, 'forbidden')
+    await actor('', 'anon')
+    await assert.rejects(rpc('resolve_devug_task', [task.id]), /permission denied/)
     await actor(member)
     assert.deepEqual((await load()).document.projects, [])
     assert.deepEqual((await db.query('select * from public.devug_project_events')).rows, [], 'uninvited project members receive no event metadata')
