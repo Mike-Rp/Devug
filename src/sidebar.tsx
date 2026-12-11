@@ -348,9 +348,9 @@ export function Sidebar({ expanded, overlay, toggle, close }: { expanded: boolea
           aria-label={expanded ? 'Collapse sidebar (Cmd+B)' : 'Expand sidebar (Cmd+B)'}
           aria-expanded={expanded}
           title={expanded ? 'Collapse · Cmd+B' : 'Expand · Cmd+B'}
-          className="material press absolute top-1/2 -right-3 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-label2 shadow-[0_2px_8px_rgba(0,0,0,0.4),inset_0_0_0_0.5px_rgba(255,255,255,0.14)] before:absolute before:-inset-2.5 before:content-[''] hover:text-label"
+          className={cx('press absolute top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl border border-white/15 bg-[#1c1c1e] text-label2 shadow-lg hover:border-accent/50 hover:text-label focus-visible:outline-2 focus-visible:outline-accent', expanded ? 'right-3' : 'left-1/2 -translate-x-1/2')}
         >
-          {expanded ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+          {expanded ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
         </button>
       </motion.aside>
     </>

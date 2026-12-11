@@ -1,5 +1,6 @@
 import { PageHeader } from './shell'
 import { NoAccess } from './projects'
+import BugScreenshots from './components/BugScreenshots'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useDragControls } from 'motion/react'
@@ -232,7 +233,6 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
   const layout = useDetailLayout()
   const isBug = t.type === 'Bug'
   const [comment, setComment] = useState('')
-  const [shots, setShots] = useState<Record<string, number>>({ 'DVG-15': 1 })
   const [flash, setFlash] = useState<string | null>(null)
   const commits = COMMITS.filter((c) => t.commits.includes(c.hash))
   const up = (patch: Partial<Task>) => s.updateTask(t.id, patch)
@@ -317,13 +317,7 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
             </ol>
           </Section>
           <Section title="Screenshots">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {Array.from({ length: shots[t.id] ?? 0 }).map((_, i) => <FakeShot key={i} name={`screenshot-${i + 1}.png`} />)}
-              <button type="button" onClick={() => setShots((x) => ({ ...x, [t.id]: (x[t.id] ?? 0) + 1 }))}
-                className="press flex aspect-[16/10] flex-col items-center justify-center gap-1.5 rounded-[12px] border border-dashed border-bug/40 bg-bug/[0.04] text-[13px] text-label2 hover:bg-bug/[0.08]">
-                <ImagePlus className="h-5 w-5 text-bug" /> Drop or add screenshot
-              </button>
-            </div>
+            <BugScreenshots key={t.id} project={t.project} screenshots={t.screenshots ?? []} onChange={screenshots => up({ screenshots })} live={s.live} />
           </Section>
         </>
       )}

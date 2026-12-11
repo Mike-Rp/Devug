@@ -94,6 +94,7 @@ export const PROJECT_CODES: ProjectCode[] = [
 export interface Comment { id: string; author: string; text: string; when: string }
 export interface Activity { id: string; who: string; text: string; when: string }
 
+export interface BugScreenshot { id: string; name: string; path: string; previewUrl?: string }
 export interface Task {
   id: string
   project: string
@@ -116,6 +117,7 @@ export interface Task {
   pr?: number
   description: string
   steps?: string[]
+  screenshots?: BugScreenshot[]
   commits: string[]
   comments: Comment[]
   activity: Activity[]

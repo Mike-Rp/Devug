@@ -11,6 +11,8 @@ import {
 import { useIsMobile, useStore, type Route } from './store'
 import { NAV } from './shell'
 import { UpdateLabel } from './screens/Checkins'
+import BugScreenshots from './components/BugScreenshots'
+import type { BugScreenshot } from './data'
 import {
   Avatar, Button, CommitTag, DatePicker, Field, Input, Kbd, Modal, Mono, PrIcon, SMOOTH, SPRING, Select, SeverityBadge,
   PropList, PropRow, StatusPill, Textarea, Toggle, TypeTag, UNASSIGNED, assigneeHandle, assigneeIcon, assigneeName, cx, memberIcon, memberName,
@@ -200,7 +202,9 @@ export function CheckinModal() {
 /* ---------------- New task ---------------- */
 
 export function NewTaskModal() {
-  const { newTask, setNewTask, addTask, project, team, toast, throttle } = useStore()
+  const { newTask, setNewTask, addTask, project, team, toast, throttle, live } = useStore()
+  const [screenshots, setScreenshots] = useState<BugScreenshot[]>([])
+  const [uploading, setUploading] = useState(false)
   const [title, setTitle] = useState('')
   const [type, setType] = useState<TaskType>('Feature')
   const [assignee, setAssignee] = useState(ME)
@@ -208,29 +212,30 @@ export function NewTaskModal() {
   const [status, setStatus] = useState<Status>('To Do')
   const [due, setDue] = useState('')
   const [touched, setTouched] = useState(false)
-  useEffect(() => { if (newTask) { setTitle(''); setType(newTask.type ?? 'Feature'); setAssignee(ME); setPriority(newTask.type === 'Bug' ? 'High' : 'Medium'); setStatus(newTask.status); setDue(''); setTouched(false) } }, [newTask])
+  useEffect(() => { if (newTask) { setTitle(''); setType(newTask.type ?? 'Feature'); setAssignee(newTask.type === 'Bug' ? UNASSIGNED : ME); setPriority(newTask.type === 'Bug' ? 'High' : 'Medium'); setStatus(newTask.status); setDue(''); setTouched(false); setScreenshots([]) } }, [newTask])
   const invalid = title.trim().length < 3
   const create = () => {
     setTouched(true)
-    if (invalid || !throttle()) return
-    const id = addTask({ project, title: title.trim(), type, assignee, priority, status, due, description: '', severity: type === 'Bug' ? 'High' : undefined, steps: type === 'Bug' ? [] : undefined })
+    if (uploading || invalid || !throttle()) return
+    const id = addTask({ project, title: title.trim(), type, assignee: assignee === UNASSIGNED ? undefined : assignee, priority, status, due, description: '', severity: type === 'Bug' ? 'High' : undefined, steps: type === 'Bug' ? [] : undefined, screenshots: type === 'Bug' ? screenshots : undefined })
     setNewTask(null)
     toast(`${id} created`)
   }
   return (
-    <Modal open={!!newTask} onClose={() => setNewTask(null)} title={newTask?.type === 'Bug' ? 'Report bug' : 'New task'}
-      footer={<><Button variant="ghost" onClick={() => setNewTask(null)}>Cancel</Button><Button variant="primary" onClick={create}>Create task</Button></>}>
+    <Modal open={!!newTask} onClose={() => { if (!uploading) setNewTask(null) }} title={newTask?.type === 'Bug' ? 'Report bug' : 'New task'}
+      footer={<><Button variant="ghost" disabled={uploading} onClick={() => setNewTask(null)}>Cancel</Button><Button variant="primary" disabled={uploading} onClick={create}>{uploading ? 'Uploading…' : type === 'Bug' ? 'Report bug' : 'Create task'}</Button></>}>
       <div className="space-y-4">
         <Field label="Title" hint={touched && invalid ? <span className="text-bug">Give it at least 3 characters.</span> : undefined}>
           <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} placeholder="e.g. Add Telegram webhook" />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Type"><Select label="Type" value={type} onChange={setType} options={TYPES} icon={typeIcon} /></Field>
+          <Field label="Type"><Select label="Type" value={type} onChange={setType} options={TYPES} icon={typeIcon} disabled={uploading} /></Field>
           <Field label="Status"><Select label="Status" value={status} onChange={setStatus} options={STATUSES} icon={statusIcon} /></Field>
-          <Field label="Assignee"><Select label="Assignee" value={assignee} onChange={setAssignee} options={(team.length ? team : MEMBERS.filter((m) => m.id === ME)).map((m) => m.id)} render={memberName} icon={memberIcon} detail={assigneeHandle} /></Field>
+          <Field label="Assignee (optional)"><Select label="Assignee" value={assignee} onChange={setAssignee} options={[UNASSIGNED, ...(team.length ? team : MEMBERS.filter((m) => m.id === ME)).map((m) => m.id)]} render={assigneeName} icon={assigneeIcon} detail={assigneeHandle} /></Field>
           <Field label="Priority"><Select label="Priority" value={priority} onChange={setPriority} options={PRIORITIES} icon={priorityIcon} /></Field>
-          <div className="col-span-2"><Field label="Due date"><DatePicker value={due} onChange={setDue} /></Field></div>
+          <div className="col-span-2"><Field label="Due date (optional)"><DatePicker value={due} onChange={setDue} /></Field></div>
         </div>
+        {type === 'Bug' && <div><p className="mb-1.5 text-[13px] font-medium text-label2">Screenshots (optional)</p><BugScreenshots project={project} screenshots={screenshots} onChange={setScreenshots} live={live} onBusyChange={setUploading} /></div>}
       </div>
     </Modal>
   )

@@ -22,6 +22,13 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       alter table realtime.messages enable row level security;
       create function realtime.topic() returns text language sql stable as $$select current_setting('realtime.topic',true)$$;
       create publication supabase_realtime;
+      create schema storage;
+      create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+      create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
+      alter table storage.objects enable row level security;
+      create function storage.foldername(path text) returns text[] language sql immutable as $$select string_to_array(path,'/')$$;
+      grant usage on schema storage to authenticated;
+      grant select,insert,delete on storage.objects to authenticated;
       -- Local contract fixture for Supabase Vault. Production encryption is provided by the Vault extension.
       create schema vault;
       create table vault.secrets(id uuid primary key default gen_random_uuid(),secret text,name text,description text);
@@ -33,7 +40,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql', '202612110007_bug_screenshots.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -85,6 +92,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     const lockedProject = { ...project, id: 'private', name: 'Owner only', prefix: 'OWN' }
     await change('projects', 'web', null, project)
     await change('projects', 'private', null, lockedProject)
+    await db.query('insert into storage.objects(bucket_id,name) values($1,$2)', ['devug-bug-screenshots', `private/${owner}/owner.png`])
     assert.equal((await db.query("select count(*)::int as n from public.devug_project_events")).rows[0].n, 2, 'owner can select event rows for all projects')
     const task = { id: 'DVG-1', project: 'web', title: 'First task', reporter: owner, status: 'To Do', type: 'Feature', priority: 'Medium', due: '', description: '', comments: [], activity: [], commits: [] }
     await change('tasks', task.id, null, task)
@@ -94,6 +102,8 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     assert.deepEqual((await load()).document.projects, [])
     assert.deepEqual((await db.query('select * from public.devug_project_events')).rows, [], 'uninvited project members receive no event metadata')
     assert.equal(await rpc('devug_can_realtime_project', ['web']), false)
+    assert.deepEqual((await db.query('select * from storage.objects')).rows, [], 'nonmembers cannot view screenshots')
+    await assert.rejects(db.query('insert into storage.objects(bucket_id,name) values($1,$2)', ['devug-bug-screenshots', `web/${member}/blocked.png`]), /row-level security/)
     await assert.rejects(change('tasks', task.id, task, { ...task, title: 'Forbidden' }), /access denied/)
     await actor(owner)
     const projectInvite = await rpc('create_devug_invite', ['project', 'Web access', 'web', 5, 48])
@@ -121,6 +131,15 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await actor(member)
     assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'joined')
     const visible = (await load()).document
+    await db.query('insert into storage.objects(bucket_id,name) values($1,$2)', ['devug-bug-screenshots', `web/${member}/bug.png`])
+    assert.equal((await db.query('select * from storage.objects')).rows.length, 1, 'project members can read only their project screenshots')
+    await assert.rejects(db.query('insert into storage.objects(bucket_id,name) values($1,$2)', ['devug-bug-screenshots', `web/${owner}/spoof.png`]), /row-level security/)
+    const unassignedBug = { ...task, id: 'DVG-BUG', type: 'Bug', reporter: member, due: '', screenshots: [{ id: 'shot', name: 'bug.png', path: `web/${member}/bug.png` }] }
+    await change('tasks', unassignedBug.id, null, unassignedBug)
+    const savedBug = (await load()).document.tasks.find(t => t.id === unassignedBug.id)
+    assert.equal(savedBug.assignee, undefined)
+    assert.equal(savedBug.due, '')
+    assert.equal(savedBug.screenshots.length, 1)
     assert.deepEqual(visible.projects.map(p => p.id), ['web'])
     assert.equal(visible.tasks.length, 1)
     assert.deepEqual(visible.prompts, [])
