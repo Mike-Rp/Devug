@@ -1,3 +1,8 @@
+%% Authentication establishes identity; server project checks establish access.
+%% Invite codes grant one project, not workspace ownership.
+%% Profile completion follows authentication and invitation redemption.
+%% Project Flow is available only for the supported web-system project type.
+%% These comments describe trust boundaries without changing the rendered graph.
 flowchart LR
   Visit[Visit landing page] --> SignIn[Sign in with GitHub or email]
   Invite[Open project invitation] --> SignIn
