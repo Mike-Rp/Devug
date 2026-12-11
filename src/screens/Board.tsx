@@ -426,7 +426,6 @@ function ProjectBoard() {
       window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("touchmove", touchmove);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.moveTask, columns.place, expandColumn, reduced]);
 
   const onCardDown = (e: React.PointerEvent, task: Task) => {
