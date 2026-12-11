@@ -106,3 +106,7 @@ Apply `202612110017_project_deletion.sql` and `202612110018_project_delete_stora
 Deletion locks project writes and new uploads, removes its files through the authorized Supabase Storage API, and then commits all related database cleanup, a retained audit row and recipient-specific in-app notices in one transaction. No email provider is required. GitHub repositories and account avatars remain intact. An interrupted Storage cleanup leaves the project locked: reopen the Danger zone and verify your identity to resume. There is no restore after file cleanup starts. The audit table is readable only by the Owner and former members. Other tabs show a deleted-project screen after their access refreshes.
 
 Daily updates now record their project. Older updates are backfilled only when the author belonged to exactly one project; ambiguous legacy updates are retained and explicitly disclosed in the confirmation. Changelog counts are derived from completed tasks. The optional JSON export contains task/prompt/update data and attachment references, not the binary attachments or credentials. Deletion tests use an isolated in-memory database; never run a real project deletion as a deployment smoke test.
+
+## Application boundaries
+
+Devug is a private, invitation-based workspace. The React browser app displays authorized data; Supabase Auth, database functions, row-level security and Storage policies enforce access. GitHub and Vercel integrations never grant workspace ownership.
