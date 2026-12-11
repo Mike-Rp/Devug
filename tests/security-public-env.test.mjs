@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {loadTs,inlineModule} from './helpers/load-ts.mjs';
+import {validatePublicEnvironment} from '../scripts/validate-public-env.mjs';
+test('public config rejects partial pairs and known server-side keys without exposing values',()=>{assert.doesNotThrow(()=>validatePublicEnvironment({}));assert.throws(()=>validatePublicEnvironment({VITE_SUPABASE_URL:'https://project.supabase.co'}),/both/);assert.throws(()=>validatePublicEnvironment({VITE_SERVICE_ROLE_KEY:'do-not-print'}),/server-only/);const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({role:'service_role'})).toString('base64url'),'fixture'].join('.');assert.throws(()=>validatePublicEnvironment({VITE_SUPABASE_URL:'https://project.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:token}),/public key/)});
