@@ -13,7 +13,7 @@ import { useIsMobile, useMedia, useStore } from './store'
 import { SkillBadge, UpvoteButton, VisibilityBadge, VisibilitySelect, visFromValue, visValue } from './overlays'
 import {
   AnchoredMenu, Avatar, BUG_STATUSES, Button, CheckCircle, CommitTag, DatePicker, Input, Modal, Mono, Select, SeverityBadge, Textarea, TypeTag,
-  UNASSIGNED, bugStatusIcon, bugStatusOf, statusForBug, assigneeHandle, assigneeIcon, assigneeName, cx, priorityIcon, severityIcon, statusIcon, typeIcon, useAnchor, useOutside,
+  UNASSIGNED, Shortcut, bugStatusIcon, bugStatusOf, statusForBug, assigneeHandle, assigneeIcon, assigneeName, cx, priorityIcon, severityIcon, statusIcon, typeIcon, useAnchor, useOutside,
 } from './ui'
 
 const OPEN_SPRING = { type: 'spring' as const, bounce: 0, duration: 0.25 }
@@ -360,8 +360,11 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
           ))}
           <div className="flex min-w-0 items-end gap-2">
             <Avatar id={ME} size={28} />
-            <Textarea aria-label="Write a comment" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send() }}
-              placeholder="Write a comment…  Cmd + Enter to send" className="task-detail-input min-h-[44px] min-w-0 flex-1 !bg-white/[0.06]" rows={1} />
+            <div className="relative min-w-0 flex-1">
+              <Textarea aria-label="Write a comment" aria-description="Ctrl+Enter to send" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send() } }}
+                placeholder="Write a comment… Ctrl+Enter to send" className="task-detail-input min-h-[76px] w-full !bg-white/[0.06] placeholder:text-transparent" rows={1} />
+              {!comment && <span aria-hidden="true" className="pointer-events-none absolute top-3 right-3 left-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[14px] text-label3">Write a comment… <Shortcut keys={['Ctrl', 'Enter']} /> to send</span>}
+            </div>
             <Button variant="primary" size="sm" className="!h-11" disabled={!comment.trim()} onClick={send} aria-label="Send comment"><ArrowUp className="h-4 w-4" /></Button>
           </div>
           <ol className="relative mt-1 space-y-4 border-t border-white/8 pt-6 pl-5 before:absolute before:top-[30px] before:bottom-1.5 before:left-[5px] before:w-px before:bg-sep">

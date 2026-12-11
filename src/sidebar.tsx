@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDown, Folder, KeyRound, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Settings, Settings2 } from 'lucide-react'
 import { ME, memberById } from './data'
 import { useMedia, useProjectTasks, useStore, type Route } from './store'
-import { Avatar, LogoMark, MenuItem, Popover, Wordmark, cx } from './ui'
+import { Avatar, LogoMark, MenuItem, Popover, Shortcut, Wordmark, cx } from './ui'
 import { CreateProjectModal, JoinProjectModal, MemberStack } from './projects'
 
 import { NAV } from './navigation'
@@ -44,7 +44,7 @@ export function useSidebarState() {
   return { expanded, desktop, tablet, toggle, close, width: expanded ? W_EXPANDED : W_COLLAPSED }
 }
 
-/** ⌘B / Ctrl+B toggles the sidebar; "G then key" jumps between pages. */
+/** Ctrl+B (also the platform modifier on Mac) toggles; "G then key" jumps pages. */
 export function useNavShortcuts(toggle: () => void) {
   const { go } = useStore()
   const gAt = useRef(0)
@@ -92,7 +92,7 @@ function Tooltip({ label, shortcut }: { label: string; shortcut?: string }) {
   return (
     <span className="menu-material pointer-events-none absolute top-1/2 left-[calc(100%+14px)] z-50 flex -translate-y-1/2 items-center gap-3 !rounded-[6px] !px-2.5 !py-1.5 text-[12px] font-medium whitespace-nowrap text-label opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
       {label}
-      {shortcut && <span className="font-mono text-[11px] tracking-[0.12em] text-label3">{shortcut}</span>}
+      {shortcut && <Shortcut keys={shortcut.split(' ')} />}
     </span>
   )
 }
@@ -274,7 +274,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
               <button type="button" onClick={onToggle} aria-label="Expand sidebar" aria-expanded={false} aria-controls="devug-sidebar" className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-accent">
                 <span className="inline-flex transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0"><LogoMark size={34} /></span>
                 <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-label2 opacity-0 transition-opacity duration-150 group-hover:text-white group-hover:opacity-100 group-focus-visible:text-white group-focus-visible:opacity-100"><PanelLeftOpen className="h-[18px] w-[18px]" /></span>
-                <Tooltip label="Expand sidebar" shortcut="⌘B" />
+                <Tooltip label="Expand sidebar" shortcut="Ctrl B" />
               </button>
             ) : (
               <button type="button" onClick={() => nav('home')} className="press flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-[3px]" aria-label="Devug home">
@@ -284,7 +284,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
             )}
             {expanded && onToggle && <button type="button" onClick={onToggle} aria-label="Collapse sidebar" aria-expanded={true} aria-controls="devug-sidebar" className="group relative flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-label2 outline-none hover:bg-white/[0.06] hover:text-white focus-visible:ring-2 focus-visible:ring-accent">
               <PanelLeftClose className="h-[18px] w-[18px]" />
-              <Tooltip label="Collapse sidebar" shortcut="⌘B" />
+              <Tooltip label="Collapse sidebar" shortcut="Ctrl B" />
             </button>}
           </div>
         )}

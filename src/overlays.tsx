@@ -14,7 +14,7 @@ import { UpdateLabel } from './screens/Checkins'
 import ScreenshotUploader, { type ScreenshotUploaderHandle } from './components/ScreenshotUploader'
 import type { BugScreenshot } from './data'
 import {
-  Avatar, Button, CommitTag, DatePicker, Field, Input, Kbd, Modal, Mono, PrIcon, SMOOTH, SPRING, Select, SeverityBadge,
+  Avatar, Button, CommitTag, DatePicker, Field, Input, Kbd, Modal, Mono, PrIcon, Shortcut, SMOOTH, SPRING, Select, SeverityBadge,
   PropList, PropRow, StatusPill, Textarea, Toggle, TypeTag, UNASSIGNED, assigneeHandle, assigneeIcon, assigneeName, cx, memberIcon, memberName,
   priorityIcon, severityIcon, statusIcon, typeIcon,
 } from './ui'
@@ -147,7 +147,7 @@ export function CommandPalette() {
             <div className="hairline-t hidden items-center gap-4 px-5 py-2.5 text-[12px] text-label3 md:flex">
               <span className="flex items-center gap-1"><Kbd><ArrowUp className="h-3 w-3" /></Kbd><Kbd><ArrowDown className="h-3 w-3" /></Kbd> navigate</span>
               <span className="flex items-center gap-1"><Kbd><CornerDownLeft className="h-3 w-3" /></Kbd> open</span>
-              <span className="ml-auto">Devug Team</span>
+              <span className="ml-auto flex items-center gap-1.5"><Shortcut keys={['Ctrl', 'K']} /> search</span>
             </div>
           </motion.div>
         </div>

@@ -126,7 +126,12 @@ export function PrIcon({ n }: { n: number }) {
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-white/10 px-1 font-sans text-[11px] text-label2">{children}</kbd>
+  return <kbd className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-[4px] border border-white/15 bg-white/[0.03] px-1 font-mono text-[11px] text-label2">{children}</kbd>
+}
+
+/** Windows labels everywhere; shortcut handlers still accept either modifier. */
+export function Shortcut({ keys, className = '' }: { keys: string[]; className?: string }) {
+  return <span aria-label={keys.join(keys[0] === 'G' ? ' then ' : ' plus ')} className={cx('inline-flex shrink-0 items-center gap-1 whitespace-nowrap', className)}>{keys.map(key => <Kbd key={key}>{key}</Kbd>)}</span>
 }
 
 /* ---------- Controls ---------- */

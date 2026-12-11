@@ -1,7 +1,7 @@
-import { Bell, Command, Plus, Search } from 'lucide-react'
+import { Bell, Plus, Search } from 'lucide-react'
 import { TASKS, type Status, type Task } from '../../data'
 import { NAV } from '../../navigation'
-import { Avatar, DueChip, LogoMark, Mono, STATUS_COLOR, StatusPill, TypeTag, cx } from '../../ui'
+import { Avatar, DueChip, LogoMark, Mono, Shortcut, STATUS_COLOR, StatusPill, TypeTag, cx } from '../../ui'
 
 function Chrome({ active, title, children }: { active: string; title: string; children: React.ReactNode }) {
   return (
@@ -21,7 +21,7 @@ function Chrome({ active, title, children }: { active: string; title: string; ch
           <span className="text-[13px] font-medium">Devug Web</span>
           <span className="text-label3">/</span><span className="text-[13px] font-semibold">{title}</span>
           <span className="flex-1" />
-          <span className="flex h-8 w-52 items-center gap-2 rounded-[9px] bg-white/[0.07] px-3 text-[12px] text-label3"><Search className="h-3.5 w-3.5" />Search… <span className="ml-auto inline-flex items-center gap-0.5"><Command className="h-3 w-3" />K</span></span>
+          <span className="flex h-8 w-52 items-center gap-2 rounded-[9px] bg-white/[0.07] px-3 text-[12px] text-label3"><Search className="h-3.5 w-3.5" />Search… <Shortcut keys={['Ctrl', 'K']} className="ml-auto" /></span>
           <span className="flex h-8 items-center gap-1.5 rounded-full bg-white/[0.07] px-3 text-[12px]"><Plus className="h-3.5 w-3.5" />Post update</span>
           <span className="relative text-label2"><Bell className="h-4 w-4" /><span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-semibold text-white">3</span></span>
           <Avatar id="mike" size={26} />

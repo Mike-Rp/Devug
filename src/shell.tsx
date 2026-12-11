@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import {
-  ChevronDown, Command, House, LogOut, MoreHorizontal, Search, Settings, Settings2,
+  ChevronDown, House, LogOut, MoreHorizontal, Search, Settings, Settings2,
 } from 'lucide-react'
 import { ME, memberById } from './data'
 import { NotificationsBell } from './notifications'
@@ -9,7 +9,7 @@ import { PROJECT_ROUTES, useIsMobile, useStore, type Route } from './store'
 import { NoProjects, ViewAsSwitcher } from './projects'
 import { Sidebar, SidebarBody, useNavShortcuts, useSidebarState, widthTransition } from './sidebar'
 import { NAV } from './navigation'
-import { Avatar, Kbd, MenuItem, Modal, Popover, cx } from './ui'
+import { Avatar, Shortcut, MenuItem, Modal, Popover, cx } from './ui'
 
 export { NAV }
 
@@ -136,7 +136,7 @@ function TopBar() {
         <ViewAsSwitcher />
         <button onClick={() => setPaletteOpen(true)} className="press hidden h-9 w-60 items-center gap-2 rounded-[10px] bg-white/[0.07] px-3 text-[13px] text-label3 hover:bg-white/10 lg:flex">
           <Search className="h-4 w-4 shrink-0" /> <span className="truncate">Search tasks, prompts…</span>
-          <span className="ml-auto flex gap-0.5"><Kbd><Command className="h-3 w-3" /></Kbd><Kbd>K</Kbd></span>
+          <Shortcut keys={['Ctrl', 'K']} className="ml-auto" />
         </button>
         <button aria-label="Search" onClick={() => setPaletteOpen(true)} className="press inline-flex h-10 w-10 items-center justify-center rounded-full text-label2 hover:bg-white/8 lg:hidden"><Search className="h-[18px] w-[18px]" /></button>
         <NotificationsBell />

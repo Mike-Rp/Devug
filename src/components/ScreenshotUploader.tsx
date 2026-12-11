@@ -5,6 +5,7 @@ import type { BugScreenshot } from '../data'
 import { supabase } from '../lib/supabase'
 import { clipboardScreenshots, SCREENSHOT_BUCKET, listAttachments, removeAttachment, stageScreenshot, uploadAttachment, validateScreenshots } from '../lib/bug-screenshots'
 import { notifyAttachments, watchAttachments } from '../lib/attachment-events'
+import { Shortcut } from '../ui'
 
 function ScreenshotImage({ screenshot, full = false }: { screenshot: BugScreenshot; full?: boolean }) {
   const [url, setUrl] = useState(screenshot.previewUrl ?? '')
@@ -125,7 +126,7 @@ export default function ScreenshotUploader({ project, task, screenshots, onChang
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not remove image.') }
     finally { setUploading(false) }
   }
-  return <div ref={zone} tabIndex={0} role="group" aria-label="Task images. Paste with Control V or Command V." className="space-y-3 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-accent/60" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void add(Array.from(event.dataTransfer.files)) }}>
+  return <div ref={zone} tabIndex={0} role="group" aria-label="Task images. Paste with Ctrl V." className="space-y-3 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-accent/60" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void add(Array.from(event.dataTransfer.files)) }}>
     <div className="flex flex-wrap gap-3">
       {shots.map(shot => <div key={shot.id} className="group relative h-[88px] w-[88px] shrink-0">
         <button type="button" aria-label={`Preview ${shot.name}`} onClick={() => setPreview(shot)} className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent"><ScreenshotImage screenshot={shot} /></button>
@@ -135,7 +136,7 @@ export default function ScreenshotUploader({ project, task, screenshots, onChang
       {shots.length < 3 && <button type="button" disabled={busy} onClick={() => input.current?.click()} className={compact && !shots.length ? 'flex w-full items-center gap-2 rounded-lg border border-dashed border-white/15 px-3 py-3 text-xs text-label2 hover:bg-white/5' : 'flex h-[88px] w-[88px] shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/15 text-xs text-label2 hover:bg-white/5'}><ImagePlus className="h-5 w-5 text-accent" />{compact && !shots.length ? 'Add screenshot or reference' : 'Add'}</button>}
     </div>
     <input ref={input} type="file" multiple accept="image/png,image/jpeg,image/webp" aria-label="Attach task images" className="sr-only" onChange={event => { void add(Array.from(event.target.files ?? [])); event.target.value = '' }} />
-    <p className="text-xs text-label2">Click, drag and drop, or paste with Ctrl+V / ⌘V.</p>
+    <p className="flex flex-wrap items-center gap-1.5 text-xs text-label2">Click, drag and drop, or paste with <Shortcut keys={['Ctrl', 'V']} /></p>
     <p className="text-xs text-label3">Optional · up to 3 images · PNG, JPG, WebP · 5 MB each</p>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {preview && createPortal(<div role="dialog" aria-modal="true" aria-label="Image preview" className="fixed inset-0 z-[160] flex items-center justify-center bg-black/95 p-6" onClick={() => setPreview(null)}><button type="button" autoFocus aria-label="Close image preview" onClick={() => setPreview(null)} className="absolute top-4 right-4 rounded-lg bg-white/10 p-2 text-white focus-visible:ring-2 focus-visible:ring-accent"><X className="h-5 w-5" /></button><div onClick={event => event.stopPropagation()}><ScreenshotImage screenshot={preview} full /></div></div>, document.body)}
