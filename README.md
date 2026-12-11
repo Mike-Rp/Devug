@@ -118,3 +118,7 @@ Use Node 24 and the packageManager-pinned pnpm version. Run `corepack enable` an
 ## Public configuration contract
 
 `VITE_` variables are public browser configuration. Configure the project URL and publishable key together. Never rename service-role or OAuth secrets with that prefix. Build-time validation checks pairs and credential-like names without logging their values.
+
+## Command reference
+
+`pnpm dev` starts Vite, `pnpm typecheck` checks TypeScript, `pnpm test` runs Node tests, and `pnpm build` checks types and generates dist. `pnpm db:check` requires a local .env and reports connection status without printing keys. Run commands from the repository root.
