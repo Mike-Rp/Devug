@@ -29,8 +29,8 @@ export function connectProjectChannel(client: SupabaseClient, projectId: string,
     .subscribe(status => {
       if (!active) return
       callbacks.connection(status)
-      if (status === 'SUBSCRIBED') { void channel.track({ user_id: userId }); callbacks.invalidate(); callbacks.attachments?.() }
+      if (status === 'SUBSCRIBED') { void Promise.resolve(channel.track({ user_id: userId })).catch(() => { /* Presence retries on the next subscription. */ }); callbacks.invalidate(); callbacks.attachments?.() }
       else callbacks.presence(new Set())
     })
-  return () => { active = false; void client.removeChannel(channel) }
+  return () => { active = false; void Promise.resolve(client.removeChannel(channel)).catch(() => { /* Late callbacks are already disabled. */ }) }
 }
