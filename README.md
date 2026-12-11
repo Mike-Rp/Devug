@@ -110,3 +110,7 @@ Daily updates now record their project. Older updates are backfilled only when t
 ## Application boundaries
 
 Devug is a private, invitation-based workspace. The React browser app displays authorized data; Supabase Auth, database functions, row-level security and Storage policies enforce access. GitHub and Vercel integrations never grant workspace ownership.
+
+## Reproducible setup
+
+Use Node 24 and the packageManager-pinned pnpm version. Run `corepack enable` and `pnpm install --frozen-lockfile` in this directory, not its parent workspace. Copy `.env.example` locally; keep credentials out of Git. The preview-only mode works when both Supabase values are absent.
