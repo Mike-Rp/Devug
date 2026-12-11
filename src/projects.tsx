@@ -11,11 +11,11 @@ import { normalizeGitHubRepository } from './lib/github-repositories'
 import InviteCodeReveal from './components/InviteCodeReveal'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleCheck, Copy, Eye, KeyRound, Link2, ListTodo, Lock, Plus, Search, Trash2, UserPlus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Eye, KeyRound, Link2, ListTodo, Lock, Plus, Search, Trash2, UserPlus } from 'lucide-react';
 import { LAST_ACTIVE, ME, OWNER, PROJECT_COLORS, memberById, type Project, type ProjectCode } from './data'
 import { useStore, VIEWERS } from './store'
 import { PageHeader } from './shell'
-import { MemberName, Avatar, Button, Checkbox, Field, GithubIcon, Input, MenuItem, Modal, Mono, Popover, SPRING, Segmented, Select, cx } from './ui'
+import { MemberName, Avatar, Button, Checkbox, Field, Input, MenuItem, Modal, Mono, Popover, Segmented, cx } from './ui';
 
 /* ================= Helpers ================= */
 
@@ -160,7 +160,7 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
     if (!open) return
     setStep(0); setProjectType(null); setAddStarters(false); setName(''); setPrefix(''); setPrefixTouched(false); setColor(PROJECT_COLORS[(s.projects.length + 2) % PROJECT_COLORS.length]); setRepo('none')
     setAccess('Add members'); setPicked([]); setCode(newCode()); setShareOn(false); setUses('Up to 5'); setExpires('48h'); setCreateError(''); setBusy(false)
-  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open])
 
   const normalizedRepo = repo === 'none' || !repo.trim() ? '' : normalizeGitHubRepository(repo)
   const prefixTaken = s.projects.some((p) => p.prefix === prefix)
@@ -410,7 +410,7 @@ export function OpenProject() {
   const s = useStore()
   const id = s.pageTaskId ?? ''
   const ok = s.canAccess(id)
-  useEffect(() => { if (ok) { s.setProject(id); s.go('home') } }, [ok, id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ok) { s.setProject(id); s.go('home') } }, [ok, id])
   return ok ? null : <NoAccess />
 }
 
