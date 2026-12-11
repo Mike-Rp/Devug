@@ -7,10 +7,12 @@ const { outputText } = ts.transpileModule(source, { compilerOptions: { module: t
 const { validateScreenshots, clipboardScreenshots } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 test('screenshots are optional and image count, MIME type, and size are checked before upload', () => {
   assert.doesNotThrow(() => validateScreenshots([]))
-  assert.doesNotThrow(() => validateScreenshots([{ type: 'image/png', size: 5242880 }], 2))
-  assert.throws(() => validateScreenshots([{ type: 'image/png', size: 10 }], 3), /Max 3 images/)
-  assert.throws(() => validateScreenshots([{ type: 'image/svg+xml', size: 10 }]), /Only PNG, JPG or WebP/)
-  assert.throws(() => validateScreenshots([{ type: 'image/jpeg', size: 5242881 }]), /5 MB/)
+  assert.doesNotThrow(() => validateScreenshots([{ name: 'shot.png', type: 'image/png', size: 5242880 }], 2))
+  assert.throws(() => validateScreenshots([{ name: 'shot.png', type: 'image/png', size: 10 }], 5), /Max 5 attachments/)
+  assert.throws(() => validateScreenshots([{ name: 'shot.svg', type: 'image/svg+xml', size: 10 }]), /Only PNG, JPG, WebP or .md files/)
+  assert.throws(() => validateScreenshots([{ name: 'shot.jpg', type: 'image/jpeg', size: 5242881 }]), /5 MB/)
+  assert.doesNotThrow(()=>validateScreenshots([{name:'notes.md',type:'',size:1048576}],4))
+  assert.throws(()=>validateScreenshots([{name:'notes.md',type:'text/plain',size:1048577}]),/\.md files max 1 MB/)
 })
 test('clipboard screenshots use image files and leave text/HTML paste alone', () => {
   const image = new File(['image'], 'Screenshot.png', { type: 'image/png' })

@@ -2,6 +2,20 @@
 @import 'tailwindcss';
 @import './components/workspace-loading.css';
 
+.task-markdown { color: rgba(235,235,245,.85); font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.task-markdown > * + * { margin-top: .8em; }
+.task-markdown :is(h1,h2,h3,h4) { color: white; font-weight: 600; line-height: 1.35; margin: 1em 0 .4em; }
+.task-markdown h1 { font-size: 1.6em; } .task-markdown h2 { font-size: 1.35em; } .task-markdown h3 { font-size: 1.15em; }
+.task-markdown :is(ul,ol) { padding-left: 1.5em; } .task-markdown ul { list-style: disc; } .task-markdown ol { list-style: decimal; }
+.task-markdown li + li { margin-top: .3em; } .task-markdown .task-list-item { list-style: none; }
+.task-markdown input[type=checkbox] { margin-right: .5em; accent-color: #0A84FF; }
+.task-markdown code { font-family: 'JetBrains Mono', monospace; font-size: .9em; background: #0E0E10; border-radius: 4px; padding: .15em .35em; }
+.task-markdown pre { overflow-x: auto; white-space: pre; background: #0E0E10; border-radius: 8px; padding: 14px; }
+.task-markdown pre code { padding: 0; border-radius: 0; }
+.task-markdown a { color: #0A84FF; text-decoration: underline; text-underline-offset: 3px; }
+.task-markdown blockquote { border-left: 2px solid rgba(255,255,255,.15); padding-left: 12px; color: rgba(235,235,245,.6); }
+.task-markdown table { display: block; overflow-x: auto; border-collapse: collapse; } .task-markdown :is(td,th) { border: 1px solid rgba(255,255,255,.12); padding: 6px 10px; }
+
 @keyframes devug-member-joined {
   0% { transform: translateY(8px); opacity: 0; background: rgba(10,132,255,.2); }
   15% { transform: translateY(0); opacity: 1; background: rgba(10,132,255,.14); }

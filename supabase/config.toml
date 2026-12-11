@@ -1,0 +1,4 @@
+[functions.task-attachments-upload]
+# The function verifies every bearer token with Auth.getUser, supporting current
+# Supabase signing keys rather than depending on the legacy gateway JWT secret.
+verify_jwt = false

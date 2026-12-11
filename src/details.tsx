@@ -1,3 +1,4 @@
+import RemarksEditor from './components/RemarksEditor'
 import CopyLinkButton from './components/CopyLinkButton'
 import { taskLink, promptLink } from './lib/app-url'
 import { useDatabase } from './database'
@@ -293,9 +294,7 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
         )}
       </div>
 
-      <Section title="Description">
-        <Textarea aria-label="Task description" value={t.description} onChange={(e) => up({ description: e.target.value })} placeholder="Add a short description…" className="task-detail-input min-h-[96px] !bg-white/[0.04] leading-relaxed" />
-      </Section>
+      <RemarksEditor key={t.id} value={t.description} onChange={description => up({ description })} detail />
 
       {isBug && (
         <>
@@ -313,9 +312,9 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
         </>
       )}
 
-      <Section title={isBug ? 'Screenshots' : 'References'}>
-        {!isBug && <p className="mb-3 text-xs text-label2">Mockups, examples, or anything that helps explain it.</p>}
-        <ScreenshotUploader key={`${t.project}/${t.id}`} project={t.project} task={t.id} screenshots={t.screenshots ?? []} onChange={screenshots => up({ screenshots })} live={s.live} compact />
+      <Section title={isBug ? 'Screenshots & files (optional)' : 'Attachments (optional)'}>
+        <p className="mb-3 text-xs text-label2">Mockups, screenshots, or .md docs that help explain it.</p>
+        <ScreenshotUploader key={`${t.project}/${t.id}`} project={t.project} task={t.id} screenshots={t.screenshots ?? []} onChange={screenshots => up({ screenshots })} live={s.live} onInsertRemarks={text => up({ description: t.description ? `${t.description}\n\n${text}` : text })} compact />
       </Section>
 
       <div data-focus-key="prs" className={flashCls('prs')}>

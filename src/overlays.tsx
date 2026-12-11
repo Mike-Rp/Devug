@@ -12,6 +12,7 @@ import { useIsMobile, useStore, type Route } from './store'
 import { NAV } from './shell'
 import { UpdateLabel } from './screens/Checkins'
 import ScreenshotUploader, { type ScreenshotUploaderHandle } from './components/ScreenshotUploader'
+import RemarksEditor from './components/RemarksEditor'
 import type { BugScreenshot } from './data'
 import {
   Avatar, Button, CompletionCaption, TaskTitle, CommitTag, DatePicker, Field, Input, Kbd, Modal, Mono, PrIcon, Shortcut, SMOOTH, SPRING, Select, SeverityBadge,
@@ -202,7 +203,7 @@ export function CheckinModal() {
 /* ---------------- New task ---------------- */
 
 export function NewTaskModal() {
-  const { newTask, setNewTask, addTask, project, team, toast, throttle, live } = useStore()
+  const { newTask, setNewTask, addTask, updateTask, project, team, toast, throttle, live } = useStore()
   const [screenshots, setScreenshots] = useState<BugScreenshot[]>([])
   const [uploading, setUploading] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -211,25 +212,31 @@ export function NewTaskModal() {
   const createdId = useRef('')
   const creatingRef = useRef(false)
   const [title, setTitle] = useState('')
+  const [remarks, setRemarks] = useState('')
   const [type, setType] = useState<TaskType>('Feature')
   const [assignee, setAssignee] = useState(ME)
   const [priority, setPriority] = useState<Priority>('Medium')
   const [status, setStatus] = useState<Status>('To Do')
   const [due, setDue] = useState('')
   const [touched, setTouched] = useState(false)
-  useEffect(() => { if (newTask) { setTitle(''); setType(newTask.type ?? 'Feature'); setAssignee(newTask.type === 'Bug' ? UNASSIGNED : ME); setPriority(newTask.type === 'Bug' ? 'High' : 'Medium'); setStatus(newTask.status); setDue(''); setTouched(false); setScreenshots([]); setCreateError(''); createdId.current = '' } }, [newTask])
+  useEffect(() => { if (newTask) { setTitle(''); setRemarks(''); setType(newTask.type ?? 'Feature'); setAssignee(newTask.type === 'Bug' ? UNASSIGNED : ME); setPriority(newTask.type === 'Bug' ? 'High' : 'Medium'); setStatus(newTask.status); setDue(''); setTouched(false); setScreenshots([]); setCreateError(''); createdId.current = '' } }, [newTask])
   const invalid = title.trim().length < 3
+  const insertRemarks = (text: string) => {
+    const description = remarks ? `${remarks}\n\n${text}` : text
+    setRemarks(description)
+    if (createdId.current) updateTask(createdId.current, { description })
+  }
   const create = async () => {
     setTouched(true)
     if (creatingRef.current || uploading || invalid || !throttle()) return
     creatingRef.current = true; setCreating(true); setCreateError('')
     try {
-      const id = createdId.current || await addTask({ project, title: title.trim(), type, assignee: assignee === UNASSIGNED ? undefined : assignee, priority, status, due, description: '', severity: type === 'Bug' ? 'High' : undefined, steps: type === 'Bug' ? [] : undefined, screenshots: live ? undefined : screenshots })
+      const id = createdId.current || await addTask({ project, title: title.trim(), type, assignee: assignee === UNASSIGNED ? undefined : assignee, priority, status, due, description: remarks, severity: type === 'Bug' ? 'High' : undefined, steps: type === 'Bug' ? [] : undefined, screenshots: live ? undefined : screenshots })
       createdId.current = id
       await uploader.current?.upload(id)
       setNewTask(null)
       toast(`${id} created`)
-    } catch (cause) { setCreateError(createdId.current ? 'Task created. Some images could not upload. Retry to finish attaching them.' : cause instanceof Error ? cause.message : 'Could not create task.') }
+    } catch (cause) { setCreateError(createdId.current ? 'Task created. Some attachments could not upload. Retry to finish attaching them.' : cause instanceof Error ? cause.message : 'Could not create task.') }
     finally { creatingRef.current = false; setCreating(false) }
   }
   return (
@@ -240,6 +247,7 @@ export function NewTaskModal() {
         <Field label="Title" hint={touched && invalid ? <span className="text-bug">Give it at least 3 characters.</span> : undefined}>
           <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create() }} placeholder="e.g. Add Telegram webhook" />
         </Field>
+        <RemarksEditor value={remarks} onChange={setRemarks} />
         <div className="grid grid-cols-2 gap-3">
           <Field label="Type"><Select label="Type" value={type} onChange={setType} options={TYPES} icon={typeIcon} disabled={uploading} /></Field>
           <Field label="Status"><Select label="Status" value={status} onChange={setStatus} options={STATUSES} icon={statusIcon} /></Field>
@@ -248,9 +256,9 @@ export function NewTaskModal() {
           <div className="col-span-2"><Field label="Due date (optional)"><DatePicker value={due} onChange={setDue} /></Field></div>
         </div>
         </fieldset>
-        <div><p className="mb-1.5 text-[13px] font-medium text-label2">{type === 'Bug' ? 'Screenshots (optional)' : 'References (optional)'}</p>
-          {type !== 'Bug' && <p className="mb-3 text-xs text-label2">Mockups, examples, or anything that helps explain it.</p>}
-          {newTask && <ScreenshotUploader ref={uploader} project={project} task={createdId.current || undefined} screenshots={screenshots} onChange={setScreenshots} live={live} onBusyChange={setUploading} />}
+        <div><p className="mb-1.5 text-[13px] font-medium text-label2">{type === 'Bug' ? 'Screenshots & files (optional)' : 'Attachments (optional)'}</p>
+          <p className="mb-3 text-xs text-label2">Mockups, screenshots, or .md docs that help explain it.</p>
+          {newTask && <ScreenshotUploader ref={uploader} project={project} task={createdId.current || undefined} screenshots={screenshots} onChange={setScreenshots} live={live} onBusyChange={setUploading} onInsertRemarks={insertRemarks} />}
         </div>
         {createError && <p role="alert" className="text-sm text-danger">{createError}</p>}
       </div>

@@ -14,7 +14,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
   const load = async () => (await db.query('select * from public.load_devug_workspace()')).rows[0]
   const change = async (collection, id, before, after) => rpc('apply_devug_changes', [JSON.stringify([{ collection, id, before, after }])])
   try {
-    await db.exec(`create role anon; create role authenticated; create schema auth;
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth;
       create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}',email_confirmed_at timestamptz default now());
       create table auth.identities(user_id uuid references auth.users(id),provider text,identity_data jsonb);
       create schema realtime;
@@ -324,5 +324,27 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     const readJoins = (await load()).document.notifications.filter(n=>n.project===liveProject.id)
     assert.deepEqual(readJoins.map(n=>[n.who,n.unread]),[[stranger,false],[member,true]])
     assert.equal(readJoins.filter(n=>n.unread).length,1,'two unread joins become one after reading B')
+    await db.exec('reset role')
+    await db.exec(await readFile(new URL('../supabase/migrations/202612110014_markdown_attachments.sql',import.meta.url),'utf8'))
+    await actor(member)
+    const mdId='99999999-0000-4000-8000-000000000001'
+    await assert.rejects(rpc('reserve_devug_attachment',[member,mdId,'web',task.id,'notes.md','markdown',100,'text/markdown']),/permission denied/)
+    await assert.rejects(db.query('insert into storage.objects(bucket_id,name,metadata) values($1,$2,$3)',['task-attachments',`web/${task.id}/${mdId}.md`,JSON.stringify({size:100,mimetype:'text/markdown'})]),/row-level security/,'direct uploads cannot bypass byte validation')
+    await db.exec('reset role; grant usage on schema storage to service_role; grant select,insert,delete on storage.objects to service_role')
+    await actor('', 'service_role')
+    const mdPath=await rpc('reserve_devug_attachment',[member,mdId,'web',task.id,'notes.md','markdown',100,'text/markdown'])
+    await db.query('insert into storage.objects(bucket_id,name,metadata) values($1,$2,$3)',['task-attachments',mdPath,JSON.stringify({size:100,mimetype:'text/markdown'})])
+    await actor(member)
+    const mdRow=(await db.query('select * from public.task_attachments where id=$1',[mdId])).rows[0]
+    assert.equal(mdRow.kind,'markdown');assert.equal(mdRow.name,'notes.md');assert.equal(mdRow.uploaded_by,member)
+    await actor('', 'service_role')
+    await assert.rejects(rpc('reserve_devug_attachment',[member,'99999999-0000-4000-8000-000000000002','web',task.id,'large.md','markdown',1048577,'text/markdown']),/1 MB/)
+    await assert.rejects(rpc('reserve_devug_attachment',[member,'99999999-0000-4000-8000-000000000002','private',task.id,'notes.md','markdown',100,'text/markdown']),/access denied/)
+    const fifthId='99999999-0000-4000-8000-000000000005',sixthId='99999999-0000-4000-8000-000000000006'
+    await rpc('reserve_devug_attachment',[member,fifthId,'web',task.id,'fifth.png','image',100,'image/png'])
+    await assert.rejects(rpc('reserve_devug_attachment',[member,sixthId,'web',task.id,'sixth.md','markdown',100,'text/markdown']),/Max 5 attachments/,'pending uploads also count toward the atomic limit')
+    await rpc('cancel_devug_attachment',[fifthId])
+    await actor(owner)
+    assert.equal((await db.query('select count(*)::int n from public.task_attachments where kind=$1',['markdown'])).rows[0].n,1)
   } finally { await db.close() }
 })
