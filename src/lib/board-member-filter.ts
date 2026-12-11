@@ -5,7 +5,7 @@ export interface BoardMemberFilter {
   view: BoardQuickView;
   people: string[];
 }
-export function isMyTasksFilter(state: BoardMemberFilter, me: string) {
+export function isMyTasksFilter(state: BoardMemberFilter, me: string): boolean {
   return state.view === "My tasks" || (state.people.length === 1 && state.people[0] === me);
 }
 export function toggleBoardMember(
@@ -32,7 +32,7 @@ export function countMyBoardTasks(
   me: string,
   query: string,
   types: readonly string[],
-) {
+): number {
   const search = query.trim().toLowerCase();
   return tasks.filter(
     (task) =>
