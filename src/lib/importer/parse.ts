@@ -1,11 +1,11 @@
 import type { ImportConfig, ImportValues, SourceData } from "./types";
-export const keyOf = (value: string) =>
+export const keyOf = (value: string): string =>
   value
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-export function delimitedRows(text: string, delimiter: string) {
+export function delimitedRows(text: string, delimiter: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [],
     cell = "",
