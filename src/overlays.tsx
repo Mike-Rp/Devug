@@ -9,7 +9,7 @@ import {
   type Priority, type Prompt, type Severity, type Status, type TaskType,
 } from './data'
 import { useIsMobile, useStore, type Route } from './store'
-import { NAV } from './shell'
+import { projectNavigation } from './navigation'
 import { UpdateLabel } from './screens/Checkins'
 import ScreenshotUploader, { type ScreenshotUploaderHandle } from './components/ScreenshotUploader'
 import RemarksEditor from './components/RemarksEditor'
@@ -57,7 +57,7 @@ export function CommandPalette() {
       { id: 'a-check', group: 'Quick actions', label: 'Post daily update', icon: <MessageSquareText className={ico} />, keywords: 'daily update check in standup status', run: () => { close(); s.setCheckinOpen(true) } },
       { id: 'a-prompt', group: 'Quick actions', label: 'New prompt', icon: <Sparkles className={ico} />, keywords: 'new prompt vault', run: () => { close(); s.go('vault'); s.setNewPromptOpen(true) } },
       ...(s.isOwner ? [{ id: 'a-invite', group: 'Quick actions', label: 'Invite member', icon: <UserPlus className={ico} />, keywords: 'invite member code', run: () => goto('settings') }] : []),
-      ...NAV.map((n) => ({ id: `g-${n.route}`, group: 'Go to', label: n.label, icon: <n.icon className={ico} />, keywords: `go ${n.label}`, run: () => goto(n.route) })),
+      ...projectNavigation(s.currentProject?.project_type).map((n) => ({ id: `g-${n.route}`, group: 'Go to', label: n.label, icon: <n.icon className={ico} />, keywords: `go ${n.label}`, run: () => goto(n.route) })),
     ]
     const tasks: Cmd[] = s.tasks.map((t) => ({
       id: t.id, group: 'Tasks', icon: t.type === 'Bug' ? <Bug className={cx(ico, 'text-bug')} /> : <SquareKanban className={ico} />,
@@ -79,7 +79,7 @@ export function CommandPalette() {
     }))
     return [...actions, ...projects, ...tasks, ...prompts, ...people]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.tasks, s.prompts, s.visibleMembers, s.myProjects, s.isOwner])
+  }, [s.tasks, s.prompts, s.visibleMembers, s.myProjects, s.isOwner, s.currentProject?.project_type])
 
   const results = useMemo(() => {
     const t = q.trim().toLowerCase()

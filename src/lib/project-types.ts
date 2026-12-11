@@ -1,6 +1,7 @@
 import type { Task } from "../data";
 
 export type ProjectType = "website" | "web-system" | "app" | "game";
+export const hasProjectFlow = (type?: string) => type === "web-system";
 export const PROJECT_TYPES = [
   {
     value: "website",

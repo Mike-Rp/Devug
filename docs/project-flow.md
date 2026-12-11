@@ -1,6 +1,7 @@
 # Project Flow
 
-Projects save `project_type` and an optional `live_url` in the authorized workspace document. Existing projects default to Web system. Optional starter checklists are created in the same save as their project.
+Projects save `project_type` and an optional `live_url` in the authorized workspace document. Optional starter checklists are created in the same save as their project.
+Flow navigation and the page are available only when a project is explicitly set to Web system. Website, App, Game and projects without a saved type hide Flow; opening `/flow` or switching away from Web system while viewing it returns to Home. Set the type in Settings → General for an older project.
 
 Apply `supabase/migrations/202612110015_project_flow.sql`, then deploy `supabase functions deploy project-flow-sync`. Its `verify_jwt = false` configuration allows GitHub webhooks to reach the handler; regular calls still require a valid Supabase Auth user, and webhook calls require the project's SHA-256 HMAC signature. Do not expose a service-role key in Vite.
 

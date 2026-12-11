@@ -15,7 +15,7 @@ import { useDatabase } from "../database";
 import { useStore } from "../store";
 import { supabase } from "../lib/supabase";
 import { teamRpc } from "../lib/team";
-import { effectiveProjectType, flowTabs, starterMermaid } from "../lib/project-types";
+import { effectiveProjectType, flowTabs, hasProjectFlow, starterMermaid } from "../lib/project-types";
 import { invokeFlow } from "../lib/flow-api";
 import { copyToClipboard } from "../lib/clipboard";
 import { authRedirectUrl, captureAuthDestination } from "../lib/auth-return";
@@ -695,6 +695,7 @@ function ProjectFlow({ project }: { project: Project }) {
 export default function Flow() {
   const s = useStore(),
     project = s.currentProject;
+  if (project && !hasProjectFlow(project.project_type)) return null;
   return project && s.canAccess(project.id) ? (
     <ProjectFlow key={project.id} project={project} />
   ) : (
