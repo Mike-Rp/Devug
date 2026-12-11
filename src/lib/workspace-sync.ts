@@ -25,10 +25,10 @@ export class WorkspaceSync<T> {
     return this.running
   }
 
-  invalidate() {
+  invalidate(): void {
     if (this.running) this.invalidated = true
     else void this.refresh()
   }
 
-  stop() { this.stopped = true }
+  stop(): void { this.stopped = true }
 }
