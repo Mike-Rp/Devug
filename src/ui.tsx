@@ -54,7 +54,7 @@ export function Wordmark({ className = 'text-[19px]' }: { className?: string }) 
 
 /* ---------- People ---------- */
 
-export function Avatar({ id, size = 28, ring = false, presence = false, interactive = true }: { id?: string; size?: number; ring?: boolean; presence?: boolean; interactive?: boolean }) {
+export function Avatar({ id, size = 28, ring = false, presence = false, interactive = true, showTooltip = true }: { id?: string; size?: number; ring?: boolean; presence?: boolean; interactive?: boolean; showTooltip?: boolean }) {
   const store = useOptionalStore()
   const m = store?.members.find(member => member.id === id) ?? memberById(id)
   const photo = useAvatarUrl(id, m?.avatarVersion)
@@ -62,7 +62,7 @@ export function Avatar({ id, size = 28, ring = false, presence = false, interact
   const clickable = Boolean(interactive && store && !store.preview && m)
   const initials = m ? m.name.split(' ').map((p) => p[0]).join('').slice(0, 2) : '?'
   return (
-    <span className={cx('relative inline-flex shrink-0 rounded-full', clickable && 'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent')} title={m?.name}
+    <span className={cx('relative inline-flex shrink-0 rounded-full', clickable && 'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent')} title={showTooltip?m?.name:undefined}
       data-member-profile={clickable ? id : undefined} role={clickable ? 'button' : undefined} tabIndex={clickable ? 0 : undefined} aria-label={clickable ? 'View profile: ' + m?.name : m?.name}
       onClick={clickable ? event => { event.stopPropagation(); store?.showProfile(id!, event.currentTarget) } : undefined}
       onKeyDown={clickable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); store?.showProfile(id!, event.currentTarget) } } : undefined}>

@@ -2,6 +2,29 @@
 @import 'tailwindcss';
 @import './components/workspace-loading.css';
 
+/* One outline on the photo edge; mouse clicks never add a focus ring. */
+.board-member-filter,
+.board-member-filter:focus,
+.board-member-filter:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.board-member-filter [data-filter-photo] {
+  outline: 2px solid transparent;
+  outline-offset: 0;
+  box-shadow: none;
+}
+.board-member-filter:hover [data-filter-photo] {
+  outline-color: var(--color-sep);
+}
+.board-member-filter[aria-pressed='true'] [data-filter-photo],
+.board-member-filter:focus-visible [data-filter-photo] {
+  outline-color: var(--color-accent);
+}
+.board-member-filter:focus-visible [data-filter-photo] {
+  outline-offset: 2px;
+}
+
 .task-markdown { color: rgba(235,235,245,.85); font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
 .task-markdown > * + * { margin-top: .8em; }
 .task-markdown :is(h1,h2,h3,h4) { color: white; font-weight: 600; line-height: 1.35; margin: 1em 0 .4em; }

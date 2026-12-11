@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import BoardColumn from "../components/BoardColumn";
+import BoardMemberFilter from "../components/BoardMemberFilter";
+import {
+  countMyBoardTasks,
+  isMyTasksFilter,
+  selectBoardQuickView,
+  toggleBoardMember,
+  type BoardQuickView,
+} from "../lib/board-member-filter";
 import {
   BOARD_CARD_LIMIT,
   BOARD_DRAG_EXPAND_DELAY,
@@ -56,7 +64,7 @@ import {
   useOutside,
 } from "../ui";
 
-type QuickView = "All" | "Today" | "Overdue" | "My tasks";
+type QuickView = BoardQuickView;
 const QUICK_VIEWS: QuickView[] = ["All", "Today", "Overdue", "My tasks"];
 /** Today = due today, or something I'm actively working on. */
 const QUICK: Record<QuickView, (t: Task) => boolean> = {
@@ -103,8 +111,8 @@ function ProjectBoard() {
   const [people, setPeople] = useState<string[]>([]);
   useEffect(() => {
     if (s.boardPerson) {
-      setPeople([s.boardPerson]);
-      setView("All");
+      setPeople(s.boardPerson === ME ? [] : [s.boardPerson]);
+      setView(s.boardPerson === ME ? "My tasks" : "All");
       s.setBoardPerson(null);
     }
   }, [s.boardPerson, s.setBoardPerson]);
@@ -150,6 +158,18 @@ function ProjectBoard() {
   const quickCounts = Object.fromEntries(
     QUICK_VIEWS.map((v) => [v, typed.filter(QUICK[v]).length]),
   ) as Record<QuickView, number>;
+  // Choosing My tasks clears member filters, so its badge counts that same set.
+  quickCounts["My tasks"] = countMyBoardTasks(projectTasks, ME, q, types);
+  const chooseView = (next: QuickView) => {
+    const state = selectBoardQuickView({ view, people }, next);
+    setView(state.view);
+    setPeople(state.people);
+  };
+  const chooseMember = (id: string) => {
+    const state = toggleBoardMember({ view, people }, id, ME);
+    setView(state.view);
+    setPeople(state.people);
+  };
   const toggle = (t: Task) => {
     s.toggleDone(t.id);
     s.toast(
@@ -603,7 +623,7 @@ function ProjectBoard() {
               id="quick-view"
               options={QUICK_VIEWS}
               value={view}
-              onChange={setView}
+              onChange={chooseView}
               counts={quickCounts}
               className="no-scrollbar max-w-full overflow-x-auto"
             />
@@ -649,7 +669,8 @@ function ProjectBoard() {
             types={types}
             setTypes={setTypes}
             people={people}
-            setPeople={setPeople}
+            myTasks={isMyTasksFilter({ view, people }, ME)}
+            onMember={chooseMember}
             pool={pool}
             hasFilters={hasFilters}
             clear={clear}
@@ -807,7 +828,8 @@ function FilterBar({
   types,
   setTypes,
   people,
-  setPeople,
+  myTasks,
+  onMember,
   pool,
   hasFilters,
   clear,
@@ -818,7 +840,8 @@ function FilterBar({
   types: TaskType[];
   setTypes: React.Dispatch<React.SetStateAction<TaskType[]>>;
   people: string[];
-  setPeople: React.Dispatch<React.SetStateAction<string[]>>;
+  myTasks: boolean;
+  onMember: (id: string) => void;
   pool: Task[];
   hasFilters: boolean;
   clear: () => void;
@@ -832,8 +855,6 @@ function FilterBar({
   const pos = useAnchor(open, pill, 4 * 36 + 64, 240);
   const close = useCallback(() => setOpen(false), []);
   useOutside(open, [pill, menu], close);
-  const togglePerson = (id: string) =>
-    setPeople((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
   const toggleType = (t: TaskType) =>
     setTypes((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]));
   const typeLabel =
@@ -958,33 +979,17 @@ function FilterBar({
       {/* Members */}
       <div className="flex shrink-0 items-center gap-1 rounded-full bg-white/[0.05] p-1">
         {team.map((m) => {
-          const on = people.includes(m.id);
+          const on = m.id === ME ? myTasks : people.includes(m.id);
           return (
-            <motion.button
+            <BoardMemberFilter
               key={m.id}
-              whileTap={{ scale: 0.92 }}
-              transition={PILL_SPRING}
-              aria-pressed={on}
-              aria-label={`Filter by ${m.name}${m.id === ME ? " (you)" : ""}`}
-              onClick={() => togglePerson(m.id)}
-              className={cx(
-                "group relative flex h-9 w-9 items-center justify-center rounded-full transition-opacity duration-150 md:h-7 md:w-7",
-                on ? "opacity-100" : people.length ? "opacity-40 hover:opacity-80" : "opacity-100",
-              )}
-            >
-              <span
-                className={cx(
-                  "rounded-full transition-shadow duration-150",
-                  on && "shadow-[0_0_0_2px_#000,0_0_0_4px_#0A84FF]",
-                )}
-              >
-                <Avatar id={m.id} size={mobile ? 30 : 24} />
-              </span>
-              <span className="menu-material pointer-events-none absolute top-[calc(100%+8px)] left-1/2 z-30 hidden -translate-x-1/2 !rounded-[6px] !px-2 !py-1 text-[12px] font-medium whitespace-nowrap text-label opacity-0 transition-opacity group-hover:opacity-100 md:block">
-                {m.name}
-                {m.id === ME && " (you)"}
-              </span>
-            </motion.button>
+              member={m}
+              mine={m.id === ME}
+              active={on}
+              dimmed={!on && (myTasks || people.length > 0)}
+              mobile={mobile}
+              onToggle={() => onMember(m.id)}
+            />
           );
         })}
       </div>
