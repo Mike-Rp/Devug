@@ -114,3 +114,7 @@ Devug is a private, invitation-based workspace. The React browser app displays a
 ## Reproducible setup
 
 Use Node 24 and the packageManager-pinned pnpm version. Run `corepack enable` and `pnpm install --frozen-lockfile` in this directory, not its parent workspace. Copy `.env.example` locally; keep credentials out of Git. The preview-only mode works when both Supabase values are absent.
+
+## Public configuration contract
+
+`VITE_` variables are public browser configuration. Configure the project URL and publishable key together. Never rename service-role or OAuth secrets with that prefix. Build-time validation checks pairs and credential-like names without logging their values.
