@@ -155,13 +155,13 @@ function Columns({ layout, scroll, main, props }: { layout: PropLayout; scroll: 
   if (layout === 'side') {
     return (
       <div className={cx('flex min-h-0 flex-1 gap-6', scroll ? 'px-6' : '')}>
-        <div className={cx('min-w-0 flex-1', scroll && 'overflow-y-auto py-6 pr-1')}>{main}</div>
+        <div className={cx('min-w-0 flex-1', scroll && 'overflow-x-hidden overflow-y-auto py-6 pr-1')}>{main}</div>
         <aside className={cx('w-[260px] shrink-0', scroll ? 'overflow-y-auto py-6' : 'sticky top-20 self-start')}>{props}</aside>
       </div>
     )
   }
   return (
-    <div className={cx('min-h-0 flex-1', scroll && 'overflow-y-auto px-4 py-5 pb-[max(20px,env(safe-area-inset-bottom))] md:px-6')}>
+    <div className={cx('min-h-0 min-w-0 flex-1', scroll && 'overflow-x-hidden overflow-y-auto px-4 py-5 pb-[max(20px,env(safe-area-inset-bottom))] md:px-6')}>
       <div className="mb-7">{props}</div>
       {main}
     </div>
@@ -192,11 +192,11 @@ function EditableTitle({ value, onChange }: { value: string; onChange: (v: strin
           if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commit() }
           if (e.key === 'Escape') { e.stopPropagation(); setDraft(value); setEditing(false) }
         }}
-        className="focus-ring -mx-2 w-[calc(100%+16px)] resize-none rounded-[10px] bg-elev px-2 py-1 font-display text-[22px] leading-tight font-semibold tracking-[-0.3px] outline-none" />
+        className="task-detail-input w-full min-w-0 resize-none rounded-[10px] bg-elev px-2 py-1 font-display text-[22px] leading-tight font-semibold tracking-[-0.3px] outline-none" />
     )
   }
   return (
-    <h2 className="-mx-2 cursor-text rounded-[10px] px-2 py-1 font-display text-[22px] leading-tight font-semibold tracking-[-0.3px] transition-colors hover:bg-white/[0.05]"
+    <h2 className="cursor-text rounded-[10px] py-1 font-display text-[22px] leading-tight font-semibold tracking-[-0.3px] break-words transition-colors hover:bg-white/[0.05]"
       tabIndex={0} role="button" aria-label="Edit title" onClick={() => setEditing(true)} onKeyDown={(e) => e.key === 'Enter' && setEditing(true)}>
       {value}
     </h2>
@@ -275,7 +275,7 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
   const fixed = isBug && t.status === 'Done'
 
   const main = (
-    <div className="space-y-8">
+    <div className="flex min-w-0 flex-col gap-8">
       <div>
         <AnimatePresence initial={false}>
           {fixed && (
@@ -300,7 +300,7 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
       </div>
 
       <Section title="Description">
-        <Textarea value={t.description} onChange={(e) => up({ description: e.target.value })} placeholder="Add a short description…" className="min-h-[96px] !bg-white/[0.04] leading-relaxed" />
+        <Textarea aria-label="Task description" value={t.description} onChange={(e) => up({ description: e.target.value })} placeholder="Add a short description…" className="task-detail-input min-h-[96px] !bg-white/[0.04] leading-relaxed" />
       </Section>
 
       {isBug && (
@@ -322,7 +322,7 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
         </>
       )}
 
-      <div data-focus-key="prs" className={cx(flashCls('prs'), '-m-2 p-2')}>
+      <div data-focus-key="prs" className={flashCls('prs')}>
         <Section title="Linked commits & PRs">
           <div className="overflow-hidden rounded-[12px] bg-white/[0.04] [&>*+*]:hairline-t">
             {t.pr && (
@@ -345,24 +345,24 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
         </Section>
       </div>
 
-      <Section title={`Comments & activity · ${t.comments.length}`}>
-        <div className="space-y-4">
+      <Section title={`Comments & activity · ${t.comments.length}`} className="border-t border-white/8 pt-6">
+        <div className="flex min-w-0 flex-col gap-5">
           {t.comments.map((c) => (
-            <div key={c.id} data-focus-key={`comment-${c.id}`} className={cx('-m-2 flex gap-3 p-2', flashCls(`comment-${c.id}`))}>
+            <div key={c.id} data-focus-key={`comment-${c.id}`} className={cx('flex min-w-0 gap-3', flashCls(`comment-${c.id}`))}>
               <Avatar id={c.author} size={28} />
               <div className="min-w-0 flex-1">
                 <div className="text-[13px]"><span className="font-medium">{memberById(c.author)?.name}</span> <span className="text-label3">{c.when}</span></div>
-                <p className="mt-0.5 text-[14px] leading-relaxed text-label/90">{c.text}</p>
+                <p className="mt-0.5 text-[14px] leading-relaxed break-words whitespace-pre-wrap text-label/90">{c.text}</p>
               </div>
             </div>
           ))}
-          <div className="flex items-end gap-2">
+          <div className="flex min-w-0 items-end gap-2">
             <Avatar id={ME} size={28} />
-            <Textarea value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send() }}
-              placeholder="Write a comment…  Cmd + Enter to send" className="min-h-[44px] flex-1 !bg-white/[0.06]" rows={1} />
+            <Textarea aria-label="Write a comment" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send() }}
+              placeholder="Write a comment…  Cmd + Enter to send" className="task-detail-input min-h-[44px] min-w-0 flex-1 !bg-white/[0.06]" rows={1} />
             <Button variant="primary" size="sm" className="!h-11" disabled={!comment.trim()} onClick={send} aria-label="Send comment"><ArrowUp className="h-4 w-4" /></Button>
           </div>
-          <ol className="relative mt-6 space-y-3 pl-5 before:absolute before:top-1.5 before:bottom-1.5 before:left-[5px] before:w-px before:bg-sep">
+          <ol className="relative mt-1 space-y-4 border-t border-white/8 pt-6 pl-5 before:absolute before:top-[30px] before:bottom-1.5 before:left-[5px] before:w-px before:bg-sep">
             {[...t.activity].reverse().map((a) => (
               <li key={a.id} className="relative text-[13px] text-label2">
                 <span className="absolute top-1.5 -left-[19px] h-[9px] w-[9px] rounded-full bg-fill ring-2 ring-card" />
