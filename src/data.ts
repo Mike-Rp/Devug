@@ -302,7 +302,7 @@ export const PROMPTS: Prompt[] = [
   },
 ]
 
-export interface CheckIn { id: string; member: string; done: string; doing: string; blocked: string; when: string; day: 'Today' | 'Yesterday'; date?: string }
+export interface CheckIn { id: string; project?: string; member: string; done: string; doing: string; blocked: string; when: string; day: 'Today' | 'Yesterday'; date?: string }
 export const CHECKINS: CheckIn[] = [
   { id: 'k3', member: 'jace', done: 'Board refactor', doing: 'Invite code expiry', blocked: '', when: '10:05 AM', day: 'Today' },
   { id: 'k2', member: 'marco', done: 'Repro Safari bug', doing: 'Fix drag', blocked: 'Need a Mac for testing', when: '9:40 AM', day: 'Today' },
@@ -328,7 +328,7 @@ export const EXPIRED_CODE = '250117'
 export type NotifTarget =
   | { type: 'task'; id: string; focus: 'prs' | 'comment'; commentId?: string }
   | { type: 'checkin'; member: string }
-  | { type: 'route'; route: 'settings' | 'changelog' }
+  | { type: 'route'; route: 'settings' | 'changelog' | 'home' }
   | { type: 'prompt'; id: string }
 export interface Notification {
   id: string
@@ -342,7 +342,8 @@ export interface Notification {
   when: string
   group: 'Today' | 'Yesterday' | 'Earlier'
   unread: boolean
-  kind: 'pr' | 'mention' | 'blocked' | 'merge' | 'invite' | 'changelog' | 'prompt'
+  kind: 'pr' | 'mention' | 'blocked' | 'merge' | 'invite' | 'changelog' | 'prompt' | 'project_deleted'
+  deletedProjectId?: string
   task?: string
   target: NotifTarget
 }

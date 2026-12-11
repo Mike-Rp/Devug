@@ -1,7 +1,7 @@
 import AccountMenu from './components/AccountMenu'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChevronDown, Folder, KeyRound, PanelLeftClose, PanelLeftOpen, Plus, Settings2 } from 'lucide-react'
+import { ChevronDown, Folder, KeyRound, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Settings2 } from 'lucide-react'
 import { ME, type Project } from './data'
 import { useMedia, useProjectTasks, useStore, type Route } from './store'
 import { AnchoredMenu, LogoMark, MenuItem, Popover, Shortcut, Wordmark, cx, useAnchor, useOutside } from './ui'
@@ -168,6 +168,12 @@ function ProjectRow({ project: p, onPick }: { project: Project; onPick: () => vo
   const s = useStore()
   const active = p.id === s.project && s.route !== 'project'
   const [tooltip, setTooltip] = useState(false)
+  const [menuOpen,setMenuOpen]=useState(false)
+  const menuButton=useRef<HTMLButtonElement>(null), menu=useRef<HTMLDivElement>(null)
+  const menuPosition=useAnchor(menuOpen,menuButton,80,200)
+  const closeMenu=useCallback(()=>setMenuOpen(false),[])
+  useOutside(menuOpen,[menuButton,menu],closeMenu)
+  useEffect(()=>{if(!menuOpen)return;const key=(event:KeyboardEvent)=>{if(event.key==='Escape'){closeMenu();menuButton.current?.focus()}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[menuOpen,closeMenu])
   const name = useRef<HTMLSpanElement>(null), tip = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const tipId = useId()
@@ -189,10 +195,11 @@ function ProjectRow({ project: p, onPick }: { project: Project; onPick: () => vo
       </button>
       <span data-project-right-slot className="relative h-7 w-7 shrink-0">
         <span aria-label={p.progress + '% done'} className={cx('pointer-events-none absolute inset-0 flex items-center justify-end font-mono text-[11px] text-label2 tabular-nums transition-opacity duration-150', s.isOwner && 'group-hover/project:opacity-0 group-focus-within/project:opacity-0')}>{p.progress}%</span>
-        {s.isOwner && <button type="button" aria-label={p.name + ' settings'} title="Project members" onClick={() => { hide(); s.setProject(p.id); s.openSettings('Members'); onPick() }}
-          className="pointer-events-none absolute inset-0 flex items-center justify-end rounded-md text-label2 opacity-0 outline-none transition-opacity duration-150 group-hover/project:pointer-events-auto group-hover/project:opacity-100 group-focus-within/project:pointer-events-auto group-focus-within/project:opacity-100 hover:text-white focus-visible:ring-2 focus-visible:ring-accent"><Settings2 className="h-4 w-4" /></button>}
+        {s.isOwner && <button ref={menuButton} type="button" aria-label={p.name + ' project menu'} aria-haspopup="menu" aria-expanded={menuOpen} title="Project menu" onClick={() => { hide();setMenuOpen(value=>!value) }}
+          className="pointer-events-none absolute inset-0 flex items-center justify-end rounded-md text-label2 opacity-0 outline-none transition-opacity duration-150 group-hover/project:pointer-events-auto group-hover/project:opacity-100 group-focus-within/project:pointer-events-auto group-focus-within/project:opacity-100 hover:text-white focus-visible:ring-2 focus-visible:ring-accent"><MoreHorizontal className="h-4 w-4" /></button>}
       </span>
     </motion.div>
+    <AnchoredMenu open={menuOpen} pos={menuPosition} menuRef={menu} role="menu" className="w-[200px]"><MenuItem onClick={()=>{setMenuOpen(false);s.setProject(p.id);s.openSettings('General');onPick()}}><Settings2 className="h-4 w-4"/>Project settings</MenuItem></AnchoredMenu>
     <AnchoredMenu open={tooltip} pos={pos} menuRef={tip} role="tooltip" id={tipId} className="pointer-events-none w-60 max-w-[calc(100vw-16px)] !p-2.5">
       <p className="break-words text-xs font-medium">{p.name}</p><p className="mt-1 text-[11px] text-label2">{p.members.length} member{p.members.length === 1 ? '' : 's'} · {p.progress}% done</p>
     </AnchoredMenu>

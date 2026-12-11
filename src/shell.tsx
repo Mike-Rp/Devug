@@ -1,4 +1,5 @@
 import AccountMenu from './components/AccountMenu'
+import DeletedProject, {useDeletedProject} from './components/DeletedProject'
 import { useEffect, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import {
@@ -160,7 +161,8 @@ function TabItem({ icon: Icon, label, active, onClick, disabled }: { icon: typeo
 export function Shell({ children }: { children: ReactNode }) {
   const { route, myProjects, viewer } = useStore()
   const mobile = useIsMobile()
-  const blocked = route !== 'task' && PROJECT_ROUTES.includes(route) && myProjects.length === 0
+  const deleted=useDeletedProject()
+  const blocked = route !== 'task' && route !== 'notifications' && PROJECT_ROUTES.includes(route) && myProjects.length === 0
   const sb = useSidebarState()
   useNavShortcuts(sb.toggle)
   // Desktop pushes content (the centered container re-centers as the padding springs); tablet overlays.
@@ -175,7 +177,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <motion.div className="relative z-[1]" initial={false} animate={{ paddingLeft: offset }} transition={widthTransition(sb.expanded)}>
           <TopBar />
           <main className="mx-auto max-w-[1280px] px-4 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-6 md:pb-6">
-            <div key={`${route}-${viewer}-${blocked}`} className="animate-page-in">{blocked ? <NoProjects /> : children}</div>
+            <div key={`${route}-${viewer}-${blocked}`} className="animate-page-in">{deleted&&route!=='notifications'?<DeletedProject name={deleted.name}/>:blocked ? <NoProjects /> : children}</div>
           </main>
         </motion.div>
         <TabBar />

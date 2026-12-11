@@ -163,7 +163,7 @@ const APP = ['home', 'board', 'flow', 'bugs', 'changelog', 'vault', 'checkins', 
 
 const OTHER = 'other'
 export function CheckinModal() {
-  const { checkinOpen, setCheckinOpen, setCheckins, toast, throttle, tasks, live } = useStore()
+  const { checkinOpen, setCheckinOpen, setCheckins, toast, throttle, tasks, live, project } = useStore()
   const mine = tasks.filter((t) => t.assignee === ME && t.status !== 'Done')
   const [done, setDone] = useState('')
   const [pick, setPick] = useState<string>(OTHER)
@@ -179,7 +179,7 @@ export function CheckinModal() {
     if (!throttle()) return
     const now = new Date()
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    setCheckins((c) => [{ id: `k${Date.now()}`, member: ME, done: done.trim(), doing: workingOn, blocked: blocked.trim(), when: now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), day: 'Today', date }, ...c.filter((x) => !(x.member === ME && (x.date ? x.date === date : x.day === 'Today')))])
+    setCheckins((c) => [{ id: `k${Date.now()}`, project, member: ME, done: done.trim(), doing: workingOn, blocked: blocked.trim(), when: now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), day: 'Today', date }, ...c.filter((x) => !(x.member === ME && x.project===project && (x.date ? x.date === date : x.day === 'Today')))])
     setCheckinOpen(false)
     toast('Update posted')
   }

@@ -158,10 +158,11 @@ function useStoreValue(preview = false) {
     const today = localDateKey()
     const yesterdayDate = new Date(); yesterdayDate.setDate(yesterdayDate.getDate() - 1)
     const yesterday = localDateKey(yesterdayDate)
-    return allCheckins.filter((c) => team.some((m) => m.id === c.member) && (!c.date || c.date === today || c.date === yesterday))
+    return allCheckins.filter((c) => (!c.project || c.project===project) && team.some((m) => m.id === c.member) && (!c.date || c.date === today || c.date === yesterday))
       .map((c) => c.date ? { ...c, day: c.date === today ? 'Today' as const : 'Yesterday' as const } : c)
-  }, [allCheckins, team])
+  }, [allCheckins, team,project])
   const notifications = useMemo(() => allNotifications.filter((n) => {
+    if(n.kind==='project_deleted')return n.recipient===ME
     const task = n.task ? allTasks.find((t) => t.id === n.task) : undefined
     if (task) return canAccess(task.project)
     if (n.target.type === 'checkin') { const who = n.target.member; return team.some((m) => m.id === who) }
@@ -232,7 +233,7 @@ function useStoreValue(preview = false) {
   const createProject = useCallback(async (d: { name: string; prefix: string; color: string; repo: string; members: string[]; project_type?: ProjectType; starterTasks?: boolean; code?: { code: string; max: number; expiresIn: number } }) => {
     if (live && !isOwner) throw new Error('Only Mike-Rp can create projects.')
     const base = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'
-    const id = projects.some((p) => p.id === base) ? `${base}-${projects.length + 1}` : base
+    const id = live ? `${base}-${crypto.randomUUID().slice(0,8)}` : projects.some((p) => p.id === base) ? `${base}-${projects.length + 1}` : base
     const ids = [...new Set([OWNER, ...d.members])]
     const updatedProjects: Project[] = [...projects, {
       id, name: d.name, project_type: d.project_type ?? 'web-system', progress: 0, milestone: 'v0.1', repo: d.repo, color: d.color, prefix: d.prefix,
@@ -345,7 +346,7 @@ function useStoreValue(preview = false) {
         return {document:readWorkspace(row.document),revision:row.revision}
       }})
       currentDocument.current=next;setTasks(next.tasks);setProjects(next.projects);setCodes(next.codes);setNotifications(next.notifications);setPrompts(next.prompts);setCheckins(next.checkins);setInvites(next.invites);setMembers(next.members)
-    } catch { database.refreshWorkspace();throw new Error('The import was saved, but the board could not refresh. Retry to reload it safely.') }
+    } catch { database.refreshWorkspace();throw new Error('The change was saved, but the workspace could not refresh. Reload to see the saved result.') }
     return result
   },[database.writer,database.acceptRemote,database.refreshWorkspace])
 

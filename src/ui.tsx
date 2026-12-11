@@ -561,8 +561,8 @@ function useLockScroll(open: boolean) {
 }
 
 /** Solid modal on desktop, bottom sheet on mobile. */
-export function Modal({ open, onClose, title, children, footer, width = 480, maxHeight = '92dvh' }: {
-  open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; width?: number; maxHeight?: string
+export function Modal({ open, onClose, title, children, footer, width = 480, maxHeight = '92dvh', closeOnOutside = true }: {
+  open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; width?: number; maxHeight?: string; closeOnOutside?: boolean
 }) {
   const mobile = useIsMobile()
   useEscape(open, onClose)
@@ -571,7 +571,7 @@ export function Modal({ open, onClose, title, children, footer, width = 480, max
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center md:p-6">
-          <motion.div className="absolute inset-0 bg-black/55" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          <motion.div className="absolute inset-0 bg-black/55" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { if (closeOnOutside) onClose() }} />
           <motion.div
             role="dialog"
             aria-modal
@@ -582,7 +582,7 @@ export function Modal({ open, onClose, title, children, footer, width = 480, max
             animate={mobile ? { y: 0 } : { opacity: 1, scale: 1, filter: 'blur(0px)' }}
             exit={mobile ? { y: '100%' } : { opacity: 0, scale: 0.97, filter: 'blur(4px)' }}
             transition={SPRING}
-            drag={mobile ? 'y' : false}
+            drag={mobile && closeOnOutside ? 'y' : false}
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.6 }}
             onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose() }}

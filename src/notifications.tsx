@@ -17,7 +17,7 @@ export function useNotifications() {
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 10000); return () => window.clearInterval(timer) }, [])
   const preferences = s.members.find(member => member.id === ME)?.notificationPreferences
-  const visible = newestNotifications(s.notifications.filter(n => ownsNotification(n, ME, s.isOwner) && (!n.task || !s.mutedTasks.includes(n.task)) && (n.kind === 'mention' ? preferences?.mentions !== false : preferences?.activity !== false)))
+  const visible = newestNotifications(s.notifications.filter(n => ownsNotification(n, ME, s.isOwner) && (!n.task || !s.mutedTasks.includes(n.task)) && (n.kind === 'project_deleted' || (n.kind === 'mention' ? preferences?.mentions !== false : preferences?.activity !== false))))
   const unread = visible.filter((n) => n.unread).length
   const setRead = (id: string, unread = false) => s.setNotifications(ns => setNotificationRead(ns, ME, s.isOwner, id, unread))
   const markAll = () => s.setNotifications(ns => setNotificationRead(ns, ME, s.isOwner, null))

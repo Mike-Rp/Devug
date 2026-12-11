@@ -18,6 +18,8 @@ import { teamRpc } from '../lib/team'
 import { supabase } from '../lib/supabase'
 import { authRedirectUrl, captureAuthDestination } from '../lib/auth-return'
 import AvatarCrop from './AvatarCrop'
+import ProjectDangerZone from './ProjectDangerZone'
+import { pendingDeletion } from '../lib/project-deletion'
 
 function SaveFooter({ dirty, busy, onCancel, children }: { dirty: boolean; busy?: boolean; onCancel: () => void; children?: ReactNode }) {
   if (!dirty) return null
@@ -119,7 +121,7 @@ function GeneralSection() {
   const dirty = name !== p.name || color !== p.color || projectType !== effectiveProjectType(p.project_type) || (normalizedRepo ?? repo) !== p.repo || liveUrl !== (p.live_url ?? '')
   return <form className="flex min-h-full flex-col gap-6" onSubmit={event => { event.preventDefault(); if (name.trim().length < 2 || busy || normalizedRepo === null || !validUrl) return; setBusy(true); const next = s.projects.map(item => item.id === p.id ? { ...item, name: name.trim(), color, project_type: projectType, repo: normalizedRepo, live_url: liveUrl.trim() ? safeLiveUrl(liveUrl.trim())! : '' } : item); void (async () => { try { if (s.live) { database.writer?.update({ ...s.document, projects: next }); await database.writer?.flush() } s.setProjects(next); s.toast('Project saved'); if (s.live && normalizedRepo && normalizedRepo !== p.repo) { try { const result = await invokeFlow(p.id, 'configure', database.session?.provider_token); if (result.message) s.toast(result.message, 'info') } catch { s.toast('Open Flow to finish connecting GitHub sync.', 'info') } } } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save project.') } finally { setBusy(false) } })() }}>
     <h2 className="text-xl font-semibold">General</h2><Field label="Project name"><Input value={name} aria-label="Project name" onChange={event => setName(event.target.value)} minLength={2} required /></Field><ProjectColorPicker value={color} onChange={setColor} projectName={name} disabled={busy} /><Field label="Task prefix"><Input value={p.prefix} readOnly /></Field><Field label="Project type"><Select label="Project type" value={projectType} onChange={setProjectType} options={PROJECT_TYPES.map(item => item.value)} render={value => PROJECT_TYPES.find(item => item.value === value)?.title ?? value} /></Field><GitHubRepoField value={repo} onChange={setRepo} /><Field label="Production URL (optional)"><Input value={liveUrl} aria-label="Production URL" placeholder="https://your-site.com" onChange={event => setLiveUrl(event.target.value)} />{!validUrl && <p role="alert" className="mt-2 text-xs text-danger">Enter a public HTTPS URL.</p>}</Field>
-    {error && <p role="alert" className="text-sm text-danger">{error}</p>}<div className="flex-1" /><SaveFooter dirty={dirty} busy={busy} onCancel={() => { setName(p.name); setColor(p.color); setProjectType(effectiveProjectType(p.project_type)); setRepo(p.repo); setLiveUrl(p.live_url ?? ''); setError('') }} />
+    {error && <p role="alert" className="text-sm text-danger">{error}</p>}<ProjectDangerZone project={p} /><div className="flex-1" /><SaveFooter dirty={dirty} busy={busy} onCancel={() => { setName(p.name); setColor(p.color); setProjectType(effectiveProjectType(p.project_type)); setRepo(p.repo); setLiveUrl(p.live_url ?? ''); setError('') }} />
   </form>
 }
 
@@ -128,6 +130,12 @@ export default function SettingsModal() {
   const [drill, setDrill] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   const open = Boolean(s.settingsSection), close = useCallback(() => s.setSettingsSection(null), [s.setSettingsSection])
+  useEffect(() => {
+    const pending=pendingDeletion()
+    if(pending && pending.actor===ME && s.isOwner && s.projects.some(project=>project.id===pending.project)) {
+      s.setProject(pending.project);s.openSettings('General')
+    }
+  },[s.isOwner,s.setProject,s.openSettings])
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key === ',') { event.preventDefault(); s.openSettings() } }
     window.addEventListener('keydown', shortcut); return () => window.removeEventListener('keydown', shortcut)
