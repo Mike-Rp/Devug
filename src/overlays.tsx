@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import {
-  AlertTriangle, ArrowRight, ArrowUp, BookMarked, Bug, Copy, CornerDownLeft, GitCommitHorizontal, GitPullRequest,
-  ImagePlus, Link2, Lock, MessageSquareText, Plus, Search, SquareKanban, UserPlus, Users, X, History, Sparkles, ArrowDown,
-} from 'lucide-react'
-import {
-  COMMITS, ME, MEMBERS, PRIORITIES, SEVERITIES, STATUSES, TYPES, memberById,
-  type Priority, type Prompt, type Severity, type Status, type TaskType,
-} from './data'
+import { AlertTriangle, ArrowUp, BookMarked, Bug, CornerDownLeft, Lock, MessageSquareText, Plus, Search, SquareKanban, UserPlus, Users, Sparkles, ArrowDown } from 'lucide-react';
+import { ME, MEMBERS, PRIORITIES, type Priority, type Prompt, type Status, type TaskType } from './data';
 import { useIsMobile, useStore, type Route } from './store'
 import { projectNavigation } from './navigation'
 import { UpdateLabel } from './screens/Checkins'
@@ -15,11 +9,7 @@ import ScreenshotUploader, { type ScreenshotUploaderHandle } from './components/
 import RemarksEditor from './components/RemarksEditor'
 import { taskField } from './lib/task-schema'
 import type { BugScreenshot } from './data'
-import {
-  Avatar, Button, CompletionCaption, TaskTitle, CommitTag, DatePicker, Field, Input, Kbd, Modal, Mono, PrIcon, Shortcut, SMOOTH, SPRING, Select, SeverityBadge,
-  PropList, PropRow, StatusPill, Textarea, Toggle, TypeTag, UNASSIGNED, assigneeHandle, assigneeIcon, assigneeName, cx, memberIcon, memberName,
-  priorityIcon, severityIcon, statusIcon, typeIcon,
-} from './ui'
+import { Avatar, Button, CompletionCaption, TaskTitle, DatePicker, Field, Input, Kbd, Modal, Mono, Shortcut, SMOOTH, SPRING, Select, StatusPill, Textarea, Toggle, UNASSIGNED, assigneeHandle, assigneeIcon, assigneeName, cx, priorityIcon, statusIcon, typeIcon } from './ui';
 
 /* ---------------- Command palette ---------------- */
 
@@ -79,7 +69,6 @@ export function CommandPalette() {
       keywords: `${m.name} ${m.handle} ${m.role} ${m.specialty ?? ''}`, run: () => goto('settings'),
     }))
     return [...actions, ...projects, ...tasks, ...prompts, ...people]
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.tasks, s.prompts, s.visibleMembers, s.myProjects, s.isOwner, s.currentProject?.project_type])
 
   const results = useMemo(() => {
@@ -171,7 +160,6 @@ export function CheckinModal() {
   const [blocked, setBlocked] = useState('')
   useEffect(() => {
     if (checkinOpen) { setDone(live ? '' : 'Changelog grouping by week'); setPick(mine[0]?.id ?? OTHER); setDoing(''); setBlocked('') }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkinOpen])
   const picked = tasks.find((t) => t.id === pick)
   const workingOn = picked ? `${picked.id} ${picked.title}` : doing.trim()
