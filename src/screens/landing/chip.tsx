@@ -90,7 +90,6 @@ export function HeroChip({ size = 280, animated = true, mobile = false, pointer,
     }
     schedule()
     return () => { cancelled = true; clearTimeout(timer) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, mobile])
 
   // Hover: pause the loop and allow a small drag-rotate; ease back on leave.
