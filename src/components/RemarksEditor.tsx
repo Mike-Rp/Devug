@@ -54,8 +54,7 @@ export default function RemarksEditor({
         <textarea
           ref={textarea}
           id={`${label}-write`}
-          role="tabpanel"
-          aria-labelledby={`${label}-Write-tab`}
+          aria-labelledby={label}
           rows={4}
           autoFocus={detail}
           value={value}

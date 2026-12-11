@@ -70,7 +70,7 @@ export function Avatar({ id, size = 28, ring = false, presence = false, interact
         className={cx('inline-flex items-center justify-center rounded-full font-semibold text-white', ring && 'ring-2 ring-bg')}
         style={{ width: size, height: size, fontSize: size * 0.38, background: m ? `linear-gradient(150deg, ${m.color}, ${m.color}AA)` : '#3a3a3c' }}
       >
-        {photo && failed !== photo ? <img src={photo} decoding="async" alt="" className="h-full w-full rounded-full object-cover" onError={() => setFailed(photo)} /> : initials}
+        {photo && failed !== photo ? <img src={photo} width={size} height={size} decoding="async" alt="" className="h-full w-full rounded-full object-cover" onError={() => setFailed(photo)} /> : initials}
       </span>
       {presence && m && (
         <span className={cx('absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-card', m.online ? 'bg-done' : 'bg-fill')} style={{ width: size * 0.32, height: size * 0.32 }} />
