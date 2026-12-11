@@ -1,0 +1,20 @@
+name: Pull request title
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: ''
+          node-version: '24'
+      - name: Require a Conventional Commit title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          node --input-type=module -e "if (!/^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|security|revert)(\([^)]+\))?!?: .+/.test(process.env.PR_TITLE ?? '')) { console.error('Use a Conventional Commit title.'); process.exit(1); }"
