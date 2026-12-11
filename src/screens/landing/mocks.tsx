@@ -1,7 +1,7 @@
 import { Bell, Plus, Search } from 'lucide-react'
 import { TASKS, type Status, type Task } from '../../data'
 import { NAV } from '../../navigation'
-import { Avatar, CompletionCaption, CompletionMark, TaskTitle, DueChip, LogoMark, Mono, Shortcut, STATUS_COLOR, StatusPill, TypeTag, cx } from '../../ui'
+import { Avatar, CompletionCaption, CompletionMark, TaskTitle, DueChip, LogoMark, Mono, Shortcut, STATUS_COLOR, TypeTag, cx } from '../../ui';
 
 function Chrome({ active, title, children }: { active: string; title: string; children: React.ReactNode }) {
   return (
