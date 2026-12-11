@@ -26,3 +26,15 @@ logs/
 AGENTS.md
 CLAUDE.md
 .pnpm-store/
+
+# Private credentials and local security-tool output
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc.local
+.npmrc.private
+supabase/.temp/
+coverage/
+*.sarif
+__pycache__/
