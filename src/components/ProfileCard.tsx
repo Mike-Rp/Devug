@@ -34,7 +34,7 @@ export default function ProfileCard() {
   return createPortal(<>
     <div ref={ref} data-profile-popover role="dialog" aria-label={`${member.name}'s profile`} className="thin-scroll fixed z-[130] w-[280px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-[14px] border border-white/10 bg-[#1C1C1E]/[.98] p-5 shadow-2xl backdrop-blur-[30px]" style={{ ...position, maxHeight: 'calc(100dvh - 24px)' }}>
       <button aria-label="Close profile" onClick={() => s.setProfileCard(null)} className="absolute top-3 right-3 rounded-full p-1 text-label2 hover:bg-white/8"><X className="h-4 w-4" /></button>
-      <button aria-label={photo ? 'View profile photo' : 'Profile photo unavailable'} disabled={!photo} onClick={() => setLightbox(true)} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"><Avatar id={member.id} size={64} interactive={false} /></button>
+      <button aria-label={photo ? 'View profile photo' : 'Profile photo unavailable'} aria-haspopup="dialog" aria-expanded={lightbox} disabled={!photo} onClick={() => setLightbox(true)} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"><Avatar id={member.id} size={64} interactive={false} /></button>
       <h2 className="mt-3 break-words text-[17px] font-semibold">{member.name}</h2><Mono className="text-xs text-label2">@{member.handle}</Mono>
       <div className="mt-3"><span className="rounded-full bg-white/8 px-2 py-1 text-[11px] text-label2">{member.specialty ?? 'Still exploring'}</span></div>
       <p className="mt-4 flex items-center gap-2 text-xs text-label2"><span className={cx('h-1.5 w-1.5 rounded-full', member.online ? 'bg-done' : 'bg-label3')} />{status}</p>
