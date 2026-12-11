@@ -1,16 +1,16 @@
 import type { Notification } from '../data'
 
-export const ownsNotification = (item: Notification, userId: string, isOwner: boolean) =>
+export const ownsNotification = (item: Notification, userId: string, isOwner: boolean): boolean =>
   item.recipient ? item.recipient === userId : isOwner
 
 const timestamp = (item: Notification) => {
   const value = Date.parse(item.created_at ?? '')
   return Number.isFinite(value) ? value : 0
 }
-export const newestNotifications = (items: Notification[]) => [...items].sort((a, b) =>
+export const newestNotifications = (items: Notification[]): Notification[] => [...items].sort((a, b) =>
   timestamp(b) - timestamp(a) || (b.sequence ?? 0) - (a.sequence ?? 0) || a.id.localeCompare(b.id))
 
-export function setNotificationRead(items: Notification[], userId: string, isOwner: boolean, id: string | null, unread = false) {
+export function setNotificationRead(items: Notification[], userId: string, isOwner: boolean, id: string | null, unread = false): Notification[] {
   return items.map(item => ownsNotification(item, userId, isOwner) && (id === null || item.id === id) ? { ...item, unread } : item)
 }
 
