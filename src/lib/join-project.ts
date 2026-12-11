@@ -1,4 +1,8 @@
-/** Joining is a server mutation: adopt its snapshot without replaying membership as a client edit. */
+/**
+ * Adopt the server join result without replaying membership as a client edit.
+ * Flush pending writes before loading and use the writer generation to reject
+ * stale snapshots. Retry at most three times when concurrent edits prevent adoption.
+ */
 export async function adoptJoinedWorkspace<T>(options: {
   writer: { flush: () => Promise<void>; generation: number }
   load: () => Promise<{ document: T; revision: number }>
