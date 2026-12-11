@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChevronDown, ChevronLeft, ChevronRight, Folder, KeyRound, LogOut, MoreHorizontal, Plus, Settings, Settings2 } from 'lucide-react'
+import { ChevronDown, Folder, KeyRound, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Settings, Settings2 } from 'lucide-react'
 import { ME, memberById } from './data'
 import { useMedia, useProjectTasks, useStore, type Route } from './store'
 import { Avatar, LogoMark, MenuItem, Popover, Wordmark, cx } from './ui'
@@ -15,26 +15,32 @@ const KEY_FOR: Partial<Record<Route, string>> = Object.fromEntries(Object.entrie
 const W_COLLAPSED = 64
 const W_EXPANDED = 240
 const STORAGE_KEY = 'devug.sidebar.expanded'
-/** Width spring; collapsing waits briefly so labels fade out first. */
-export const widthTransition = (expanded: boolean) => ({ type: 'spring' as const, bounce: 0, duration: 0.25, delay: expanded ? 0 : 0.08 })
+/** Labels leave first; the rail and content then share the same 200ms tween. */
+export const widthTransition = (expanded: boolean) => ({ type: 'tween' as const, ease: [0.22, 1, 0.36, 1] as const, duration: 0.2, delay: expanded ? 0 : 0.08 })
 
 /* ---------------- State ---------------- */
 
 export function useSidebarState() {
   const { preview } = useStore()
+  const storageKey = `${STORAGE_KEY}:${ME}`
   const desktop = useMedia('(min-width: 1280px)')
   const tablet = useMedia('(min-width: 768px) and (max-width: 1279px)')
-  const [stored, setStored] = useState(() => preview || localStorage.getItem(STORAGE_KEY) !== '0')
+  const [stored, setStored] = useState(() => {
+    try { return preview || localStorage.getItem(storageKey) !== '0' } catch { return true }
+  })
   const [overlayOpen, setOverlayOpen] = useState(false)
   // Desktop restores the remembered state; tablet always starts collapsed.
   const expanded = desktop ? stored : tablet ? overlayOpen : false
   useEffect(() => { if (!tablet) setOverlayOpen(false) }, [tablet])
 
-  const toggle = () => {
-    if (desktop) setStored((v) => { if (!preview) localStorage.setItem(STORAGE_KEY, v ? '0' : '1'); return !v })
+  const toggle = useCallback(() => {
+    if (desktop) setStored((v) => {
+      if (!preview) { try { localStorage.setItem(storageKey, v ? '0' : '1') } catch { /* Keep the current session usable when storage is blocked. */ } }
+      return !v
+    })
     else if (tablet) setOverlayOpen((v) => !v)
-  }
-  const close = () => setOverlayOpen(false)
+  }, [desktop, tablet, preview, storageKey])
+  const close = useCallback(() => setOverlayOpen(false), [])
   return { expanded, desktop, tablet, toggle, close, width: expanded ? W_EXPANDED : W_COLLAPSED }
 }
 
@@ -74,7 +80,7 @@ function Reveal({ children, className = '' }: { children: ReactNode; className?:
     <motion.span
       className={cx('flex min-w-0 flex-1 items-center overflow-hidden whitespace-nowrap', className)}
       initial={{ opacity: 0, x: -4 }}
-      animate={{ opacity: 1, x: 0, transition: { delay: 0.18, duration: 0.18, ease: 'easeOut' } }}
+      animate={{ opacity: 1, x: 0, transition: { delay: 0.2, duration: 0.15, ease: 'easeOut' } }}
       exit={{ opacity: 0, transition: { duration: 0.08 } }}
     >
       {children}
@@ -237,7 +243,7 @@ function UserCard({ expanded, onNavigate }: { expanded: boolean; onNavigate?: ()
 
 /* ---------------- Body (shared by rail, overlay and mobile sheet) ---------------- */
 
-export function SidebarBody({ expanded, onNavigate, touch = false }: { expanded: boolean; onNavigate?: () => void; touch?: boolean }) {
+export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: { expanded: boolean; onNavigate?: () => void; touch?: boolean; onToggle?: () => void }) {
   const s = useStore()
   const badges = useBadges()
   const [projOpen, setProjOpen] = useState(false)
@@ -263,10 +269,24 @@ export function SidebarBody({ expanded, onNavigate, touch = false }: { expanded:
       {/* Header */}
       <div className={cx('flex flex-col gap-3', touch ? 'mb-4' : 'mb-5')}>
         {!touch && (
-          <button onClick={() => nav('home')} className="press flex h-10 items-center gap-2.5 rounded-[10px] px-[3px]" aria-label="Devug home">
-            <LogoMark size={34} />
-            <AnimatePresence initial={false}>{expanded && <Reveal key="w"><Wordmark className="text-[18px]" /></Reveal>}</AnimatePresence>
-          </button>
+          <div className="flex h-10 items-center gap-2">
+            {!expanded && onToggle ? (
+              <button type="button" onClick={onToggle} aria-label="Expand sidebar" aria-expanded={false} aria-controls="devug-sidebar" className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                <span className="inline-flex transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0"><LogoMark size={34} /></span>
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-label2 opacity-0 transition-opacity duration-150 group-hover:text-white group-hover:opacity-100 group-focus-visible:text-white group-focus-visible:opacity-100"><PanelLeftOpen className="h-[18px] w-[18px]" /></span>
+                <Tooltip label="Expand sidebar" shortcut="⌘B" />
+              </button>
+            ) : (
+              <button type="button" onClick={() => nav('home')} className="press flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-[3px]" aria-label="Devug home">
+                <LogoMark size={34} />
+                <AnimatePresence initial={false}>{expanded && <Reveal key="w"><Wordmark className="text-[18px]" /></Reveal>}</AnimatePresence>
+              </button>
+            )}
+            {expanded && onToggle && <button type="button" onClick={onToggle} aria-label="Collapse sidebar" aria-expanded={true} aria-controls="devug-sidebar" className="group relative flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-label2 outline-none hover:bg-white/[0.06] hover:text-white focus-visible:ring-2 focus-visible:ring-accent">
+              <PanelLeftClose className="h-[18px] w-[18px]" />
+              <Tooltip label="Collapse sidebar" shortcut="⌘B" />
+            </button>}
+          </div>
         )}
         <AnimatePresence initial={false}>
           {expanded && (
@@ -290,22 +310,27 @@ export function SidebarBody({ expanded, onNavigate, touch = false }: { expanded:
 
       {/* Projects */}
       <div className="mt-6">
+        <AnimatePresence initial={false} mode="wait">
         {expanded ? (
-          <>
+          <motion.div key="project-list" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.2, duration: 0.15 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
             <Reveal className="mb-1.5 h-5 px-[10px]"><span className="text-[12px] font-medium tracking-wide text-label3 uppercase">Projects</span></Reveal>
             <motion.div className="flex flex-col gap-0.5" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.18, duration: 0.18 } }}>
               <ProjectList onPick={() => onNavigate?.()} onNew={() => setNewProject(true)} onJoin={() => setJoining(true)} />
             </motion.div>
-          </>
+          </motion.div>
         ) : (
-          <div className="relative">
+          <motion.div key="project-icons" className="flex flex-col gap-1" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
+            <div className="relative">
             <Row expanded={false} label="Projects" icon={<Folder className="h-5 w-5" />} onClick={() => setProjOpen((o) => !o)} active={false} />
             <Popover open={projOpen} onClose={() => setProjOpen(false)} align="side-start" className="w-60">
               <div className="px-[10px] pt-1.5 pb-1 text-[12px] font-medium tracking-wide text-label3 uppercase">Projects</div>
               <ProjectList onPick={() => setProjOpen(false)} onNew={() => { setProjOpen(false); setNewProject(true) }} onJoin={() => { setProjOpen(false); setJoining(true) }} />
             </Popover>
-          </div>
+            </div>
+            <Row touch={touch} expanded={false} label="Join with code" icon={<KeyRound className="h-5 w-5" />} onClick={() => setJoining(true)} />
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
 
       <div className="min-h-6 flex-1" />
@@ -335,6 +360,7 @@ export function Sidebar({ expanded, overlay, toggle, close }: { expanded: boolea
         )}
       </AnimatePresence>
       <motion.aside
+        id="devug-sidebar"
         className={cx('fixed top-3 bottom-3 left-3 z-40 hidden flex-col rounded-[16px] px-3 py-3 md:flex', overlay && expanded && 'float-shadow')}
         style={{ background: '#0C0C0E', border: '1px solid rgba(255,255,255,0.06)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.03)' }}
         initial={false}
@@ -342,16 +368,7 @@ export function Sidebar({ expanded, overlay, toggle, close }: { expanded: boolea
         transition={widthTransition(expanded)}
         aria-label="Sidebar"
       >
-        <SidebarBody expanded={expanded} onNavigate={overlay ? close : undefined} />
-        <button
-          onClick={toggle}
-          aria-label={expanded ? 'Collapse sidebar (Cmd+B)' : 'Expand sidebar (Cmd+B)'}
-          aria-expanded={expanded}
-          title={expanded ? 'Collapse · Cmd+B' : 'Expand · Cmd+B'}
-          className={cx('press absolute top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl border border-white/15 bg-[#1c1c1e] text-label2 shadow-lg hover:border-accent/50 hover:text-label focus-visible:outline-2 focus-visible:outline-accent', expanded ? 'right-3' : 'left-1/2 -translate-x-1/2')}
-        >
-          {expanded ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
-        </button>
+        <SidebarBody expanded={expanded} onNavigate={overlay ? close : undefined} onToggle={toggle} />
       </motion.aside>
     </>
   )
