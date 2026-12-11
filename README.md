@@ -95,6 +95,10 @@ Other discovered create flows are Projects, Prompts, Daily updates, task Comment
 
 The guided importer starts with List, AI helper and CSV template choices. The example can be cleared in one click and parsed straight into the existing review table. Detection uses the same parser as the real import. The AI helper requires a description, copies a complete prompt for an external AI (it does not send data to an AI itself), and provides a selectable fallback if clipboard access is blocked. Its header, allowed values and row limit derive from the configuration. Tasks currently support Urgent priority and have no stored phase field: phase is explicitly described as a source grouping column to map or ignore during review. Preview validation, batch creation, permissions and Undo are unchanged.
 
+## Board column display
+
+`BOARD_CARD_LIMIT` in `src/lib/board-columns.ts` controls the default collapsed limit (3). Expansion and display ordering are stored per user/project in localStorage; they do not change the task schema or fetching. New tasks, imports and status changes lead their destination column, preserving import order. Drag-and-drop saves the chosen display position, expands on hover after 400 ms, and keeps the dropped card visible. Filters temporarily expand columns without overwriting normal preferences. Large expanded columns scroll internally after 15 cards; 100+ use variable-height virtualization. Task links/search/notifications reveal the relevant column and card. Card appearance, permissions and the shared create flow remain unchanged.
+
 ## Permanent project deletion
 
 Apply `202612110017_project_deletion.sql` and `202612110018_project_delete_storage.sql` before deploying the Danger zone UI. The sole Owner opens Project settings → General → Danger zone, types the exact name, and signs in again using GitHub or their password. A signed authentication-method timestamp and a new session ID are required; refreshing an old token does not satisfy verification. Verification lasts five minutes; confirmation/auth attempts are rate-limited across tabs.

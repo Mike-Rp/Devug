@@ -89,6 +89,8 @@ function useStoreValue(preview = false) {
   const [newTask, setNewTask] = useState<null | { status: Status; type?: import('./data').TaskType }>(null)
   const [newPromptOpen, setNewPromptOpen] = useState(false)
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
+  const [boardRevealId,setBoardRevealId]=useState<string|null>(null)
+  useEffect(()=>{if(route==='task'&&pageTaskId)setBoardRevealId(pageTaskId)},[route,pageTaskId])
   const [openPromptId, setOpenPromptId] = useState<string | null>(null)
   useEffect(() => { if (route === 'vault' && pageTaskId) setOpenPromptId(pageTaskId) }, [route, pageTaskId])
   const [promptsThisHour, setPromptsThisHour] = useState(28)
@@ -303,6 +305,7 @@ function useStoreValue(preview = false) {
   const openTask = useCallback((id: string, list?: string[]) => {
     setTaskNav(list && list.includes(id) ? list : [])
     setOpenTaskId(id)
+    if(!list)setBoardRevealId(id)
   }, [])
   const openPrompt = useCallback((id: string, list?: string[]) => {
     setPromptNav(list && list.includes(id) ? list : [])
@@ -464,7 +467,7 @@ function useStoreValue(preview = false) {
     prompts, setPrompts, checkins, setCheckins, invites, setInvites, members, setMembers,
     toasts, toast, dismissToast, throttle, copy, importMutation,
     paletteOpen, setPaletteOpen, checkinOpen, setCheckinOpen, newTask, setNewTask,
-    newPromptOpen, setNewPromptOpen, openTaskId, setOpenTaskId, openPromptId, setOpenPromptId,
+    newPromptOpen, setNewPromptOpen, openTaskId, setOpenTaskId, boardRevealId, setBoardRevealId, openPromptId, setOpenPromptId,
     promptsThisHour, setPromptsThisHour,
   }
 }
