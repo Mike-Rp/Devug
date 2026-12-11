@@ -26,6 +26,7 @@ export default function Board() {
   const [q, setQ] = useState('')
   const [types, setTypes] = useState<TaskType[]>([])
   const [people, setPeople] = useState<string[]>([])
+  useEffect(() => { if (s.boardPerson) { setPeople([s.boardPerson]); setView('All'); s.setBoardPerson(null) } }, [s.boardPerson, s.setBoardPerson])
   const [tab, setTab] = useState<Status>('In Progress')
   const [view, setView] = useState<QuickView>('All')
   const [layout, setLayout] = useState<'Board' | 'List'>('Board')
@@ -146,7 +147,7 @@ export default function Board() {
 
   const onCardDown = (e: React.PointerEvent, task: Task) => {
     if (mobile || e.button !== 0) return
-    if ((e.target as HTMLElement).closest('button')) return
+    if ((e.target as HTMLElement).closest('button,[data-member-profile]')) return
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     pending.current = { task, sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, w: r.width, type: e.pointerType }
     if (e.pointerType !== 'mouse') {

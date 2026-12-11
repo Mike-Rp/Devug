@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Bell, BellOff, Check, CheckCheck, Circle, KeyRound, MoreHorizontal } from 'lucide-react'
-import type { Notification } from './data'
+import { ME, type Notification } from './data'
 import { useStore } from './store'
 import { PageHeader } from './shell'
 import { AnchoredMenu, Avatar, Segmented, cx, useAnchor, useOutside } from './ui'
@@ -13,7 +13,8 @@ type Filter = 'All' | 'Mentions' | 'Unread'
 
 export function useNotifications() {
   const s = useStore()
-  const visible = s.notifications.filter((n) => !n.task || !s.mutedTasks.includes(n.task))
+  const preferences = s.members.find(member => member.id === ME)?.notificationPreferences
+  const visible = s.notifications.filter(n => (!n.task || !s.mutedTasks.includes(n.task)) && (n.kind === 'mention' ? preferences?.mentions !== false : preferences?.activity !== false))
   const unread = visible.filter((n) => n.unread).length
   const setRead = (id: string, unread = false) => s.setNotifications((ns) => ns.map((n) => (n.id === id ? { ...n, unread } : n)))
   const markAll = () => s.setNotifications((ns) => ns.map((n) => ({ ...n, unread: false })))

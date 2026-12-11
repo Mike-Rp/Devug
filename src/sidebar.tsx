@@ -1,3 +1,4 @@
+import AccountMenu from './components/AccountMenu'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDown, Folder, KeyRound, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Settings, Settings2 } from 'lucide-react'
@@ -193,51 +194,8 @@ function ProjectList({ onPick, onNew, onJoin }: { onPick: () => void; onNew: () 
         {s.isOwner && (
           <button onClick={onNew} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><Plus className="h-4 w-4" /></span> New project</button>
         )}
-        {!s.preview && <button onClick={onJoin} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><KeyRound className="h-4 w-4" /></span> Join with code</button>}
       </div>
     </>
-  )
-}
-
-function UserCard({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () => void }) {
-  const s = useStore()
-  const [open, setOpen] = useState(false)
-  const me = memberById(ME)!
-  const menu = (
-    <Popover open={open} onClose={() => setOpen(false)} align={expanded ? 'up' : 'side-end'} className="w-52">
-      <div className="px-2.5 pt-1.5 pb-2">
-        <div className="text-[14px] font-semibold">{me.name}</div>
-        <div className="font-mono text-[12px] text-label2">@{me.handle}</div>
-      </div>
-      <MenuItem onClick={() => { setOpen(false); onNavigate?.(); s.go('settings') }}><Settings className="h-4 w-4 text-label2" /> Settings</MenuItem>
-      <MenuItem danger onClick={() => { onNavigate?.(); void s.signOut() }}><LogOut className="h-4 w-4" /> Sign out</MenuItem>
-    </Popover>
-  )
-  if (!expanded) {
-    return (
-      <div className="relative flex justify-center">
-        <button aria-label="Account" onClick={() => setOpen((o) => !o)} className="group press relative flex h-10 w-10 items-center justify-center rounded-full">
-          <Avatar id={ME} size={32} />
-          {!open && <Tooltip label={`${me.first} · ${me.role}`} />}
-        </button>
-        {menu}
-      </div>
-    )
-  }
-  return (
-    <div className="relative">
-      <div className="flex items-center gap-3 rounded-[12px] bg-white/[0.04] p-2">
-        <Avatar id={ME} size={32} />
-        <Reveal className="flex-col !items-start">
-          <span className="text-[14px] leading-tight font-medium">{me.name}</span>
-          <span className="text-[12px] leading-tight text-label3">{me.role}</span>
-        </Reveal>
-        <button aria-label="Account menu" onClick={() => setOpen((o) => !o)} className="press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-label2 hover:bg-white/8 hover:text-label">
-          <MoreHorizontal className="h-4 w-4" />
-        </button>
-      </div>
-      {menu}
-    </div>
   )
 }
 
@@ -267,7 +225,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className={cx('flex flex-col gap-3', touch ? 'mb-4' : 'mb-5')}>
+      <div className={cx('flex shrink-0 flex-col gap-3', touch ? 'mb-4' : 'mb-5')}>
         {!touch && (
           <div className="flex h-10 items-center gap-2">
             {!expanded && onToggle ? (
@@ -299,7 +257,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
       </div>
 
       {/* Nav */}
-      <nav className="flex flex-col gap-1">
+      <nav className="flex shrink-0 flex-col gap-1">
         {NAV.slice(0, 6).map((n) => (
           <Row key={n.route} touch={touch} expanded={expanded} label={n.label} active={s.route === n.route} shortcut={KEY_FOR[n.route]}
             icon={<n.icon className={cx('h-5 w-5', s.route === n.route ? 'text-accent' : '')} />}
@@ -309,7 +267,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
       </nav>
 
       {/* Projects */}
-      <div className="mt-6">
+      <div className={cx('mt-6 min-h-0 flex-1', expanded && 'thin-scroll overflow-y-auto')}>
         <AnimatePresence initial={false} mode="wait">
         {expanded ? (
           <motion.div key="project-list" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.2, duration: 0.15 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
@@ -327,19 +285,18 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
               <ProjectList onPick={() => setProjOpen(false)} onNew={() => { setProjOpen(false); setNewProject(true) }} onJoin={() => { setProjOpen(false); setJoining(true) }} />
             </Popover>
             </div>
-            <Row touch={touch} expanded={false} label="Join with code" icon={<KeyRound className="h-5 w-5" />} onClick={() => setJoining(true)} />
+
           </motion.div>
         )}
         </AnimatePresence>
       </div>
 
-      <div className="min-h-6 flex-1" />
+      <div className="h-4 shrink-0" />
 
       {/* Bottom */}
-      <div className="flex flex-col gap-2">
-        <Row touch={touch} expanded={expanded} label="Settings" active={s.route === 'settings'} shortcut={KEY_FOR.settings}
-          icon={<Settings className={cx('h-5 w-5', s.route === 'settings' ? 'text-accent' : '')} />} onClick={() => nav('settings')} />
-        <UserCard expanded={expanded} onNavigate={onNavigate} />
+      <div className="flex shrink-0 flex-col gap-2">
+        <Row touch={touch} expanded={expanded} label="Join with code" icon={<KeyRound className="h-5 w-5" />} onClick={() => setJoining(true)} />
+        {!touch && <AccountMenu expanded={expanded} onNavigate={onNavigate} />}
       </div>
 
       <CreateProjectModal open={newProject} onClose={() => setNewProject(false)} />

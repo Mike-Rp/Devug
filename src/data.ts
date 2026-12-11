@@ -14,6 +14,9 @@ export interface Member {
   joined: string
   color: string
   online: boolean
+  avatarVersion?: string | null
+  lastSeen?: string | null
+  notificationPreferences?: { mentions: boolean; activity: boolean }
   specialty?: import('./lib/member-profile').DeveloperRole | null
   onboarded?: boolean
 }

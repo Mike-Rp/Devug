@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { COMMITS, COMMIT_ENTRIES, ME, NOW_WORKING, type CheckIn, type Task } from '../data'
 import { TODAY_LABEL, useProjectTasks, useStore } from '../store'
-import { Avatar, Button, CompletionCaption, CompletionMark, TaskTitle, DueChip, Mono, Popover, Segmented, Select, TODAY, TypeTag, cx, daysFromToday, isDueToday, isOverdue, parseDue } from '../ui'
+import { MemberName, Avatar, Button, CompletionCaption, CompletionMark, TaskTitle, DueChip, Mono, Popover, Segmented, Select, TODAY, TypeTag, cx, daysFromToday, isDueToday, isOverdue, parseDue } from '../ui'
 import { completionActor } from '../lib/task-completion'
 import { useCountUp, useWidth } from './landing/parts'
 import { UpdateLines } from './Checkins'
@@ -324,7 +324,7 @@ const DUE_GRID = 'grid grid-cols-[minmax(0,1fr)_104px_120px_112px] items-center'
 function UpdateEntry({ c, name }: { c: CheckIn; name?: string }) {
   return (
     <div className="mb-2 rounded-[10px] bg-[#17171B] p-3">
-      <div className="mb-2 flex items-center gap-2"><Avatar id={c.member} size={22} /><span className="text-[14px] font-medium">{name}</span><span className="text-[12px] text-label3">{c.when}</span></div>
+      <div className="mb-2 flex items-center gap-2"><Avatar id={c.member} size={22} /><MemberName id={c.member} className="text-[14px] font-medium">{name}</MemberName><span className="text-[12px] text-label3">{c.when}</span></div>
       <UpdateLines c={c} compact />
     </div>
   )
@@ -472,7 +472,7 @@ export default function Dashboard() {
             <AnimatePresence initial={false} mode="popLayout">
               {shownFeed.map((f) => (
                 <motion.li key={f.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-                  <button data-task-item onClick={f.open} disabled={!f.open} className="flex min-h-[52px] w-full items-center gap-3 rounded-[10px] bg-[#17171B] px-3 py-2 text-left transition-colors enabled:hover:bg-[#1d1d22]">
+                  <button data-task-item onClick={f.open} aria-disabled={!f.open} className="flex min-h-[52px] w-full items-center gap-3 rounded-[10px] bg-[#17171B] px-3 py-2 text-left transition-colors enabled:hover:bg-[#1d1d22]">
                     {f.icon ?? <Avatar id={f.who} size={28} />}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13.5px]">{f.title}</span>
@@ -501,7 +501,7 @@ export default function Dashboard() {
                     return (
                       <tr key={m.id} data-task-item onClick={() => t && s.openTask(t.id, s.team.map((x) => NOW_WORKING[x.id]).filter((x): x is string => !!x))}
                         className={cx('group', t && 'cursor-pointer')}>
-                        <td className="rounded-l-[10px] px-3 py-2.5 transition-colors group-hover:bg-[#17171B]"><span className="flex items-center gap-2.5"><Avatar id={m.id} size={28} presence /><span className="font-medium">{m.first}</span></span></td>
+                        <td className="rounded-l-[10px] px-3 py-2.5 transition-colors group-hover:bg-[#17171B]"><span className="flex items-center gap-2.5"><Avatar id={m.id} size={28} presence /><span className="font-medium"><MemberName id={m.id}>{m.first}</MemberName></span></span></td>
                         <td className="py-2.5 pr-3 transition-colors group-hover:bg-[#17171B]">{t ? <span className="flex min-w-0 items-center gap-2"><Mono className="shrink-0 text-label3">{t.id}</Mono><span className="min-w-0"><TaskTitle task={t} className="block truncate" /><CompletionCaption task={t} /></span></span> : <span className="text-label3">{m.online ? 'Available' : 'Offline'}</span>}</td>
                         <td className="py-2.5 transition-colors group-hover:bg-[#17171B]">{t ? <Pill label={t.status} /> : <span className="text-label3">—</span>}</td>
                         <td className="rounded-r-[10px] px-3 py-2.5 text-right text-[13px] text-label2 tabular-nums transition-colors group-hover:bg-[#17171B]">{s.live ? t?.activity.at(-1)?.when ?? '—' : UPDATED[m.id]}</td>

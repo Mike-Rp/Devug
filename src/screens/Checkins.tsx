@@ -3,7 +3,7 @@ import { CircleCheck, CircleDot, MessageSquareText, OctagonAlert, Plus } from 'l
 import { memberById, type CheckIn } from '../data'
 import { useStore } from '../store'
 import { PageHeader } from '../shell'
-import { Avatar, Button, EmptyState, cx } from '../ui'
+import { MemberName, Avatar, Button, EmptyState, cx } from '../ui'
 
 /** "DVG-17 GitHub webhook → changelog" renders the ID as a link to the task. */
 function WithTaskLink({ text }: { text: string }) {
@@ -58,7 +58,7 @@ export function UpdateCard({ c, highlight = false }: { c: CheckIn; highlight?: b
       <header className="mb-4 flex items-center gap-3">
         <Avatar id={c.member} size={36} presence />
         <div className="flex-1">
-          <div className="text-[15px] font-semibold">{m.name}</div>
+          <div className="text-[15px] font-semibold"><MemberName id={m.id}>{m.name}</MemberName></div>
           <div className="text-[12px] text-label3">{c.when}</div>
         </div>
       </header>
@@ -73,7 +73,7 @@ export function MissingUpdate({ member, mine, onPost, compact = false }: { membe
     <div className={cx('flex items-center gap-3 rounded-[20px] border border-dashed border-white/10', compact ? 'p-3' : 'p-5')}>
       <span className="opacity-40"><Avatar id={member} size={compact ? 28 : 36} /></span>
       <div className="min-w-0 flex-1">
-        <div className="text-[15px] font-medium text-label2">{m.first}{mine && ' (you)'}</div>
+        <div className="text-[15px] font-medium text-label2"><MemberName id={m.id}>{m.first}</MemberName>{mine && ' (you)'}</div>
         <div className="text-[13px] text-label3">No update yet</div>
       </div>
       {mine && <Button size="sm" variant="primary" onClick={onPost}>Post your update</Button>}

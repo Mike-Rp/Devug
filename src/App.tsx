@@ -1,3 +1,5 @@
+import SettingsModal from './components/SettingsModal'
+import ProfileCard from './components/ProfileCard'
 import { MotionConfig } from 'motion/react'
 import { useEffect } from 'react'
 import { StoreProvider, useStore } from './store'
@@ -13,7 +15,6 @@ import Bugs from './screens/Bugs'
 import Changelog from './screens/Changelog'
 import Vault from './screens/Vault'
 import Checkins from './screens/Checkins'
-import Settings from './screens/Settings'
 import { NotificationsPage } from './notifications'
 import { FreshProjectInvite, OpenProject, ProjectSettings } from './projects'
 import { DatabaseProvider, useDatabase } from './database'
@@ -39,7 +40,7 @@ function Router() {
   if (database.live && (route === 'login' || route === 'join')) return <DashboardEntry />
   if (route === 'login') return <Login />
   if (route === 'join') return <Join />
-  const page = { home: <Dashboard />, board: <Board />, bugs: <Bugs />, changelog: <Changelog />, vault: <Vault />, checkins: <Checkins />, settings: <Settings />, notifications: <NotificationsPage />, task: <TaskPage />, project: <ProjectSettings />, open: <OpenProject /> }[route]
+  const page = { home: <Dashboard />, board: <Board />, bugs: <Bugs />, changelog: <Changelog />, vault: <Vault />, checkins: <Checkins />, settings: null, notifications: <NotificationsPage />, task: <TaskPage />, project: <ProjectSettings />, open: <OpenProject /> }[route]
   return (
     <>
       <Shell>{page}</Shell>
@@ -50,6 +51,8 @@ function Router() {
       <CheckinModal />
       <CommandPalette />
       <FreshProjectInvite />
+      <SettingsModal />
+      <ProfileCard />
     </>
   )
 }

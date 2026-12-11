@@ -16,7 +16,7 @@ import { COMMITS, ME, MEMBERS, PRIORITIES, SEVERITIES, STATUSES, TYPES, memberBy
 import { useIsMobile, useMedia, useStore } from './store'
 import { SkillBadge, UpvoteButton, VisibilityBadge, VisibilitySelect, visFromValue, visValue } from './overlays'
 import {
-  AnchoredMenu, Avatar, BUG_STATUSES, Button, CheckCircle, CompletionCaption, CommitTag, DatePicker, Input, Modal, Mono, Select, SeverityBadge, Textarea, TypeTag,
+  AnchoredMenu, MemberName, Avatar, BUG_STATUSES, Button, CheckCircle, CompletionCaption, CommitTag, DatePicker, Input, Modal, Mono, Select, SeverityBadge, Textarea, TypeTag,
   UNASSIGNED, Shortcut, bugStatusIcon, bugStatusOf, statusForBug, assigneeHandle, assigneeIcon, assigneeName, cx, priorityIcon, severityIcon, statusIcon, typeIcon, useAnchor, useOutside,
 } from './ui'
 
@@ -273,7 +273,7 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
     { label: 'Type', node: <Select {...ghost} label="Type" value={t.type} onChange={(v) => up({ type: v })} options={TYPES} icon={typeIcon} /> },
     { label: 'Assignee', node: <Select {...ghost} label="Assignee" value={t.assignee ?? UNASSIGNED} onChange={(v) => up({ assignee: v === UNASSIGNED ? undefined : v })} options={[UNASSIGNED, ...s.members.filter(member => s.projects.find(project => project.id === t.project)?.members.includes(member.id)).map(member => member.id)]} render={assigneeName} icon={assigneeIcon} detail={assigneeHandle} /> },
     { label: 'Due', node: <DatePicker variant="ghost" value={t.due} onChange={(v) => up({ due: v })} /> },
-    { label: 'Reporter', node: <PropStatic><Avatar id={t.reporter} size={20} /><span className="truncate">{memberById(t.reporter)?.name}</span></PropStatic> },
+    { label: 'Reporter', node: <PropStatic><Avatar id={t.reporter} size={20} /><span className="truncate"><MemberName id={t.reporter} /></span></PropStatic> },
     ...(t.milestone ? [{ label: 'Milestone', node: <PropStatic><Flag className="h-4 w-4 text-label2" /><span className="truncate">{t.milestone}</span></PropStatic> }] : []),
   ]
   const fixed = isBug && t.status === 'Done'
@@ -347,7 +347,7 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
             <div key={c.id} data-focus-key={`comment-${c.id}`} className={cx('flex min-w-0 gap-3', flashCls(`comment-${c.id}`))}>
               <Avatar id={c.author} size={28} />
               <div className="min-w-0 flex-1">
-                <div className="text-[13px]"><span className="font-medium">{memberById(c.author)?.name}</span> <span className="text-label3">{c.when}</span></div>
+                <div className="text-[13px]"><span className="font-medium"><MemberName id={c.author} /></span> <span className="text-label3">{c.when}</span></div>
                 <p className="mt-0.5 text-[14px] leading-relaxed break-words whitespace-pre-wrap text-label/90">{c.text}</p>
               </div>
             </div>
@@ -365,7 +365,7 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
             {[...t.activity].reverse().map((a) => (
               <li key={a.id} className="relative text-[13px] text-label2">
                 <span className="absolute top-1.5 -left-[19px] h-[9px] w-[9px] rounded-full bg-fill ring-2 ring-card" />
-                <span className="font-medium text-label">{memberById(a.who)?.first}</span> {a.text} · <span className="text-label3">{a.when}</span>
+                <span className="font-medium text-label"><MemberName id={a.who}>{memberById(a.who)?.first}</MemberName></span> {a.text} · <span className="text-label3">{a.when}</span>
               </li>
             ))}
           </ol>
@@ -561,7 +561,7 @@ function PromptContent({ p }: { p: Prompt }) {
   const upvote = () => { if (s.throttle()) void s.votePrompt(p.id) }
 
   const items: PropItem[] = [
-    { label: 'Author', node: <PropStatic><Avatar id={p.author} size={20} /><span className="truncate">{author?.name}</span></PropStatic> },
+    { label: 'Author', node: <PropStatic><Avatar id={p.author} size={20} /><span className="truncate"><MemberName id={p.author}>{author?.name}</MemberName></span></PropStatic> },
     { label: 'Visibility', node: p.author === ME ? <VisibilitySelect variant="ghost" value={visValue(p)} onChange={setVis} /> : <PropStatic><VisibilityBadge p={p} /></PropStatic> },
     { label: 'Version', node: <Select variant="ghost" label="Version" value={String(ver)} onChange={(v) => setVer(Number(v))} options={p.versions.map((_, i) => String(i))}
         render={(i) => `v${p.versions[+i].v}`} icon={() => <History className="h-4 w-4 text-label2" />} detail={(i) => p.versions[+i].note} /> },

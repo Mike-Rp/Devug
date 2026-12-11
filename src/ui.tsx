@@ -1,3 +1,4 @@
+import { useAvatarUrl } from './lib/avatars'
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
@@ -53,23 +54,37 @@ export function Wordmark({ className = 'text-[19px]' }: { className?: string }) 
 
 /* ---------- People ---------- */
 
-export function Avatar({ id, size = 28, ring = false, presence = false }: { id?: string; size?: number; ring?: boolean; presence?: boolean }) {
+export function Avatar({ id, size = 28, ring = false, presence = false, interactive = true }: { id?: string; size?: number; ring?: boolean; presence?: boolean; interactive?: boolean }) {
   const store = useOptionalStore()
   const m = store?.members.find(member => member.id === id) ?? memberById(id)
+  const photo = useAvatarUrl(id, m?.avatarVersion)
+  const [failed, setFailed] = useState('')
+  const clickable = Boolean(interactive && store && !store.preview && m)
   const initials = m ? m.name.split(' ').map((p) => p[0]).join('').slice(0, 2) : '?'
   return (
-    <span className="relative inline-flex shrink-0" title={m?.name}>
+    <span className={cx('relative inline-flex shrink-0 rounded-full', clickable && 'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent')} title={m?.name}
+      data-member-profile={clickable ? id : undefined} role={clickable ? 'button' : undefined} tabIndex={clickable ? 0 : undefined} aria-label={clickable ? 'View profile: ' + m?.name : m?.name}
+      onClick={clickable ? event => { event.stopPropagation(); store?.showProfile(id!, event.currentTarget) } : undefined}
+      onKeyDown={clickable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); store?.showProfile(id!, event.currentTarget) } } : undefined}>
       <span
         className={cx('inline-flex items-center justify-center rounded-full font-semibold text-white', ring && 'ring-2 ring-bg')}
         style={{ width: size, height: size, fontSize: size * 0.38, background: m ? `linear-gradient(150deg, ${m.color}, ${m.color}AA)` : '#3a3a3c' }}
       >
-        {initials}
+        {photo && failed !== photo ? <img src={photo} alt="" className="h-full w-full rounded-full object-cover" onError={() => setFailed(photo)} /> : initials}
       </span>
       {presence && m && (
         <span className={cx('absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-card', m.online ? 'bg-done' : 'bg-fill')} style={{ width: size * 0.32, height: size * 0.32 }} />
       )}
     </span>
   )
+}
+
+export function MemberName({ id, children, className = '' }: { id?: string; children?: ReactNode; className?: string }) {
+  const store = useOptionalStore()
+  const member = store?.members.find(item => item.id === id) ?? memberById(id)
+  return <span data-member-profile={id} role="button" tabIndex={0} className={cx('cursor-pointer rounded outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-accent', className)}
+    onClick={event => { event.stopPropagation(); if (id) store?.showProfile(id, event.currentTarget) }}
+    onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); if (id) store?.showProfile(id, event.currentTarget) } }}>{children ?? member?.name}</span>
 }
 
 /* ---------- Tags ---------- */
@@ -196,6 +211,7 @@ export function Segmented<T extends string>({ options, value, onChange, id, clas
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button
+      type="button"
       role="switch"
       aria-checked={on}
       aria-label={label}
@@ -772,8 +788,8 @@ export function TaskTitle({ task, className = '' }: { task: Task; className?: st
 
 export function CompletionCaption({ task, className = '' }: { task: Task; className?: string }) {
   if (task.status !== 'Done') return null
-  const who = memberById(completionActor(task))?.first
-  return <span className={cx('mt-1 block text-[12px] leading-normal text-label2', className)}>{task.type === 'Bug' ? 'Fixed' : 'Done'}{task.doneAt && ` · ${task.doneAt}`}{who && ` by ${who}`}</span>
+  const id = completionActor(task), who = memberById(id)?.first
+  return <span className={cx('mt-1 block text-[12px] leading-normal text-label2', className)}>{task.type === 'Bug' ? 'Fixed' : 'Done'}{task.doneAt && ` · ${task.doneAt}`}{who && <> by <MemberName id={id}>{who}</MemberName></>}</span>
 }
 
 export function CheckCircle({ done, onToggle, label, size = 20 }: { done: boolean; onToggle: () => void; label: string; size?: number }) {

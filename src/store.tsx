@@ -10,6 +10,8 @@ import {
   type CheckIn, type Invite, type Member, type Notification, type Project, type ProjectCode, type Prompt, type Status, type Task,
 } from './data'
 
+export type SettingsSection = 'Profile' | 'Account' | 'Notifications' | 'General' | 'Members' | 'Invite codes'
+
 export type Route =
   | 'landing' | 'login' | 'join'
   | 'home' | 'board' | 'bugs' | 'changelog' | 'vault' | 'checkins' | 'settings' | 'notifications' | 'task' | 'project' | 'open'
@@ -72,6 +74,11 @@ function useStoreValue(preview = false) {
   const seenNotifications = useRef(new Set(initial?.notifications.map(item => item.id) ?? []))
   const [toasts, setToasts] = useState<Toast[]>([])
   const [freshProjectInvite, setFreshProjectInvite] = useState<CreatedInvite | null>(null)
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null)
+  const openSettings = useCallback((section: SettingsSection = 'Profile') => setSettingsSection(section), [])
+  const [profileCard, setProfileCard] = useState<{ id: string; anchor: HTMLElement } | null>(null)
+  const showProfile = useCallback((id: string, anchor: HTMLElement) => setProfileCard({ id, anchor }), [])
+  const [boardPerson, setBoardPerson] = useState<string | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [checkinOpen, setCheckinOpen] = useState(false)
   const [newTask, setNewTask] = useState<null | { status: Status; type?: import('./data').TaskType }>(null)
@@ -238,7 +245,18 @@ function useStoreValue(preview = false) {
     if (route === 'checkins') setSeenCheckins(checkins.map((c) => c.id))
   }, [route, checkins])
 
+  useEffect(() => {
+    if (route === 'settings') {
+      setSettingsSection('Profile')
+      const path = sessionStorage.getItem(`devug.last-page:${ME}`)
+      navigateApp(path && !path.includes('settings') ? path : '/home', true)
+    } else if (!['landing', 'login', 'join'].includes(route)) {
+      sessionStorage.setItem(`devug.last-page:${ME}`, routePath(route, pageTaskId))
+    }
+  }, [route, pageTaskId])
+
   const go = useCallback((r: Route) => {
+    if (r === 'settings') { setSettingsSection('Profile'); setPaletteOpen(false); return }
     navigateApp(routePath(r))
     setRoute(r)
     setPageTaskId(null)
@@ -257,12 +275,13 @@ function useStoreValue(preview = false) {
   }, [])
   /** Routes that carry an id: project settings (#/project/:id) and project links (#/open/:id). */
   const goWith = useCallback((r: 'project' | 'open', id: string) => {
+    if (r === 'project') { setProject(id); setSettingsSection('General'); return }
     navigateApp(routePath(r, id))
     setRoute(r)
     setPageTaskId(id)
     setPaletteOpen(false)
     window.scrollTo({ top: 0 })
-  }, [])
+  }, [setProject])
 
   const goTaskPage = useCallback((id: string) => {
     setBackRoute((b) => (route === 'task' ? b : route))
@@ -386,6 +405,7 @@ function useStoreValue(preview = false) {
   }, [allPrompts, live, toast])
 
   return {
+    settingsSection, setSettingsSection, openSettings, profileCard, setProfileCard, showProfile, boardPerson, setBoardPerson,
     live, preview, document, signOut, createInvite, revokeInvite, removeMember, votePrompt, freshProjectInvite, setFreshProjectInvite, highlightMembers, realtimeConnection,
     toggleDone, boardPreset, setBoardPreset, githubConnected, setGithubConnected, guideDismissed, setGuideDismissed,
     viewer, setViewer, isOwner, myProjects, canAccess, currentProject, team, visibleMembers, allTasks,

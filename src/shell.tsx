@@ -1,3 +1,4 @@
+import AccountMenu from './components/AccountMenu'
 import { useEffect, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import {
@@ -102,27 +103,6 @@ function ProjectSwitcher() {
   )
 }
 
-function AvatarMenu({ size = 30 }: { size?: number }) {
-  const { go, signOut } = useStore()
-  const [open, setOpen] = useState(false)
-  const me = memberById(ME)!
-  return (
-    <div className="relative">
-      <button aria-label="Account" onClick={() => setOpen((o) => !o)} className="press inline-flex h-11 w-11 items-center justify-center rounded-full md:h-9 md:w-9">
-        <Avatar id={ME} size={size} />
-      </button>
-      <Popover open={open} onClose={() => setOpen(false)} className="w-56">
-        <div className="px-2.5 pt-1.5 pb-2">
-          <div className="text-[14px] font-semibold">{me.name}</div>
-          <div className="font-mono text-[12px] text-label2">@{me.handle} · {me.role}</div>
-        </div>
-        <MenuItem onClick={() => { go('settings'); setOpen(false) }}><Settings className="h-4 w-4 text-label2" /> Settings</MenuItem>
-        <MenuItem danger onClick={() => { void signOut() }}><LogOut className="h-4 w-4" /> Sign out</MenuItem>
-      </Popover>
-    </div>
-  )
-}
-
 function TopBar() {
   const { setPaletteOpen } = useStore()
   const scrolled = useScrolled()
@@ -140,7 +120,7 @@ function TopBar() {
         </button>
         <button aria-label="Search" onClick={() => setPaletteOpen(true)} className="press inline-flex h-10 w-10 items-center justify-center rounded-full text-label2 hover:bg-white/8 lg:hidden"><Search className="h-[18px] w-[18px]" /></button>
         <NotificationsBell />
-        <AvatarMenu />
+        <div className="md:hidden"><AccountMenu mobile /></div>
       </div>
     </header>
   )

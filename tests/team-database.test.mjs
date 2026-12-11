@@ -28,7 +28,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       alter table storage.objects enable row level security;
       create function storage.foldername(path text) returns text[] language sql immutable as $$select string_to_array(path,'/')$$;
       grant usage on schema storage to authenticated;
-      grant select,insert,delete on storage.objects to authenticated;
+      grant select,insert,update,delete on storage.objects to authenticated;
       -- Local contract fixture for Supabase Vault. Production encryption is provided by the Vault extension.
       create schema vault;
       create table vault.secrets(id uuid primary key default gen_random_uuid(),secret text,name text,description text);
@@ -40,7 +40,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth,public to anon,authenticated;
       grant execute on function auth.uid() to anon,authenticated;`)
-    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql', '202612110007_bug_screenshots.sql', '202612110008_task_attachments.sql', '202612110009_storage_upload_probe.sql', '202612110010_task_links.sql']) {
+    for (const migration of ['202612100001_workspace_storage.sql', '202612100002_owner_and_invites.sql', '202612110001_project_invite_admission.sql', '202612110002_member_profiles.sql', '202612110003_reveal_invite_codes.sql', '202612110004_project_invite_rejoin.sql', '202612110005_project_realtime.sql', '202612110006_authored_entries.sql', '202612110007_bug_screenshots.sql', '202612110008_task_attachments.sql', '202612110009_storage_upload_probe.sql', '202612110010_task_links.sql', '202612110011_profile_avatars.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'))
     }
     await actor(stranger)
@@ -98,6 +98,16 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await change('tasks', task.id, null, task)
     assert.equal((await rpc('resolve_devug_task', [task.id])).status, 'accessible')
     assert.equal((await rpc('resolve_devug_task', ['MISSING'])).status, 'not_found')
+    await db.query('insert into storage.objects(bucket_id,name,metadata,owner_id) values($1,$2,$3,$4)', ['avatars', owner + '/avatar.webp', JSON.stringify({size:5000,mimetype:'image/webp'}),owner])
+    assert.ok((await load()).document.members.find(person => person.id === owner).avatarVersion)
+    await actor(member)
+    assert.equal((await db.query("select count(*)::int as n from storage.objects where bucket_id='avatars'")).rows[0].n, 0, 'profiles without a shared project cannot read the photo')
+    await assert.rejects(db.query('insert into storage.objects(bucket_id,name,metadata,owner_id) values($1,$2,$3,$4)', ['avatars', owner + '/avatar.webp', JSON.stringify({size:5000,mimetype:'image/webp'}),member]), /row-level security/)
+    await assert.rejects(db.query('insert into storage.objects(bucket_id,name,metadata,owner_id) values($1,$2,$3,$4)', ['avatars', member + '/avatar.webp', JSON.stringify({size:2097153,mimetype:'image/webp'}),member]), /up to 2 MB/)
+    await assert.rejects(db.query('insert into storage.objects(bucket_id,name,metadata,owner_id) values($1,$2,$3,$4)', ['avatars', member + '/avatar.webp', JSON.stringify({size:5000,mimetype:'image/png'}),member]), /WebP/)
+    await rpc('update_devug_preferences', [false, true])
+    assert.deepEqual((await load()).document.members.find(person => person.id === member).notificationPreferences, {mentions:false,activity:true})
+    await actor(owner)
     const privatePrompt = { id: 'secret', author: owner, title: 'Private', visibility: 'Private', versions: [], tags: [] }
     await change('prompts', 'secret', null, privatePrompt)
     await actor(member)
@@ -138,7 +148,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     assert.equal((await rpc('redeem_devug_invite', [projectInvite.code, 'project'])).status, 'joined')
     const visible = (await load()).document
     await db.query('insert into storage.objects(bucket_id,name) values($1,$2)', ['devug-bug-screenshots', `web/${member}/bug.png`])
-    assert.equal((await db.query('select * from storage.objects')).rows.length, 1, 'project members can read only their project screenshots')
+    assert.equal((await db.query("select * from storage.objects where bucket_id='devug-bug-screenshots'")).rows.length, 1, 'project members can read only their project screenshots')
     await assert.rejects(db.query('insert into storage.objects(bucket_id,name) values($1,$2)', ['devug-bug-screenshots', `web/${owner}/spoof.png`]), /row-level security/)
     const unassignedBug = { ...task, id: 'DVG-BUG', type: 'Bug', reporter: member, due: '', screenshots: [{ id: 'shot', name: 'bug.png', path: `web/${member}/bug.png` }] }
     await change('tasks', unassignedBug.id, null, unassignedBug)
@@ -177,6 +187,7 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     assert.equal(visible.tasks.length, 1)
     assert.deepEqual(visible.prompts, [])
     await assert.rejects(change('projects', 'web', visible.projects[0], { ...visible.projects[0], members: [member] }), /Only Mike-Rp/)
+    assert.equal((await db.query("select count(*)::int as n from storage.objects where bucket_id='avatars'")).rows[0].n, 1, 'shared project members can view the owner photo')
     await change('tasks', task.id, task, { ...task, status: 'In Progress' })
     const authoredTask = { ...task, id: 'DVG-LIVE', reporter: member, activity: [{ id: 'created', who: member, text: 'created task', when: 'just now' }] }
     await change('tasks', authoredTask.id, null, authoredTask)

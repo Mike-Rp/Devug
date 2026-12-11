@@ -10,7 +10,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleCheck, Copy, Eye, KeyR
 import { LAST_ACTIVE, ME, OWNER, PROJECT_COLORS, memberById, type Project, type ProjectCode } from './data'
 import { useStore, VIEWERS } from './store'
 import { PageHeader } from './shell'
-import { Avatar, Button, Checkbox, Field, GithubIcon, Input, MenuItem, Modal, Mono, Popover, SPRING, Segmented, Select, cx } from './ui'
+import { MemberName, Avatar, Button, Checkbox, Field, GithubIcon, Input, MenuItem, Modal, Mono, Popover, SPRING, Segmented, Select, cx } from './ui'
 
 /* ================= Helpers ================= */
 
@@ -86,7 +86,7 @@ export function MemberPicker({ selected, onChange, already = [] }: { selected: s
               <Checkbox checked={on} />
               <Avatar id={m.id} size={28} />
               <span className="min-w-0 flex-1">
-                <span className="flex items-baseline gap-2"><span className="truncate text-[14px] font-medium">{m.name}</span><Mono className="truncate text-[12px] text-label3">@{m.handle}</Mono></span>
+                <span className="flex items-baseline gap-2"><span className="truncate text-[14px] font-medium"><MemberName id={m.id}>{m.name}</MemberName></span><Mono className="truncate text-[12px] text-label3">@{m.handle}</Mono></span>
                 {m.specialty && <span className="mt-0.5 block text-[12px] text-label2">{m.specialty}</span>}
                 <span className="mt-1 flex flex-wrap gap-1">
                   {inIt ? <span className="text-[12px] text-label3">Already in this project</span>
@@ -454,7 +454,7 @@ export function ProjectSettings() {
   )
 }
 
-function ProjectMembers({ p }: { p: Project }) {
+export function ProjectMembers({ p, section = 'all' }: { p: Project; section?: 'all' | 'Members' | 'Invite codes' }) {
   const s = useStore()
   const [adding, setAdding] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -464,35 +464,35 @@ function ProjectMembers({ p }: { p: Project }) {
   const rm = removing ? memberById(removing) : null
   return (
     <div className="space-y-10">
-      <section>
+      {section !== 'Invite codes' && <section>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-[22px] font-semibold tracking-[-0.3px]">Members</h2>
-            <p className="mt-0.5 text-[14px] text-label2"><span className="text-label">{people.length} member{people.length === 1 ? '' : 's'}</span> · {codes.length} active code{codes.length === 1 ? '' : 's'}</p>
+            <p className="mt-0.5 text-[14px] text-label2"><span className="text-label">{people.length} member{people.length === 1 ? '' : 's'}</span>{s.isOwner ? <> · {codes.length} active code{codes.length === 1 ? '' : 's'}</> : ' · Read-only'}</p>
           </div>
-          <Button variant="primary" onClick={() => setAdding(true)}><UserPlus className="h-4 w-4" /> Add member</Button>
+          {s.isOwner && <Button variant="primary" onClick={() => setAdding(true)}><UserPlus className="h-4 w-4" /> Add member</Button>}
         </div>
         <div className="overflow-x-auto rounded-[20px] bg-card">
-          <table className="w-full min-w-[600px] text-left text-[14px]">
+          <table className="w-full min-w-[400px] text-left text-[14px]">
             <thead><tr className="hairline-b text-[12px] text-label3"><th className="py-3 pl-5 font-medium">Name</th><th className="font-medium">Joined</th><th className="font-medium">Last active</th><th className="pr-5" /></tr></thead>
             <tbody className="[&>tr+tr]:hairline-t">
               {people.map((m) => (
                 <tr key={m.id} className={s.highlightMembers.includes(m.id) ? 'devug-member-joined' : undefined}>
-                  <td className="h-16 pl-5"><span className="flex items-center gap-3"><Avatar id={m.id} size={32} presence /><span className="min-w-0"><span className="block font-medium">{m.name}{m.id === ME && <span className="font-normal text-label3"> (you)</span>}</span><Mono className="text-[12px] text-label3">@{m.handle}</Mono></span></span></td>
+                  <td className="h-16 pl-5"><span className="flex items-center gap-3"><Avatar id={m.id} size={32} presence /><span className="min-w-0"><span className="block font-medium"><MemberName id={m.id}>{m.name}</MemberName>{m.id === ME && <span className="font-normal text-label3"> (you)</span>}</span><Mono className="text-[12px] text-label3">@{m.handle}</Mono></span></span></td>
                   <td className="text-label2">{p.joined[m.id] ?? '—'}</td>
                   <td className="text-label2">{s.live ? m.online ? 'Online now' : 'Offline' : LAST_ACTIVE[m.id] ?? '—'}</td>
                   <td className="pr-5 text-right">
                     {m.id === OWNER ? <span className="text-[13px] text-label3">Owner</span>
-                      : <Button size="sm" variant="ghost" className="hover:!bg-danger/12 hover:!text-danger" onClick={() => setRemoving(m.id)}><Trash2 className="h-3.5 w-3.5" /> Remove from project</Button>}
+                      : s.isOwner ? <Button size="sm" variant="ghost" className="hover:!bg-danger/12 hover:!text-danger" onClick={() => setRemoving(m.id)}><Trash2 className="h-3.5 w-3.5" /> {section === 'all' ? 'Remove from project' : 'Remove'}</Button> : <span className="text-xs text-label3">Member</span>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
 
-      <section>
+      {s.isOwner && section !== 'Members' && <section>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-[22px] font-semibold tracking-[-0.3px]">Invite codes</h2>
@@ -504,7 +504,7 @@ function ProjectMembers({ p }: { p: Project }) {
           {codes.length === 0 && <div className="px-5 py-8 text-center text-[14px] text-label2">No active codes. Generate one to let people join on their own.</div>}
           {codes.map((c) => <CodeRow key={c.id} c={c} />)}
         </div>
-      </section>
+      </section>}
 
       <AddMembersModal p={p} open={adding} onClose={() => setAdding(false)} />
       <GenerateCodeModal p={p} open={generating} onClose={() => setGenerating(false)} />
