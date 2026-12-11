@@ -39,7 +39,6 @@ export default function Changelog() {
   const [versions, setVersions] = useState<Record<number, string>>({})
   const [versionOpen, setVersionOpen] = useState(false)
   const [versionName, setVersionName] = useState('')
-  const project = s.projects.find((p) => p.id === s.project)!
 
   const entries = useMemo<Entry[]>(() => {
     const commits: Entry[] = s.githubConnected && s.project === 'web' ? COMMIT_ENTRIES.map((c) => ({ ...c, source: 'commit' as const })) : []
