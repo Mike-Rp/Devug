@@ -1,8 +1,9 @@
-import { AnimatePresence, motion, type Transition } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { AlertTriangle, Bug, Calendar as CalendarIcon, Check, ChevronDown, ChevronLeft, ChevronRight, GitPullRequest, Info, Shuffle, Sparkles, TrendingUp, X } from 'lucide-react'
-import { memberById, type Priority, type Severity, type Status, type TaskType } from './data'
+import { memberById, type Priority, type Severity, type Status, type Task, type TaskType } from './data'
+import { completionActor } from './lib/task-completion'
 import { useIsMobile, useOptionalStore, useStore } from './store'
 
 export const SPRING: Transition = { type: 'spring', bounce: 0.2, duration: 0.35 }
@@ -751,6 +752,30 @@ export function DueChip({ due, done = false, className = '' }: { due?: string; d
 }
 
 /** Round check: click to mark done, click again to undo. */
+export function CompletionMark({ done, size = 20 }: { done: boolean; size?: number }) {
+  const reduced = useReducedMotion()
+  return <motion.span aria-hidden="true" className="relative inline-flex shrink-0 items-center justify-center rounded-full border-[1.5px]" style={{ width: size, height: size }}
+    initial="open" animate={done ? 'done' : 'open'} variants={{
+      done: { backgroundColor: '#30D158', borderColor: '#30D158', scale: reduced ? 1 : [0.8, 1.1, 1] },
+      open: { backgroundColor: 'rgba(48,209,88,0)', borderColor: 'rgba(235,235,245,0.3)', scale: reduced ? 1 : [1, 0.8, 1] },
+    }} transition={{ duration: reduced ? 0 : 0.24, ease: 'easeOut' }}>
+    <svg viewBox="0 0 12 12" className="h-[65%] w-[65%]">
+      <motion.path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+        initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }} transition={{ duration: reduced ? 0 : 0.18, delay: done && !reduced ? 0.04 : 0 }} />
+    </svg>
+  </motion.span>
+}
+
+export function TaskTitle({ task, className = '' }: { task: Task; className?: string }) {
+  return <span data-complete={task.status === 'Done'} className={cx('task-title', className)}>{task.title}</span>
+}
+
+export function CompletionCaption({ task, className = '' }: { task: Task; className?: string }) {
+  if (task.status !== 'Done') return null
+  const who = memberById(completionActor(task))?.first
+  return <span className={cx('mt-1 block text-[12px] leading-normal text-label2', className)}>{task.type === 'Bug' ? 'Fixed' : 'Done'}{task.doneAt && ` · ${task.doneAt}`}{who && ` by ${who}`}</span>
+}
+
 export function CheckCircle({ done, onToggle, label, size = 20 }: { done: boolean; onToggle: () => void; label: string; size?: number }) {
   return (
     <motion.button
@@ -764,12 +789,7 @@ export function CheckCircle({ done, onToggle, label, size = 20 }: { done: boolea
       onClick={(e) => { e.stopPropagation(); onToggle() }}
       className="group/check relative -m-2.5 inline-flex shrink-0 items-center justify-center p-2.5"
     >
-      <span className={cx('flex items-center justify-center rounded-full transition-colors duration-200', done ? 'bg-done' : 'border-[1.5px] border-label3 group-hover/check:border-done')} style={{ width: size, height: size }}>
-        <motion.svg viewBox="0 0 12 12" className="h-[60%] w-[60%]" initial={false} animate={{ opacity: done ? 1 : 0, scale: done ? 1 : 0.5 }} transition={{ type: 'spring', bounce: 0.4, duration: 0.3 }}>
-          <path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke={done ? '#000' : '#30D158'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </motion.svg>
-        {!done && <svg viewBox="0 0 12 12" className="absolute h-[12px] w-[12px] opacity-0 transition-opacity group-hover/check:opacity-100"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="#30D158" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-      </span>
+      <CompletionMark done={done} size={size} />
     </motion.button>
   )
 }

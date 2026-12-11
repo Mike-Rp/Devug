@@ -1,7 +1,7 @@
 import { Bell, Plus, Search } from 'lucide-react'
 import { TASKS, type Status, type Task } from '../../data'
 import { NAV } from '../../navigation'
-import { Avatar, DueChip, LogoMark, Mono, Shortcut, STATUS_COLOR, StatusPill, TypeTag, cx } from '../../ui'
+import { Avatar, CompletionCaption, CompletionMark, TaskTitle, DueChip, LogoMark, Mono, Shortcut, STATUS_COLOR, StatusPill, TypeTag, cx } from '../../ui'
 
 function Chrome({ active, title, children }: { active: string; title: string; children: React.ReactNode }) {
   return (
@@ -35,11 +35,11 @@ function Chrome({ active, title, children }: { active: string; title: string; ch
 function MiniCard({ t, lifted = false }: { t: Task; lifted?: boolean }) {
   const done = t.status === 'Done'
   return (
-    <div className={cx('rounded-[12px] bg-[#1c1c1e] p-3', done && 'opacity-60', lifted && 'bg-[#2c2c2e] shadow-[0_24px_40px_-12px_rgba(0,0,0,0.8)]')} style={lifted ? { transform: 'rotate(2deg) translate(12px,-6px)' } : undefined}>
+    <div data-task-item className={cx('relative overflow-hidden rounded-[12px] bg-[#1c1c1e] p-3', done && 'before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-done', lifted && 'bg-[#2c2c2e] shadow-[0_24px_40px_-12px_rgba(0,0,0,0.8)]')} style={lifted ? { transform: 'rotate(2deg) translate(12px,-6px)' } : undefined}>
       <div className="flex items-center gap-1.5"><Mono className="text-[11px] text-label3">{t.id}</Mono><TypeTag type={t.type} /></div>
       <div className="mt-2 flex items-start gap-2">
-        <span className={cx('mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full', done ? 'bg-done' : 'border-[1.5px] border-label3')}>{done && <svg viewBox="0 0 12 12" className="h-2.5 w-2.5"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="#000" strokeWidth="2" /></svg>}</span>
-        <span className={cx('text-[13px] leading-snug font-medium', done && 'text-label2 line-through')}>{t.title}</span>
+        <span className="mt-px"><CompletionMark done={done} size={16} /></span>
+        <span className="min-w-0 flex-1"><TaskTitle task={t} className="block text-[13px] leading-snug font-medium" /><CompletionCaption task={t} className="text-[10px]" /></span>
       </div>
       <div className="mt-2.5 flex items-center gap-2"><Avatar id={t.assignee} size={18} /><DueChip due={t.due} done={done} /></div>
     </div>

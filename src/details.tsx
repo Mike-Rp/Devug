@@ -12,7 +12,7 @@ import { COMMITS, ME, MEMBERS, PRIORITIES, SEVERITIES, STATUSES, TYPES, memberBy
 import { useIsMobile, useMedia, useStore } from './store'
 import { SkillBadge, UpvoteButton, VisibilityBadge, VisibilitySelect, visFromValue, visValue } from './overlays'
 import {
-  AnchoredMenu, Avatar, BUG_STATUSES, Button, CheckCircle, CommitTag, DatePicker, Input, Modal, Mono, Select, SeverityBadge, Textarea, TypeTag,
+  AnchoredMenu, Avatar, BUG_STATUSES, Button, CheckCircle, CompletionCaption, CommitTag, DatePicker, Input, Modal, Mono, Select, SeverityBadge, Textarea, TypeTag,
   UNASSIGNED, Shortcut, bugStatusIcon, bugStatusOf, statusForBug, assigneeHandle, assigneeIcon, assigneeName, cx, priorityIcon, severityIcon, statusIcon, typeIcon, useAnchor, useOutside,
 } from './ui'
 
@@ -179,7 +179,7 @@ function Section({ title, children, className = '' }: { title: string; children:
 
 /* ================= Task content (shared by modal + page) ================= */
 
-function EditableTitle({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function EditableTitle({ value, onChange, done }: { value: string; onChange: (v: string) => void; done: boolean }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(value)
   useEffect(() => { if (!editing) setDraft(value) }, [value, editing])
@@ -196,7 +196,7 @@ function EditableTitle({ value, onChange }: { value: string; onChange: (v: strin
     )
   }
   return (
-    <h2 className="cursor-text rounded-[10px] py-1 font-display text-[22px] leading-tight font-semibold tracking-[-0.3px] break-words transition-colors hover:bg-white/[0.05]"
+    <h2 data-complete={done} className="task-title cursor-text rounded-[10px] py-1 font-display text-[22px] leading-tight font-semibold tracking-[-0.3px] break-words hover:bg-white/[0.05]"
       tabIndex={0} role="button" aria-label="Edit title" onClick={() => setEditing(true)} onKeyDown={(e) => e.key === 'Enter' && setEditing(true)}>
       {value}
     </h2>
@@ -276,22 +276,12 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
 
   const main = (
     <div className="flex min-w-0 flex-col gap-8">
-      <div>
-        <AnimatePresence initial={false}>
-          {fixed && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={OPEN_SPRING} className="overflow-hidden">
-              <div className="mb-4 flex items-center gap-3 rounded-[14px] bg-done/12 px-4 py-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-done"><Check className="h-3.5 w-3.5 text-black" strokeWidth={3} /></span>
-                <span className="flex-1 text-[14px]"><span className="font-semibold text-done">Fixed</span> by {memberById(t.fixedBy ?? t.assignee)?.first ?? 'Mike'} · {t.doneAt ?? 'Dec 9'}</span>
-                <button type="button" onClick={() => { s.toggleDone(t.id); s.toast(`${t.id} reopened`, 'info') }} className="h-9 text-[14px] font-medium text-accent hover:underline">Reopen</button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+      <div data-task-item>
         <div className="flex items-start gap-3">
-          {!isBug && <span className="mt-2"><CheckCircle done={t.status === 'Done'} onToggle={() => s.toggleDone(t.id)} label={t.status === 'Done' ? 'Mark as not done' : 'Mark as done'} size={22} /></span>}
-          <div className={cx('min-w-0 flex-1', !isBug && t.status === 'Done' && '[&_h2]:text-label2 [&_h2]:line-through [&_h2]:decoration-label3')}>
-            <EditableTitle value={t.title} onChange={(v) => up({ title: v })} />
+          <span className="mt-2"><CheckCircle done={t.status === 'Done'} onToggle={() => s.toggleDone(t.id)} label={t.status === 'Done' ? `Reopen ${t.id}` : isBug ? `Mark ${t.id} as fixed` : `Mark ${t.id} as done`} size={22} /></span>
+          <div className="min-w-0 flex-1">
+            <EditableTitle value={t.title} done={t.status === 'Done'} onChange={(v) => up({ title: v })} />
+            <CompletionCaption task={t} />
           </div>
         </div>
         {isBug && !fixed && (

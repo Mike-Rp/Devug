@@ -3,6 +3,7 @@ import { DatabaseSaveStatus, useDatabase } from './database'
 import type { WorkspaceDocument } from './lib/workspace'
 import { teamRpc, type CreatedInvite, type InviteCheck, type InviteOptions } from './lib/team'
 import { useRealtimeProject } from './lib/realtime-project'
+import { completionFields } from './lib/task-completion'
 import {
   CHECKINS, INVITES, MEMBERS, NOTIFICATIONS, OWNER, PROJECTS, PROJECT_CODES, PROMPTS, TASKS, ME, setMe,
   type CheckIn, type Invite, type Member, type Notification, type Project, type ProjectCode, type Prompt, type Status, type Task,
@@ -304,8 +305,7 @@ function useStoreValue(preview = false) {
       return {
         ...t, status,
         prevStatus: done ? t.status : undefined,
-        doneAt: done ? TODAY_LABEL : undefined,
-        fixedBy: done && t.type === 'Bug' ? t.assignee ?? ME : undefined,
+        ...completionFields(t, done, ME, TODAY_LABEL),
         activity: [...t.activity, { id: `a${Date.now()}`, who: ME, text: verb, when: 'just now' }],
       }
     }))
@@ -319,8 +319,7 @@ function useStoreValue(preview = false) {
       return ts.map((x) => (x.id !== id ? x : {
         ...x, status: to,
         prevStatus: to === 'Done' ? x.status : undefined,
-        doneAt: to === 'Done' ? TODAY_LABEL : undefined,
-        fixedBy: to === 'Done' && x.type === 'Bug' ? x.assignee ?? ME : undefined,
+        ...completionFields(x, to === 'Done', ME, TODAY_LABEL),
         activity: [...x.activity, { id: `a${Date.now()}`, who: ME, text: to === 'Done' ? (x.type === 'Bug' ? 'marked as fixed' : 'marked as done') : x.type === 'Bug' ? 'reopened' : `moved back to ${to}`, when: 'just now' }],
       }))
     })
@@ -335,7 +334,7 @@ function useStoreValue(preview = false) {
     const prefix = projects.find((p) => p.id === t.project)?.prefix ?? 'DVG'
     const nums = allTasks.filter((x) => x.id.startsWith(`${prefix}-`)).map((x) => parseInt(x.id.split('-')[1], 10)).filter(Number.isFinite)
     const id = `${prefix}-${nums.length ? Math.max(...nums) + 1 : 1}`
-    const next = [...allTasks, { ...t, id, reporter: ME, commits: [], comments: [], activity: [{ id: 'new', who: ME, text: 'created this task', when: 'just now' }] }]
+    const next = [...allTasks, { ...t, ...completionFields(t, t.status === 'Done', ME, TODAY_LABEL), id, reporter: ME, commits: [], comments: [], activity: [{ id: 'new', who: ME, text: 'created this task', when: 'just now' }] }]
     // Persist the task before Storage validates its project/task folder.
     if (live && database.writer) { database.writer.update({ ...document, tasks: next }); await database.writer.flush() }
     setTasks(next)
@@ -349,7 +348,7 @@ function useStoreValue(preview = false) {
       if (!src) return ts
       const prefix = src.id.split('-')[0]
       nid = `${prefix}-${Math.max(...ts.filter((x) => x.id.startsWith(`${prefix}-`)).map((x) => parseInt(x.id.split('-')[1], 10))) + 1}`
-      return [...ts, { ...src, id: nid, title: `${src.title} (copy)`, status: 'To Do', pr: undefined, commits: [], comments: [],
+      return [...ts, { ...src, ...completionFields(src, false, ME, TODAY_LABEL), prevStatus: undefined, id: nid, title: `${src.title} (copy)`, status: 'To Do', pr: undefined, commits: [], comments: [],
         activity: [{ id: `a${Date.now()}`, who: ME, text: `duplicated from ${id}`, when: 'just now' }] }]
     })
     return nid

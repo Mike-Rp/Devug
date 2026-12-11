@@ -4,7 +4,7 @@ import { ArrowRightLeft, Check, ChevronDown, Copy, FolderOpen, LayoutGrid, List,
 import { ME, STATUSES, TYPES, type Status, type Task, type TaskType } from '../data'
 import { useIsMobile, useMedia, useProjectTasks, useStore } from '../store'
 import { PageHeader } from '../shell'
-import { AnchoredMenu, Avatar, Button, CheckCircle, Checkbox, DueChip, EmptyState, MenuItem, Modal, Mono, PrIcon, SMOOTH, SPRING, STATUS_COLOR, Segmented, SeverityBadge, TypeTag, cx, isDueToday, isOverdue, typeIcon, useAnchor, useOutside } from '../ui'
+import { AnchoredMenu, Avatar, Button, CheckCircle, Checkbox, CompletionCaption, CompletionMark, TaskTitle, DueChip, EmptyState, MenuItem, Modal, Mono, PrIcon, SMOOTH, SPRING, STATUS_COLOR, Segmented, SeverityBadge, TypeTag, cx, isDueToday, isOverdue, typeIcon, useAnchor, useOutside } from '../ui'
 
 type QuickView = 'All' | 'Today' | 'Overdue' | 'My tasks'
 const QUICK_VIEWS: QuickView[] = ['All', 'Today', 'Overdue', 'My tasks']
@@ -187,14 +187,16 @@ export default function Board() {
             <motion.div
               key={t.id}
               data-card={t.id}
+              data-task-item
               layoutId={`card-${t.id}`}
               layout="position"
               transition={SPRING}
               onPointerDown={(e) => onCardDown(e, t)}
               onClick={() => open(t)}
               onContextMenu={(e) => { if (mobile) return; e.preventDefault(); setCtx({ task: t, x: e.clientX, y: e.clientY }) }}
-              className={cx('press cursor-grab rounded-[14px] bg-card select-none hover:bg-[#232326] active:cursor-grabbing',
-                t.id === drag?.id ? (drag.dropping ? 'opacity-0' : 'opacity-30 outline-1 outline-accent/50 outline-dashed') : t.status === 'Done' && 'opacity-60 hover:opacity-90')}
+              className={cx('press relative cursor-grab overflow-hidden rounded-[14px] bg-card select-none hover:bg-[#232326] active:cursor-grabbing',
+                t.status === 'Done' && 'before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-done',
+                t.id === drag?.id && (drag.dropping ? 'opacity-0' : 'opacity-30 outline-1 outline-accent/50 outline-dashed'))}
               style={{ touchAction: mobile ? 'auto' : 'pan-y' }}
             >
               <CardBody t={t} onToggle={() => toggle(t)} onMove={mobile ? () => setMoveFor(t) : undefined} onMenu={!mobile ? (x, y) => setCtx({ task: t, x, y }) : undefined} />
@@ -445,8 +447,8 @@ function CardBody({ t, onMove, onMenu, onToggle }: { t: Task; onMove?: () => voi
       </div>
       <div className="mt-2.5 flex items-start gap-2.5">
         {onToggle ? <span className="mt-px"><CheckCircle done={done} onToggle={onToggle} label={done ? `Reopen ${t.id}` : `Mark ${t.id} as done`} /></span>
-          : <span className={cx('mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full', done ? 'bg-done' : 'border-[1.5px] border-label3')}>{done && <Check className="h-3 w-3 text-black" strokeWidth={3} />}</span>}
-        <div className={cx('min-w-0 text-[15px] leading-snug font-medium transition-colors', done && 'text-label2 line-through decoration-label3')}>{t.title}</div>
+          : <span className="mt-px"><CompletionMark done={done} /></span>}
+        <div className="min-w-0 flex-1"><TaskTitle task={t} className="block text-[15px] leading-snug font-medium" /><CompletionCaption task={t} /></div>
       </div>
       <div className="mt-3.5 flex items-center gap-3 text-[12px] text-label2">
         <Avatar id={t.assignee} size={22} />
@@ -512,11 +514,11 @@ function ListView({ rows, tab, setTab, counts, onOpen, onToggle, onAdd }: {
                 const done = t.status === 'Done'
                 return (
                   <motion.li key={t.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }} transition={SMOOTH}
-                    onClick={() => onOpen(t)} className="flex min-h-14 cursor-pointer items-center gap-3 px-4 transition-colors hover:bg-white/[0.04] md:px-5">
+                    data-task-item onClick={() => onOpen(t)} className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2 transition-colors hover:bg-white/[0.04] md:px-5">
                     <CheckCircle done={done} onToggle={() => onToggle(t)} label={done ? `Reopen ${t.id}` : `Mark ${t.id} as done`} />
                     <Mono className="hidden w-14 shrink-0 text-label3 sm:block">{t.id}</Mono>
                     <span className="flex w-5 shrink-0 justify-center">{typeIcon(t.type)}</span>
-                    <span className={cx('min-w-0 flex-1 truncate text-[15px]', done && 'text-label2 line-through decoration-label3')}>{t.title}</span>
+                    <span className="min-w-0 flex-1"><TaskTitle task={t} className="block truncate text-[15px]" /><CompletionCaption task={t} /></span>
                     {t.severity && !done && t.severity !== 'Low' && <span className="hidden md:block"><SeverityBadge s={t.severity} /></span>}
                     <DueChip due={t.due} done={done} className="hidden w-24 shrink-0 sm:inline-flex" />
                     <Avatar id={t.assignee} size={24} />

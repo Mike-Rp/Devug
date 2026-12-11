@@ -7,7 +7,8 @@ import {
 } from 'lucide-react'
 import { COMMITS, COMMIT_ENTRIES, ME, NOW_WORKING, type CheckIn, type Task } from '../data'
 import { TODAY_LABEL, useProjectTasks, useStore } from '../store'
-import { Avatar, Button, DueChip, Mono, Popover, Segmented, Select, TODAY, TypeTag, cx, daysFromToday, isDueToday, isOverdue, parseDue } from '../ui'
+import { Avatar, Button, CompletionCaption, CompletionMark, TaskTitle, DueChip, Mono, Popover, Segmented, Select, TODAY, TypeTag, cx, daysFromToday, isDueToday, isOverdue, parseDue } from '../ui'
+import { completionActor } from '../lib/task-completion'
 import { useCountUp, useWidth } from './landing/parts'
 import { UpdateLines } from './Checkins'
 
@@ -276,7 +277,7 @@ function ActivityChart({ data }: { data: Point[] }) {
 
 /* ---------------- Recent activity ---------------- */
 
-type Feed = { id: string; kind: 'Commits' | 'Tasks' | 'Bugs'; who?: string; icon?: ReactNode; title: ReactNode; when: string; age: number; right: ReactNode; open?: () => void }
+type Feed = { id: string; kind: 'Commits' | 'Tasks' | 'Bugs'; who?: string; icon?: ReactNode; title: ReactNode; when: string; age: number; right: ReactNode; open?: () => void; task?: Task }
 const hoursAgo = (w: string) => (w.endsWith('h ago') ? parseInt(w, 10) : w === 'yesterday' ? 24 : w.endsWith('d ago') ? parseInt(w, 10) * 24 : 1)
 
 /* ---------------- Fit list ---------------- */
@@ -370,11 +371,11 @@ export default function Dashboard() {
     }
     const age = (t: Task) => { const d = parseDue(t.doneAt); return d ? Math.round((TODAY.getTime() - d.getTime()) / 3600000) + 6 : 200 }
     for (const t of tasks) {
-      const who = t.fixedBy ?? t.assignee
+      const who = t.status === 'Done' ? completionActor(t) : t.assignee
       const name = s.members.find((x) => x.id === who)?.first
       if (t.status === 'Done') {
         const bug = t.type === 'Bug'
-        items.push({ id: `${t.id}-d`, kind: bug ? 'Bugs' : 'Tasks', who, title: <><span className="font-medium">{name}</span> <span className="text-label2">·</span> <Mono className="text-label2">{t.id}</Mono> {t.title}</>, when: t.doneAt === TODAY_LABEL ? 'Today' : t.doneAt ?? '', age: age(t), right: <Pill label={bug ? 'Fixed' : 'Done'} />, open: () => s.openTask(t.id) })
+        items.push({ id: `${t.id}-d`, kind: bug ? 'Bugs' : 'Tasks', who, task: t, icon: <CompletionMark done size={22} />, title: <><Mono className="text-label2">{t.id}</Mono> <TaskTitle task={t} /></>, when: t.doneAt === TODAY_LABEL ? 'Today' : t.doneAt ?? '', age: age(t), right: <Pill label={bug ? 'Fixed' : 'Done'} />, open: () => s.openTask(t.id) })
       } else if (t.status === 'Review') {
         items.push({ id: `${t.id}-r`, kind: t.type === 'Bug' ? 'Bugs' : 'Tasks', who: t.assignee, title: <><span className="font-medium">{name}</span> <span className="text-label2">·</span> <Mono className="text-label2">{t.id}</Mono> {t.title}</>, when: 'yesterday', age: 23, right: <Pill label="Review" />, open: () => s.openTask(t.id) })
       } else if (t.type === 'Bug') {
@@ -469,11 +470,11 @@ export default function Dashboard() {
             <AnimatePresence initial={false} mode="popLayout">
               {shownFeed.map((f) => (
                 <motion.li key={f.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-                  <button onClick={f.open} disabled={!f.open} className="flex min-h-[52px] w-full items-center gap-3 rounded-[10px] bg-[#17171B] px-3 py-2 text-left transition-colors enabled:hover:bg-[#1d1d22]">
+                  <button data-task-item onClick={f.open} disabled={!f.open} className="flex min-h-[52px] w-full items-center gap-3 rounded-[10px] bg-[#17171B] px-3 py-2 text-left transition-colors enabled:hover:bg-[#1d1d22]">
                     {f.icon ?? <Avatar id={f.who} size={28} />}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13.5px]">{f.title}</span>
-                      <span className="block text-[12px] text-label3">{f.when}</span>
+                      {f.task ? <CompletionCaption task={f.task} /> : <span className="block text-[12px] text-label3">{f.when}</span>}
                     </span>
                     {f.right}
                   </button>
@@ -496,10 +497,10 @@ export default function Dashboard() {
                   {s.team.map((m) => {
                     const t = s.tasks.find((x) => (s.live ? x.assignee === m.id && (x.status === 'In Progress' || x.status === 'Review') : x.id === NOW_WORKING[m.id]) && x.project === s.project)
                     return (
-                      <tr key={m.id} onClick={() => t && s.openTask(t.id, s.team.map((x) => NOW_WORKING[x.id]).filter((x): x is string => !!x))}
+                      <tr key={m.id} data-task-item onClick={() => t && s.openTask(t.id, s.team.map((x) => NOW_WORKING[x.id]).filter((x): x is string => !!x))}
                         className={cx('group', t && 'cursor-pointer')}>
                         <td className="rounded-l-[10px] px-3 py-2.5 transition-colors group-hover:bg-[#17171B]"><span className="flex items-center gap-2.5"><Avatar id={m.id} size={28} presence /><span className="font-medium">{m.first}</span></span></td>
-                        <td className="py-2.5 pr-3 transition-colors group-hover:bg-[#17171B]">{t ? <span className="flex min-w-0 items-center gap-2"><Mono className="shrink-0 text-label3">{t.id}</Mono><span className="truncate text-label/90">{t.title}</span></span> : <span className="text-label3">{m.online ? 'Available' : 'Offline'}</span>}</td>
+                        <td className="py-2.5 pr-3 transition-colors group-hover:bg-[#17171B]">{t ? <span className="flex min-w-0 items-center gap-2"><Mono className="shrink-0 text-label3">{t.id}</Mono><span className="min-w-0"><TaskTitle task={t} className="block truncate" /><CompletionCaption task={t} /></span></span> : <span className="text-label3">{m.online ? 'Available' : 'Offline'}</span>}</td>
                         <td className="py-2.5 transition-colors group-hover:bg-[#17171B]">{t ? <Pill label={t.status} /> : <span className="text-label3">—</span>}</td>
                         <td className="rounded-r-[10px] px-3 py-2.5 text-right text-[13px] text-label2 tabular-nums transition-colors group-hover:bg-[#17171B]">{s.live ? t?.activity.at(-1)?.when ?? '—' : UPDATED[m.id]}</td>
                       </tr>
@@ -518,9 +519,9 @@ export default function Dashboard() {
                 {dueSoon.length === 0 ? <div className="px-3 py-6 text-center text-[13px] text-label2">Nothing due. Nice.</div> : (
                   <FitList min={Math.min(5, dueSoon.length)}>
                     {dueSoon.map((t) => (
-                      <button key={t.id} onClick={() => s.openTask(t.id, dueSoon.map((x) => x.id))}
+                      <button key={t.id} data-task-item onClick={() => s.openTask(t.id, dueSoon.map((x) => x.id))}
                         className={cx(DUE_GRID, 'w-full rounded-[10px] text-left transition-colors hover:bg-[#17171B]')}>
-                        <span className="flex min-w-0 items-center gap-2 px-3 py-2.5"><Mono className="shrink-0 text-label3">{t.id}</Mono><span className="truncate text-label/90">{t.title}</span></span>
+                        <span className="flex min-w-0 items-center gap-2 px-3 py-2.5"><Mono className="shrink-0 text-label3">{t.id}</Mono><span className="min-w-0"><TaskTitle task={t} className="block truncate" /><CompletionCaption task={t} /></span></span>
                         <span className="py-2.5"><TypeTag type={t.type} /></span>
                         <span className="flex items-center gap-2 py-2.5"><Avatar id={t.assignee} size={22} /><span className="text-[13px] text-label2">{s.members.find((m) => m.id === t.assignee)?.first ?? 'Unassigned'}</span></span>
                         <span className="px-3 py-2.5 text-right"><DueChip due={t.due} /></span>

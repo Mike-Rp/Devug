@@ -4,7 +4,8 @@ import { Bug, Check, Copy, Plus, ScrollText, Tag, Wrench } from 'lucide-react'
 import { COMMIT_ENTRIES, memberById, type ChangeKind } from '../data'
 import { useStore } from '../store'
 import { PageHeader } from '../shell'
-import { Button, EmptyState, Field, Input, Modal, SMOOTH, Segmented, TODAY, cx, parseDue } from '../ui'
+import { Button, CompletionCaption, CompletionMark, TaskTitle, EmptyState, Field, Input, Modal, SMOOTH, Segmented, TODAY, cx, parseDue } from '../ui'
+import { completionActor } from '../lib/task-completion'
 import { GithubIcon } from './Auth'
 
 const KIND: Record<ChangeKind, { icon: typeof Plus; cls: string }> = {
@@ -44,7 +45,7 @@ export default function Changelog() {
     const linked = new Set(commits.map((c) => c.task).filter(Boolean))
     const fromTasks: Entry[] = s.tasks
       .filter((t) => t.project === s.project && t.status === 'Done' && t.doneAt && !linked.has(t.id))
-      .map((t) => ({ kind: kindForTask(t.type), text: t.title, by: t.fixedBy ?? t.assignee ?? t.reporter, date: t.doneAt!, task: t.id, source: 'task' as const }))
+      .map((t) => ({ kind: kindForTask(t.type), text: t.title, by: completionActor(t) ?? t.reporter, date: t.doneAt!, task: t.id, source: 'task' as const }))
     return [...commits, ...fromTasks]
   }, [s.githubConnected, s.project, s.tasks])
 
@@ -128,21 +129,23 @@ export default function Changelog() {
                           <span className={cx('flex h-6 w-6 items-center justify-center rounded-[7px]', K.cls)}><K.icon className="h-3.5 w-3.5" /></span>{kd}
                         </h3>
                         <ul>
-                          {items.map((i) => (
-                            <li key={(i.hash ?? i.task) + i.text} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-8 text-[15px]">
+                          {items.map((i) => {
+                            const task = i.source === 'task' ? s.tasks.find(t => t.id === i.task) : undefined
+                            return (
+                            <li data-task-item key={(i.hash ?? i.task) + i.text} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-8 text-[15px]">
                               <span className="-ml-6 flex w-4 justify-center" title={i.source === 'commit' ? 'From a GitHub commit' : 'From a task moved to Done'}>
-                                {i.source === 'commit' ? <GithubIcon className="h-3.5 w-3.5 text-label2" /> : <Check className="h-4 w-4 text-done" />}
+                                {i.source === 'commit' ? <GithubIcon className="h-3.5 w-3.5 text-label2" /> : <CompletionMark done size={18} />}
                               </span>
-                              <span>{i.text}</span>
+                              <span>{task ? <><TaskTitle task={task} /><CompletionCaption task={task} /></> : i.text}</span>
                               {i.task && <button onClick={() => s.openTask(i.task!)} className="font-mono text-[12px] text-label2 hover:text-label">{i.task}</button>}
-                              <span className="text-[13px] text-label2">by <span className="text-label">@{memberById(i.by)?.handle}</span></span>
+                              {!task && <span className="text-[13px] text-label2">by <span className="text-label">@{memberById(i.by)?.handle}</span></span>}
                               <span className="ml-auto">
                                 {i.hash
                                   ? <button onClick={() => s.copy(i.hash!)} className="press rounded-md bg-white/6 px-2 py-1 font-mono text-[12px] text-accent hover:bg-white/10">{i.hash}</button>
-                                  : <span className="text-[12px] text-label3">Done {i.date}</span>}
+                                  : !task && <span className="text-[12px] text-label3">Done {i.date}</span>}
                               </span>
                             </li>
-                          ))}
+                          )})}
                         </ul>
                       </section>
                     )

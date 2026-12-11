@@ -108,6 +108,8 @@ export interface Task {
   due: string
   /** Day it moved to Done (e.g. 'Dec 9'). */
   doneAt?: string
+  /** The teammate who marked this task done, independent of its assignee. */
+  completedBy?: string
   /** For bugs: who fixed it. */
   fixedBy?: string
   /** Optional — only shown when set. */

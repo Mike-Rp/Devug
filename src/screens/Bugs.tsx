@@ -4,7 +4,8 @@ import { Bug, ChevronRight, Plus, Sparkles } from 'lucide-react'
 import { SEVERITIES, memberById, type Severity, type Task } from '../data'
 import { useIsMobile, useProjectTasks, useStore } from '../store'
 import { PageHeader } from '../shell'
-import { Avatar, BugStatusPill, Button, CheckCircle, DueChip, EmptyState, Mono, SMOOTH, Segmented, SeverityBadge, cx } from '../ui'
+import { Avatar, BugStatusPill, Button, CheckCircle, CompletionCaption, TaskTitle, DueChip, EmptyState, Mono, SMOOTH, Segmented, SeverityBadge, cx } from '../ui'
+import { completionActor } from '../lib/task-completion'
 
 const SEV_ORDER: Record<Severity, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 }
 
@@ -60,14 +61,14 @@ export default function Bugs() {
               const done = b.status === 'Done'
               return (
                 <motion.div layout key={b.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={SMOOTH}
-                  onClick={() => openBug(b)} role="button" className="press flex gap-3 rounded-[16px] bg-card p-4">
+                  data-task-item onClick={() => openBug(b)} role="button" className="press flex gap-3 rounded-[16px] bg-card p-4">
                   <span className="pt-0.5"><CheckCircle done={done} onToggle={() => toggle(b)} label={done ? `Reopen ${b.id}` : `Mark ${b.id} as fixed`} size={22} /></span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2"><Mono className="text-label3">{b.id}</Mono><SeverityBadge s={b.severity ?? 'Low'} /><div className="flex-1" /><BugStatusPill s={b.status} /></div>
-                    <div className={cx('mt-2 text-[16px] font-medium', done && 'text-label2 line-through decoration-label3')}>{b.title}</div>
+                    <TaskTitle task={b} className="mt-2 block text-[16px] font-medium" /><CompletionCaption task={b} />
                     <div className="mt-3 flex items-center gap-2 text-[13px] text-label2">
                       <Avatar id={b.assignee} size={20} /> {memberById(b.assignee)?.first}
-                      <span className="text-label3">· {done ? `fixed ${b.doneAt}` : <DueChip due={b.due} />}</span>
+                      {!done && <span className="text-label3">· <DueChip due={b.due} /></span>}
                       <ChevronRight className="ml-auto h-4 w-4 text-label3" />
                     </div>
                   </div>
@@ -95,13 +96,13 @@ export default function Bugs() {
               <AnimatePresence initial={false}>
                 {list.map((b) => {
                   const done = b.status === 'Done'
-                  const who = done ? b.fixedBy ?? b.assignee : b.assignee
+                  const who = done ? completionActor(b) : b.assignee
                   return (
                     <motion.tr key={b.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={SMOOTH}
-                      onClick={() => openBug(b)} className="cursor-pointer transition-colors hover:bg-bug/[0.04]">
+                      data-task-item onClick={() => openBug(b)} className="cursor-pointer transition-colors hover:bg-bug/[0.04]">
                       <td className="h-14 pl-5"><CheckCircle done={done} onToggle={() => toggle(b)} label={done ? `Reopen ${b.id}` : `Mark ${b.id} as fixed`} /></td>
                       <td><Mono className="text-label2">{b.id}</Mono></td>
-                      <td className="pr-4"><span className={cx(done && 'text-label2 line-through decoration-label3')}>{b.title}</span></td>
+                      <td className="py-2 pr-4"><TaskTitle task={b} /><CompletionCaption task={b} /></td>
                       <td><SeverityBadge s={b.severity ?? 'Low'} /></td>
                       <td><BugStatusPill s={b.status} /></td>
                       <td className="hidden lg:table-cell">{done ? <span className="text-[12px] text-label2">{b.doneAt}</span> : <DueChip due={b.due} />}</td>

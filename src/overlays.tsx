@@ -14,7 +14,7 @@ import { UpdateLabel } from './screens/Checkins'
 import ScreenshotUploader, { type ScreenshotUploaderHandle } from './components/ScreenshotUploader'
 import type { BugScreenshot } from './data'
 import {
-  Avatar, Button, CommitTag, DatePicker, Field, Input, Kbd, Modal, Mono, PrIcon, Shortcut, SMOOTH, SPRING, Select, SeverityBadge,
+  Avatar, Button, CompletionCaption, TaskTitle, CommitTag, DatePicker, Field, Input, Kbd, Modal, Mono, PrIcon, Shortcut, SMOOTH, SPRING, Select, SeverityBadge,
   PropList, PropRow, StatusPill, Textarea, Toggle, TypeTag, UNASSIGNED, assigneeHandle, assigneeIcon, assigneeName, cx, memberIcon, memberName,
   priorityIcon, severityIcon, statusIcon, typeIcon,
 } from './ui'
@@ -60,7 +60,7 @@ export function CommandPalette() {
     ]
     const tasks: Cmd[] = s.tasks.map((t) => ({
       id: t.id, group: 'Tasks', icon: t.type === 'Bug' ? <Bug className={cx(ico, 'text-bug')} /> : <SquareKanban className={ico} />,
-      label: <span className="flex min-w-0 items-center gap-2"><Mono className="text-label3">{t.id}</Mono><span className="truncate">{t.title}</span></span>,
+      label: <span data-task-item className="flex min-w-0 items-center gap-2"><Mono className="text-label3">{t.id}</Mono><span className="min-w-0"><TaskTitle task={t} className="block truncate" /><CompletionCaption task={t} /></span></span>,
       hint: <StatusPill s={t.status} />, keywords: `${t.id} ${t.title} ${t.type}`,
       run: () => { close(); s.openTask(t.id, results.filter((r) => r.group === 'Tasks').map((r) => r.id)) },
     }))

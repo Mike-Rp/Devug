@@ -128,6 +128,17 @@ svg.lucide { stroke-width: 1.5px; }
   outline: none;
 }
 @utility ring-open { box-shadow: 0 0 0 1px #0a84ff, 0 0 0 4px rgba(10, 132, 255, 0.35); }
+
+@keyframes task-title-completed {
+  from { color: #fff; }
+  to { color: rgba(235,235,245,0.75); }
+}
+.task-title { color: #fff; text-decoration: none; transition: color 200ms ease; }
+.task-title[data-complete="true"] { color: rgba(235,235,245,0.75); animation: task-title-completed 200ms ease; }
+[data-task-item]:hover .task-title[data-complete="true"],
+[data-task-item]:focus-within .task-title[data-complete="true"],
+.task-title[data-complete="true"]:hover { color: #fff; animation: none; }
+@media (prefers-reduced-motion: reduce) { .task-title, .task-title[data-complete="true"] { animation: none; transition: none; } }
 @utility menu-material {
   background: rgba(28, 28, 30, 0.96);
   backdrop-filter: blur(30px) saturate(180%);
