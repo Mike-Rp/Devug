@@ -2,7 +2,7 @@ import CodeSlots from '../components/CodeSlots'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion, type Variants } from 'motion/react'
 import { ArrowLeft, ArrowRight, CircleCheck, Clock, Eye, EyeOff, Loader2, Lock, TriangleAlert } from 'lucide-react'
-import { EXPIRED_CODE, MEMBERS, VALID_CODE } from '../data'
+import { MEMBERS } from '../data'
 import { useStore } from '../store'
 import { Avatar, Glyph, GithubIcon, cx } from '../ui'
 import { HeroChip, usePointerParallax } from './landing/chip'
@@ -144,9 +144,9 @@ export function InviteCard() {
   return (
     <div className="relative mt-4 w-full max-w-[420px] rounded-[8px] border border-white/[0.08] bg-[#0A0A0B] px-4 py-4">
       <Brackets inset={-7} />
-      <div className={cx('mb-3 text-label3', MONO_LABEL, 'text-[10px]')}>Invite · Devug Team · Member</div>
+      <div className={cx('mb-3 text-label3', MONO_LABEL, 'text-[10px]')}>Project invitation · Member</div>
       <div key={`c${cycle}`} className="flex gap-1.5">
-        {VALID_CODE.split('').map((d, j) => (
+        {'------'.split('').map((d, j) => (
           <div key={j} className="flex h-10 w-9 items-center justify-center overflow-hidden rounded-[6px] border border-white/[0.12] font-mono text-[18px]">
             <motion.span initial={rm ? false : { y: -22, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.35, ease: EASE, delay: 0.2 + j * 0.12 }}>{d}</motion.span>
           </div>
@@ -272,22 +272,9 @@ export function Login() {
 
 /* ================= Join ================= */
 
-export function Join() {
-  const { go } = useStore()
-  const [step, setStep] = useState<'code' | 'account' | 'welcome'>('code')
-  return (
-    <AuthFrame stepKey={step} story={<Story fig="Fig. 03 · Join" card={<InviteCard />} />}>
-      {step === 'code' && <CodeStep onValid={() => setStep('account')} />}
-      {step === 'account' && <AccountStep onDone={() => setStep('welcome')} onBack={() => setStep('code')} />}
-      {step === 'welcome' && <Welcome onGo={() => go('home')} />}
-    </AuthFrame>
-  )
-}
-
 type CodeState = 'default' | 'typing' | 'checking' | 'valid' | 'invalid' | 'expired' | 'locked'
-const LOCK_SECONDS = 14 * 60 + 32
 
-export function CodeStep({ onValid, onVerified, verifyCode, initialCode = '', showSignIn = true }: { onValid: (code: string) => void; onVerified?: (code: string, result: InviteCheck) => void; verifyCode?: (code: string) => Promise<InviteCheck>; initialCode?: string; showSignIn?: boolean }) {
+export function CodeStep({ onValid, onVerified, verifyCode, initialCode = '', showSignIn = true }: { onValid: (code: string) => void; onVerified?: (code: string, result: InviteCheck) => void; verifyCode: (code: string) => Promise<InviteCheck>; initialCode?: string; showSignIn?: boolean }) {
   const { go } = useStore()
   const rm = useReducedMotion()
   const [digits, setDigits] = useState<string[]>(() => /^[0-9]{6}$/.test(initialCode) ? initialCode.split('') : Array(6).fill(''))
@@ -311,7 +298,6 @@ export function CodeStep({ onValid, onVerified, verifyCode, initialCode = '', sh
     const sequence = ++request.current
     setServerError('')
     setState('checking')
-    if (verifyCode) {
       try {
         const result = await verifyCode(code)
         if (sequence !== request.current) return
@@ -324,16 +310,7 @@ export function CodeStep({ onValid, onVerified, verifyCode, initialCode = '', sh
         if (sequence !== request.current) return
         setState('typing'); setServerError(error instanceof Error ? error.message : 'Could not check this code.')
       }
-      return
-    }
-    setTimeout(() => {
-      if (sequence !== request.current) return
-      if (code === VALID_CODE) { setState('valid'); navigator.vibrate?.(10); return }
-      if (code === EXPIRED_CODE) { setState('expired'); return }
-      const left = attempts - 1
-      setAttempts(left)
-      if (left <= 0) { setState('locked'); setLockLeft(LOCK_SECONDS); setDigits(Array(6).fill('')) } else setState('invalid')
-    }, 450)
+
   }
   useEffect(() => {
     if (/^[0-9]{6}$/.test(initialCode)) { setDigits(initialCode.split('')); void verify(initialCode) }
@@ -344,7 +321,7 @@ export function CodeStep({ onValid, onVerified, verifyCode, initialCode = '', sh
 
   return (
     <>
-      <Heading tag="Join your team" title="Enter your invite code." sub="Ask your workspace owner for a 6-digit code." />
+      <Heading tag="Join your team" title="Enter your invite code." sub="Ask your project owner for a 6-digit code." />
       <Item>
         <CodeSlots
           value={digits.join('')}
@@ -361,7 +338,7 @@ export function CodeStep({ onValid, onVerified, verifyCode, initialCode = '', sh
           inkColor={state === 'valid' ? '#30d158' : '#0a84ff'} slotColor='#171719' digitColor='#ffffff'
           dangerColor={state === 'expired' ? '#ffd60a' : '#ff453a'}
           slotSize={56} gap={8} radius={8}
-          ariaLabel='Workspace invite code'
+          ariaLabel='Project invite code'
           className='font-mono'
         />
       </Item>
@@ -383,7 +360,7 @@ export function CodeStep({ onValid, onVerified, verifyCode, initialCode = '', sh
             )}
             {state === 'valid' && (
               <div>
-                <p className="mb-4 flex items-center gap-2 text-[15px]"><CircleCheck className="h-[18px] w-[18px] text-done" /> You're invited to <span className="font-semibold">Devug Team</span> <span className="text-label2">as Member</span></p>
+                <p className="mb-4 flex items-center gap-2 text-[15px]"><CircleCheck className="h-[18px] w-[18px] text-done" /> Your project invitation is valid.</p>
                 <OutlineButton variant="solid" onClick={() => onValid(digits.join(''))}>Continue <ArrowRight className="h-3.5 w-3.5" /></OutlineButton>
               </div>
             )}
@@ -391,70 +368,10 @@ export function CodeStep({ onValid, onVerified, verifyCode, initialCode = '', sh
         </AnimatePresence>
       </Item>
       {serverError && <Item><p role="alert" className="mb-4 text-[13px] text-danger">{serverError}</p><button type="button" className="text-[13px] text-accent" onClick={() => { void verify(digits.join('')) }}>Try checking again</button></Item>}
-      {!verifyCode && <Item><p className="mt-2 rounded-[8px] border border-white/[0.06] px-3.5 py-3 font-mono text-[11px] leading-relaxed text-label3">Demo: <span className="text-label2">482913</span> valid · <span className="text-label2">250117</span> expired · anything else invalid (4 tries, then locked)</p></Item>}
       {showSignIn && <Item className="mt-8 flex items-center justify-between gap-3 border-t border-white/[0.08] pt-6">
         <span className="text-[13px] text-label2">Already a member?</span>
         <button onClick={() => go('login')} className={cx('inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-white/[0.16] px-3 text-label hover:border-white/30', MONO_LABEL)}>Sign in <ArrowRight className="h-3.5 w-3.5" /></button>
       </Item>}
-    </>
-  )
-}
-
-function AccountStep({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
-  const uid = useId()
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [pw, setPw] = useState('')
-  const [submitted, setSubmitted] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const errors = submitted ? {
-    name: !name.trim() ? 'Tell your team what to call you.' : undefined,
-    email: !emailOk(email) ? 'Enter a valid email address.' : undefined,
-    pw: pw.length < 8 ? 'Use at least 8 characters.' : undefined,
-  } : {}
-  const strength = Math.min(4, [pw.length >= 8, /[A-Z]/.test(pw), /\d/.test(pw), /[^\w]/.test(pw)].filter(Boolean).length)
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault(); setSubmitted(true)
-    if (!name.trim() || !emailOk(email) || pw.length < 8) return
-    setBusy(true); setTimeout(onDone, 600)
-  }
-  return (
-    <>
-      <Item><button onClick={onBack} className={cx('-ml-1 mb-5 inline-flex h-9 items-center gap-1.5 text-label2 hover:text-label', MONO_LABEL)}><ArrowLeft className="h-3.5 w-3.5" /> Code</button></Item>
-      <Heading tag="Create account" title="Create your account." sub={<span className="inline-flex items-center gap-1.5"><CircleCheck className="h-4 w-4 text-done" /> Invite accepted · Member of Devug Team</span>} />
-      <Item><GithubCTA label="Continue with GitHub" block disabled={busy} onClick={() => { setBusy(true); setTimeout(onDone, 600) }} /></Item>
-      <Item><Divider label="Or with email" /></Item>
-      <form noValidate onSubmit={submit} className="space-y-5">
-        <Item><AuthField id={`${uid}-n`} label="Name" error={errors.name}><TextInput id={`${uid}-n`} error={errors.name} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your full name" /></AuthField></Item>
-        <Item><AuthField id={`${uid}-e`} label="Email" error={errors.email}><TextInput id={`${uid}-e`} error={errors.email} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@team.dev" /></AuthField></Item>
-        <Item>
-          <AuthField id={`${uid}-p`} label="Password" error={errors.pw}>
-            <PasswordInput id={`${uid}-p`} error={errors.pw} value={pw} onChange={setPw} placeholder="At least 8 characters" autoComplete="new-password" />
-            <div className="mt-2 flex gap-1" aria-hidden>{[0, 1, 2, 3].map((i) => <span key={i} className={cx('h-[3px] flex-1 rounded-full transition-colors', i < strength ? (strength > 2 ? 'bg-done' : 'bg-accent') : 'bg-white/[0.08]')} />)}</div>
-          </AuthField>
-        </Item>
-        <Item><OutlineButton type="submit" disabled={!name || !email || !pw || busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Create account'}</OutlineButton></Item>
-      </form>
-    </>
-  )
-}
-
-function Welcome({ onGo }: { onGo: () => void }) {
-  const rm = useReducedMotion()
-  return (
-    <>
-      <Heading tag="Welcome" title="Welcome to Devug Team." sub="You're in. Here's who you'll be shipping with." />
-      <Item className="mb-8 flex -space-x-2">
-        {MEMBERS.map((m, i) => (
-          <motion.span key={m.id} className="rounded-full ring-2 ring-black" initial={rm ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 + i * 0.06, duration: 0.35, ease: EASE }}><Avatar id={m.id} size={40} /></motion.span>
-        ))}
-      </Item>
-      <Item className="mb-8 space-y-2.5 text-[14px] text-label2">
-        {['Your board is ready: Devug Web', 'Lia, Marco and Jace already posted their daily update', '4 team prompts are waiting in the Vault'].map((t) => (
-          <div key={t} className="flex items-center gap-2.5"><CircleCheck className="h-4 w-4 shrink-0 text-done" />{t}</div>
-        ))}
-      </Item>
-      <Item><OutlineButton variant="solid" onClick={onGo}>Go to dashboard <ArrowRight className="h-3.5 w-3.5" /></OutlineButton></Item>
     </>
   )
 }

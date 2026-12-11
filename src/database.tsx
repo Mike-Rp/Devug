@@ -116,14 +116,6 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     setLoadedFor('')
     void (async () => {
       let permission = await teamRpc<{ state: 'owner' | 'member' | 'invite_required'; owner_id?: string }>('devug_access')
-      const pending = pendingInvite('workspace')
-      if (permission.state === 'invite_required' && pending) {
-        const redeemed = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: pending, p_kind: 'workspace' })
-        if (!active) return
-        forgetInvite('workspace')
-        if (redeemed.status === 'joined' || redeemed.status === 'already_member') permission = await teamRpc('devug_access')
-        else if (active) setAccessNotice(redeemed.status === 'locked' ? 'Too many attempts. Please wait 15 minutes before trying again.' : 'That invitation is invalid, expired, revoked, or already used. Ask Mike-Rp for a new code.')
-      }
       const projectCode = pendingInvite('project')
       let joinedProject: InviteCheck['project']
       if (projectCode) {
@@ -145,11 +137,10 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       }
       setAccess(permission.state)
       if (permission.state === 'invite_required') { resumeAuthDestination(); setLoadedFor(userId); return }
-      forgetInvite('workspace')
       if (joinedProject) {
         sessionStorage.setItem('devug.current-project', joinedProject.id)
         window.location.hash = `/open/${encodeURIComponent(joinedProject.id)}`
-      } else if (pending) window.location.hash = '/home'
+      }
       const { data, error: loadError } = await client.rpc('load_devug_workspace')
       if (loadError) throw loadError
       const row = data?.[0]

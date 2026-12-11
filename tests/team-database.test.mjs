@@ -273,5 +273,19 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       assert.equal(result.status, attempt === 3 ? 'locked' : 'invalid')
     }
     assert.equal((await rpc('inspect_devug_invite', [expired.code])).status, 'locked')
+    // The final migration retires workspace-only admission without removing existing users.
+    await db.exec('reset role')
+    await db.exec(await readFile(new URL('../supabase/migrations/202612110012_project_only_invites.sql', import.meta.url), 'utf8'))
+    await actor(owner)
+    await assert.rejects(rpc('create_devug_invite', ['workspace', 'Retired', null, 1, 48]), /one project/)
+    await assert.rejects(rpc('redeem_devug_invite', [expired.code, 'workspace']), /one project/)
+    const finalInvite = await rpc('create_devug_invite', ['project', 'Project only', 'web', 5, 48])
+    await actor(member)
+    assert.equal((await rpc('redeem_devug_invite', [finalInvite.code])).status, 'joined', 'the default redemption is project-only and still admits a real member')
+    assert.ok((await load()).document.projects.some(project => project.id === 'web'))
+    await actor('', 'anon')
+    await assert.rejects(rpc('inspect_devug_invite', [expired.code]), /permission denied/)
+    await assert.rejects(rpc('inspect_devug_join_invite', [finalInvite.code]), /permission denied/)
+    assert.equal((await rpc('inspect_devug_project_invite', [finalInvite.code])).status, 'valid')
   } finally { await db.close() }
 })

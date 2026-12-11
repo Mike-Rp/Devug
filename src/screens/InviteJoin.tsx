@@ -16,11 +16,11 @@ export default function InviteJoin() {
   const [resetKey, setResetKey] = useState(0)
   const [ticket] = useState(() => {
     const project = pendingInvite('project')
-    return project ? { code: project, kind: 'project' as InviteKind } : { code: pendingInvite('workspace'), kind: 'workspace' as InviteKind }
+    return { code: project, kind: 'project' as InviteKind }
   })
   const [checkingLink, setCheckingLink] = useState(Boolean(ticket.code))
   const [kind, setKind] = useState<InviteKind>(ticket.kind)
-  const continueWithCode = async (code: string, inviteKind: InviteKind = 'workspace') => {
+  const continueWithCode = async (code: string, inviteKind: InviteKind = 'project') => {
     if (busy) return
     rememberInvite(inviteKind, code)
     if (!database.session) { setKind(inviteKind); setVerifiedCode(code); return }
@@ -32,13 +32,13 @@ export default function InviteJoin() {
       if (result.project) { sessionStorage.setItem('devug.current-project', result.project.id); window.location.hash = `/open/${encodeURIComponent(result.project.id)}` }
       else go('home')
       database.reload()
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not join this workspace.') }
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not join this project.') }
     finally { setBusy(false) }
   }
   useEffect(() => {
     if (!ticket.code) return
     let active = true
-    void teamRpc<InviteCheck>(ticket.kind === 'project' ? 'inspect_devug_project_invite' : 'inspect_devug_invite', { p_code: ticket.code }).then(result => {
+    void teamRpc<InviteCheck>('inspect_devug_project_invite', { p_code: ticket.code }).then(result => {
       if (!active) return
       if (result.status === 'valid') { void continueWithCode(ticket.code, ticket.kind); return }
       forgetInvite(ticket.kind)
@@ -52,15 +52,15 @@ export default function InviteJoin() {
     <AuthFrame stepKey={`invite-${resetKey}`} story={<Story fig="Fig. 03 · Join" card={<InviteCard />} />}>
       {checkingLink ? <><Heading tag="Join your team" title="Opening your invitation." sub="Checking the link from your project owner." /><Item><Loader2 aria-label="Checking invitation" className="h-5 w-5 animate-spin text-accent" /></Item></> : <div className={busy ? 'pointer-events-none opacity-60' : undefined}>
         <CodeStep key={resetKey} showSignIn={!database.session}
-          verifyCode={code => teamRpc<InviteCheck>('inspect_devug_join_invite', { p_code: code })}
+          verifyCode={code => teamRpc<InviteCheck>('inspect_devug_project_invite', { p_code: code })}
           onVerified={(code, result) => {
-            const verifiedKind = result.kind ?? 'workspace'
+            const verifiedKind = 'project' as const
             setKind(verifiedKind)
             // The Sign in link can be used without pressing Continue first.
             rememberInvite(verifiedKind, code)
           }} onValid={code => { void continueWithCode(code, kind) }} />
       </div>}
-      {busy && <Item><p role="status" className="mt-4 text-sm text-label2">Joining Devug Team…</p></Item>}
+      {busy && <Item><p role="status" className="mt-4 text-sm text-label2">Joining your project…</p></Item>}
       {notice && <Item><p role="alert" className="mt-4 text-sm text-danger">{notice}</p></Item>}
       {database.session && <Item className="mt-8 space-y-4 border-t border-white/[0.08] pt-6"><p className="text-[13px] text-label2">Signed in as {database.session.user.email || 'your GitHub account'}. You need a valid invitation to join.</p><OutlineButton disabled={busy || checkingLink} onClick={() => {
         setBusy(true)

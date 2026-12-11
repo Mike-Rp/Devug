@@ -273,17 +273,18 @@ function useJoin(onJoined?: (p: Project) => void) {
   const [error, setError] = useState('')
   const [joined, setJoined] = useState<Project | null>(null)
   const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
   const submit = async (c = code) => {
-    if (c.length < 6 || busy) return
-    setBusy(true)
+    if (!/^[0-9]{6}$/.test(c) || inFlight.current) return
+    inFlight.current = true; setBusy(true)
     try {
       const r = await s.joinProject(c)
       if (!r.ok) { setError(r.error); return }
       setError(''); setJoined(r.project); onJoined?.(r.project)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not check this code.') }
-    finally { setBusy(false) }
+    finally { inFlight.current = false; setBusy(false) }
   }
-  const change = (v: string) => { setCode(v); if (v) setError('') }
+  const change = (v: string) => { setCode(v); setError('') }
   const reset = () => { setCode(''); setError(''); setJoined(null) }
   return { code, change, error, joined, busy, submit, reset }
 }
@@ -300,34 +301,20 @@ function CodeHint() {
   )
 }
 
-export function JoinProjectModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function JoinProjectModal() {
   const s = useStore()
-  const j = useJoin()
-  useEffect(() => { if (open) j.reset() }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
-  const done = () => { onClose(); s.go('home') }
-  return (
-    <Modal open={open} onClose={onClose} title={j.joined ? 'Welcome aboard' : 'Join with code'} width={440}
-      footer={j.joined
-        ? <Button variant="primary" onClick={done}>Open {j.joined.name} <ArrowRight className="h-4 w-4" /></Button>
-        : <><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={j.code.length < 6 || j.busy} onClick={() => j.submit()}>{j.busy ? 'Checking…' : 'Join'}</Button></>}>
-      <AnimatePresence mode="wait" initial={false}>
-        {j.joined ? (
-          <motion.div key="ok" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={SPRING} className="flex flex-col items-center py-4 text-center">
-            <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-done/15 text-done"><CircleCheck className="h-7 w-7" /></span>
-            <div className="text-[19px] font-semibold">You joined {j.joined.name}</div>
-            <p className="mt-1 flex items-center gap-1.5 text-[14px] text-label2"><span className="h-2 w-2 rounded-full" style={{ background: j.joined.color }} />It's in your sidebar now.</p>
-          </motion.div>
-        ) : (
-          <motion.div key="form" exit={{ opacity: 0 }} className="space-y-4">
-            <p className="text-[14px] text-label2">Enter the 6-digit code the project owner shared with you.</p>
-            <div className="flex justify-center"><CodeInput value={j.code} onChange={j.change} onComplete={j.submit} tone={j.error ? 'error' : 'idle'} disabled={j.busy} size="lg" autoFocus /></div>
-            <p className={cx('min-h-5 text-center text-[13px]', j.error ? 'text-danger' : 'text-label3')}>{j.error || 'A code gives access to one project only.'}</p>
-            <CodeHint />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </Modal>
-  )
+  const open = s.joinModalOpen
+  const j = useJoin(project => { s.setJoinModalOpen(false); s.toast(`You joined ${project.name}`) })
+  useEffect(() => { if (open) j.reset() }, [open])
+  const close = () => { if (!j.busy) s.setJoinModalOpen(false) }
+  return <Modal open={open} onClose={close} title="Join with code" width={440}
+    footer={<><Button type="button" variant="ghost" disabled={j.busy} onClick={close}>Cancel</Button><Button type="button" variant="primary" disabled={j.code.length !== 6 || j.busy} onClick={() => { void j.submit() }}>{j.busy ? 'Checking…' : 'Join'}</Button></>}>
+    <div className="space-y-4"><p className="text-[14px] text-label2">Enter the 6-digit code the project owner shared with you.</p>
+      <div className="flex justify-center"><CodeInput value={j.code} onChange={j.change} onComplete={j.submit} tone={j.error ? 'error' : 'idle'} disabled={j.busy} size="lg" autoFocus /></div>
+      <p role={j.error ? 'alert' : undefined} className={cx('min-h-5 text-center text-[13px]', j.error ? 'text-danger' : 'text-label3')}>{j.error || 'A code gives access to one project only.'}</p>
+      {!s.live && <CodeHint />}
+    </div>
+  </Modal>
 }
 
 /* ================= Empty states ================= */
@@ -369,7 +356,6 @@ const STEPS = [
 export function NoProjects() {
   const s = useStore()
   const [creating, setCreating] = useState(false)
-  const j = useJoin((p) => s.toast(`You joined ${p.name}`))
   return (
     <div className="flex min-h-[calc(100dvh-180px)] flex-col items-center justify-center px-4 py-10 text-center">
       {s.isOwner ? (
@@ -395,13 +381,8 @@ export function NoProjects() {
         <>
           <span className="mb-5 flex h-14 w-14 items-center justify-center rounded-[16px] bg-white/[0.05] text-label2 ring-1 ring-white/[0.06]"><KeyRound className="h-6 w-6" /></span>
           <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.4px]">You're not in any project yet</h1>
-          <p className="mt-2 max-w-[420px] text-[15px] text-label2">Ask your owner for a project code, or enter one below.</p>
-          <form className="mt-7 flex flex-wrap items-center justify-center gap-3" onSubmit={(e) => { e.preventDefault(); j.submit() }}>
-            <CodeInput value={j.code} onChange={j.change} tone={j.error ? 'error' : 'idle'} disabled={j.busy} />
-            <Button type="submit" variant="primary" size="lg" disabled={j.code.length < 6 || j.busy}>{j.busy ? 'Checking…' : 'Join'}</Button>
-          </form>
-          <p className={cx('mt-3 min-h-5 text-[13px]', j.error ? 'text-danger' : 'text-label3')}>{j.error || 'A code gives access to one project only.'}</p>
-          <div className="mt-2"><CodeHint /></div>
+          <p className="mt-2 max-w-[420px] text-[15px] text-label2">Ask your owner for a project code.</p>
+          <Button type="button" variant="primary" size="lg" className="mt-7" onClick={s.openJoinModal}><KeyRound className="h-4 w-4" /> Join with code</Button>
         </>
       )}
     </div>

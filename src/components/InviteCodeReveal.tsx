@@ -2,11 +2,11 @@ import CopyLinkButton from './CopyLinkButton'
 import { projectInviteLink } from '../lib/app-url'
 import { useEffect, useState } from 'react'
 import { Copy, Eye, EyeOff, Link2, Loader2 } from 'lucide-react'
-import { inviteLink, teamRpc } from '../lib/team'
+import { teamRpc } from '../lib/team'
 import { useStore } from '../store'
 import { Mono } from '../ui'
 
-export default function InviteCodeReveal({ id, code, kind, active = true }: { id: string; code: string; kind: 'workspace' | 'project'; active?: boolean }) {
+export default function InviteCodeReveal({ id, code, kind, active = true }: { id: string; code: string; kind: 'project'; active?: boolean }) {
   const { live, isOwner, copy } = useStore()
   const [revealed, setRevealed] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -39,7 +39,7 @@ export default function InviteCodeReveal({ id, code, kind, active = true }: { id
       </button>}
       {revealed && <>
         <button type="button" aria-label="Copy invitation code" title="Copy code" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-label2 hover:bg-white/8" onClick={() => { void copy(revealed) }}><Copy className="h-3.5 w-3.5" /></button>
-        <CopyLinkButton label="Copy invitation link" iconOnly className="!h-8 !w-8 !px-0" url={kind === 'workspace' ? inviteLink(revealed) : projectInviteLink(revealed)} />
+        <CopyLinkButton label="Copy invitation link" iconOnly className="!h-8 !w-8 !px-0" url={projectInviteLink(revealed)} />
       </>}
     </span>
     {error && <span role="alert" className="max-w-[280px] text-[12px] text-danger">{error}</span>}

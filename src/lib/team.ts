@@ -1,12 +1,11 @@
-import { workspaceInviteLink } from './app-url'
 import { supabase } from './supabase'
 import type { WorkspaceDocument } from './workspace'
 import type { Invite, ProjectCode } from '../data'
 
 export type InviteCheck = { status: 'valid' | 'invalid' | 'expired' | 'locked' | 'joined' | 'already_member'; kind?: import('./invite-context').InviteKind; remaining?: number; retryAfter?: number; project?: import('../data').Project }
 export interface CreatedInvite { code: string; invite: Invite & ProjectCode }
-export interface InviteOptions { kind: 'workspace' | 'project'; name?: string; project?: string; maxUses?: number; hours?: number }
-export { PENDING_WORKSPACE_INVITE, PENDING_PROJECT_INVITE } from './invite-context'
+export interface InviteOptions { kind: 'project'; name?: string; project?: string; maxUses?: number; hours?: number }
+export { PENDING_PROJECT_INVITE } from './invite-context'
 
 export async function teamRpc<T>(name: string, parameters?: Record<string, unknown>): Promise<T> {
   if (!supabase) throw new Error('Database connection is not configured.')
@@ -42,5 +41,3 @@ export function workspaceChanges(before: WorkspaceDocument, after: WorkspaceDocu
   // New projects precede their tasks; deleted projects follow dependent record removals.
   return changes.sort((a, b) => (a.collection === 'projects' ? a.after ? -1 : 1 : 0) - (b.collection === 'projects' ? b.after ? -1 : 1 : 0))
 }
-
-export const inviteLink = workspaceInviteLink

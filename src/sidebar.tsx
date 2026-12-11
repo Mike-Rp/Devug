@@ -1,11 +1,11 @@
 import AccountMenu from './components/AccountMenu'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChevronDown, Folder, KeyRound, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Settings, Settings2 } from 'lucide-react'
-import { ME, memberById } from './data'
+import { ChevronDown, Folder, KeyRound, PanelLeftClose, PanelLeftOpen, Plus, Settings2 } from 'lucide-react'
+import { ME, type Project } from './data'
 import { useMedia, useProjectTasks, useStore, type Route } from './store'
-import { Avatar, LogoMark, MenuItem, Popover, Shortcut, Wordmark, cx } from './ui'
-import { CreateProjectModal, JoinProjectModal, MemberStack } from './projects'
+import { AnchoredMenu, LogoMark, MenuItem, Popover, Shortcut, Wordmark, cx, useAnchor, useOutside } from './ui'
+import { CreateProjectModal } from './projects'
 
 import { NAV } from './navigation'
 export { NAV } from './navigation'
@@ -138,65 +138,74 @@ const CountBadge = ({ n }: { n: number }) => <span className="font-mono text-[12
 function WorkspaceSwitcher({ onNavigate }: { onNavigate?: () => void }) {
   const s = useStore()
   const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  const pos = useAnchor(open, trigger, 160, 216)
+  useOutside(open, [trigger, menu], close)
+  useEffect(() => { if (!open) return; const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { close(); trigger.current?.focus() } }; window.addEventListener('keydown', escape); return () => window.removeEventListener('keydown', escape) }, [open, close])
   return (
     <div className="relative">
-      <button onClick={() => setOpen((o) => !o)} className="press flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-white/6">
+      <button ref={trigger} aria-label="Workspace switcher" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)} className="press flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-white/6">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-elev text-[12px] font-semibold">DT</span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1 text-[14px] font-medium">Devug Team <ChevronDown className="h-3.5 w-3.5 text-label3" /></span>
           <span className="block text-[12px] text-label3">{s.myProjects.length} project{s.myProjects.length === 1 ? '' : 's'}</span>
         </span>
       </button>
-      <Popover open={open} onClose={() => setOpen(false)} align="left" className="w-[216px]">
+      <AnchoredMenu open={open} pos={pos} menuRef={menu} role="menu" className="workspace-menu !z-[125]">
         <div className="px-2.5 pt-1.5 pb-1 text-[12px] text-label3">Workspaces</div>
         <MenuItem active onClick={() => setOpen(false)}>
           <span className="flex h-6 w-6 items-center justify-center rounded-[7px] bg-elev text-[10px] font-semibold">DT</span> Devug Team
         </MenuItem>
         <div className="mx-2.5 my-1 h-px bg-sep" />
-        <MenuItem onClick={() => { setOpen(false); onNavigate?.(); s.go('join') }}><KeyRound className="h-4 w-4 text-label2" /> Join with invite code</MenuItem>
-      </Popover>
+        <MenuItem onClick={() => { setOpen(false); onNavigate?.(); s.openJoinModal() }}><KeyRound className="h-4 w-4 text-label2" /> Join with invite code</MenuItem>
+      </AnchoredMenu>
     </div>
   )
 }
 
-function ProjectList({ onPick, onNew, onJoin }: { onPick: () => void; onNew: () => void; onJoin: () => void }) {
+function ProjectRow({ project: p, onPick }: { project: Project; onPick: () => void }) {
   const s = useStore()
-  const action = 'press flex h-9 w-full items-center gap-3 rounded-[10px] px-[10px] text-left text-[14px] text-label2 hover:bg-white/6 hover:text-label'
-  return (
-    <>
-      <AnimatePresence initial={false}>
-        {s.myProjects.map((p) => {
-          const on = p.id === s.project && s.route !== 'project'
-          const lit = s.highlightProject === p.id
-          return (
-            <motion.div key={p.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="group/p relative">
-              <button onClick={() => { s.setProject(p.id); if (s.route === 'project' || s.route === 'open' || s.route === 'task') s.go('home'); onPick() }} aria-pressed={on}
-                className={cx('press relative flex h-9 w-full items-center gap-3 overflow-hidden rounded-[10px] px-[10px] text-left transition-colors', on ? 'bg-white/[0.07]' : 'hover:bg-white/6')}>
-                {lit && <motion.span aria-hidden className="absolute inset-0 rounded-[10px] bg-accent/25" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 2.2, ease: 'easeOut' }} />}
-                <span className="relative flex h-5 w-5 shrink-0 items-center justify-center"><span className="h-2 w-2 rounded-full" style={{ background: p.color }} /></span>
-                <span className={cx('relative min-w-0 flex-1 truncate text-[14px]', on ? 'font-medium text-label' : 'text-label2')}>{p.name}</span>
-                <span className={cx('relative font-mono text-[12px] text-label3 tabular-nums', s.isOwner && 'group-hover/p:opacity-0')}>{p.progress}%</span>
-              </button>
-              {/* Owner: who's in it, plus a shortcut to project settings */}
-              {s.isOwner && (
-                <span className="pointer-events-none absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1 opacity-0 transition-opacity group-hover/p:pointer-events-auto group-hover/p:opacity-100">
-                  <MemberStack ids={p.members} size={18} max={3} />
-                  <button aria-label={`${p.name} settings`} title="Project settings" onClick={() => { s.goWith('project', p.id); onPick() }}
-                    className="press inline-flex h-7 w-7 items-center justify-center rounded-full text-label3 hover:bg-white/10 hover:text-label"><Settings2 className="h-3.5 w-3.5" /></button>
-                </span>
-              )}
-            </motion.div>
-          )
-        })}
-      </AnimatePresence>
-      {s.myProjects.length === 0 && <div className="px-[10px] py-1.5 text-[13px] text-label3">No projects yet</div>}
-      <div className="mt-1 flex flex-col gap-0.5">
-        {s.isOwner && (
-          <button onClick={onNew} className={action}><span className="flex h-5 w-5 shrink-0 items-center justify-center"><Plus className="h-4 w-4" /></span> New project</button>
-        )}
-      </div>
-    </>
-  )
+  const active = p.id === s.project && s.route !== 'project'
+  const [tooltip, setTooltip] = useState(false)
+  const name = useRef<HTMLSpanElement>(null), tip = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const tipId = useId()
+  const pos = useAnchor(tooltip, name, 100, 240)
+  const hide = () => { clearTimeout(timer.current); setTooltip(false) }
+  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => { if (!tooltip) return; const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setTooltip(false) }; window.addEventListener('keydown', escape); return () => window.removeEventListener('keydown', escape) }, [tooltip])
+  return <>
+    <motion.div data-project-row={p.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 36 }} exit={{ opacity: 0, height: 0 }}
+      className={cx('group/project relative flex min-w-0 items-center gap-2 rounded-[10px] px-[10px] transition-colors', active ? 'bg-white/[0.07]' : 'hover:bg-white/6')}>
+      {s.highlightProject === p.id && <motion.span aria-hidden className="pointer-events-none absolute inset-0 rounded-[10px] bg-accent/25" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 2.2, ease: 'easeOut' }} />}
+      <button type="button" aria-label={p.name} aria-pressed={active} aria-describedby={tooltip ? tipId : undefined}
+        onFocus={() => setTooltip(true)} onBlur={hide}
+        onClick={() => { hide(); s.setProject(p.id); if (['project', 'open', 'task'].includes(s.route)) s.go('home'); onPick() }}
+        className="press relative flex h-9 min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
+        <span ref={name} data-project-name onMouseEnter={() => { clearTimeout(timer.current); timer.current = setTimeout(() => setTooltip(true), 500) }} onMouseLeave={hide}
+          className={cx('block min-w-0 flex-1 truncate text-[14px]', active ? 'font-medium text-label' : 'text-label2')}>{p.name}</span>
+      </button>
+      <span data-project-right-slot className="relative h-7 w-7 shrink-0">
+        <span aria-label={p.progress + '% done'} className={cx('pointer-events-none absolute inset-0 flex items-center justify-end font-mono text-[11px] text-label2 tabular-nums transition-opacity duration-150', s.isOwner && 'group-hover/project:opacity-0 group-focus-within/project:opacity-0')}>{p.progress}%</span>
+        {s.isOwner && <button type="button" aria-label={p.name + ' settings'} title="Project members" onClick={() => { hide(); s.setProject(p.id); s.openSettings('Members'); onPick() }}
+          className="pointer-events-none absolute inset-0 flex items-center justify-end rounded-md text-label2 opacity-0 outline-none transition-opacity duration-150 group-hover/project:pointer-events-auto group-hover/project:opacity-100 group-focus-within/project:pointer-events-auto group-focus-within/project:opacity-100 hover:text-white focus-visible:ring-2 focus-visible:ring-accent"><Settings2 className="h-4 w-4" /></button>}
+      </span>
+    </motion.div>
+    <AnchoredMenu open={tooltip} pos={pos} menuRef={tip} role="tooltip" id={tipId} className="pointer-events-none w-60 max-w-[calc(100vw-16px)] !p-2.5">
+      <p className="break-words text-xs font-medium">{p.name}</p><p className="mt-1 text-[11px] text-label2">{p.members.length} member{p.members.length === 1 ? '' : 's'} · {p.progress}% done</p>
+    </AnchoredMenu>
+  </>
+}
+
+function ProjectList({ onPick, onNew }: { onPick: () => void; onNew: () => void }) {
+  const s = useStore()
+  return <>
+    <AnimatePresence initial={false}>{s.myProjects.map(project => <ProjectRow key={project.id} project={project} onPick={onPick} />)}</AnimatePresence>
+    {s.myProjects.length === 0 && <div className="px-[10px] py-1.5 text-[13px] text-label3">No projects yet</div>}
+    {s.isOwner && <button type="button" onClick={onNew} className="press mt-1 flex h-9 w-full items-center gap-3 rounded-[10px] px-[10px] text-left text-[14px] text-label2 hover:bg-white/6 hover:text-label"><Plus className="h-4 w-4 shrink-0" /> New project</button>}
+  </>
 }
 
 /* ---------------- Body (shared by rail, overlay and mobile sheet) ---------------- */
@@ -206,7 +215,6 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
   const badges = useBadges()
   const [projOpen, setProjOpen] = useState(false)
   const [newProject, setNewProject] = useState(false)
-  const [joining, setJoining] = useState(false)
   const nav = (r: Route) => { s.go(r); onNavigate?.() }
   const noProjects = s.myProjects.length === 0
 
@@ -273,7 +281,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
           <motion.div key="project-list" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.2, duration: 0.15 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
             <Reveal className="mb-1.5 h-5 px-[10px]"><span className="text-[12px] font-medium tracking-wide text-label3 uppercase">Projects</span></Reveal>
             <motion.div className="flex flex-col gap-0.5" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.18, duration: 0.18 } }}>
-              <ProjectList onPick={() => onNavigate?.()} onNew={() => setNewProject(true)} onJoin={() => setJoining(true)} />
+              <ProjectList onPick={() => onNavigate?.()} onNew={() => setNewProject(true)} />
             </motion.div>
           </motion.div>
         ) : (
@@ -282,7 +290,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
             <Row expanded={false} label="Projects" icon={<Folder className="h-5 w-5" />} onClick={() => setProjOpen((o) => !o)} active={false} />
             <Popover open={projOpen} onClose={() => setProjOpen(false)} align="side-start" className="w-60">
               <div className="px-[10px] pt-1.5 pb-1 text-[12px] font-medium tracking-wide text-label3 uppercase">Projects</div>
-              <ProjectList onPick={() => setProjOpen(false)} onNew={() => { setProjOpen(false); setNewProject(true) }} onJoin={() => { setProjOpen(false); setJoining(true) }} />
+              <ProjectList onPick={() => setProjOpen(false)} onNew={() => { setProjOpen(false); setNewProject(true) }} />
             </Popover>
             </div>
 
@@ -295,12 +303,11 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
 
       {/* Bottom */}
       <div className="flex shrink-0 flex-col gap-2">
-        <Row touch={touch} expanded={expanded} label="Join with code" icon={<KeyRound className="h-5 w-5" />} onClick={() => setJoining(true)} />
+        <Row touch={touch} expanded={expanded} label="Join with code" icon={<KeyRound className="h-5 w-5" />} onClick={() => s.openJoinModal()} />
         {!touch && <AccountMenu expanded={expanded} onNavigate={onNavigate} />}
       </div>
 
       <CreateProjectModal open={newProject} onClose={() => setNewProject(false)} />
-      <JoinProjectModal open={joining} onClose={() => setJoining(false)} />
     </div>
   )
 }

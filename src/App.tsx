@@ -8,7 +8,7 @@ import { CheckinModal, CommandPalette, NewPromptModal, NewTaskModal } from './ov
 import { PromptDetailModal, TaskDetailModal, TaskPage } from './details'
 import { Toasts } from './ui'
 import Landing from './screens/Landing'
-import { Join, Login } from './screens/Auth'
+import { Login } from './screens/Auth'
 import Dashboard from './screens/Dashboard'
 import Board from './screens/Board'
 import Bugs from './screens/Bugs'
@@ -16,7 +16,7 @@ import Changelog from './screens/Changelog'
 import Vault from './screens/Vault'
 import Checkins from './screens/Checkins'
 import { NotificationsPage } from './notifications'
-import { FreshProjectInvite, OpenProject, ProjectSettings } from './projects'
+import { FreshProjectInvite, JoinProjectModal, OpenProject, ProjectSettings } from './projects'
 import { DatabaseProvider, useDatabase } from './database'
 import DatabaseAuth from './screens/DatabaseAuth'
 import DashboardPreview from './screens/landing/DashboardPreview'
@@ -31,7 +31,7 @@ function Router() {
   if (database.live && database.recovery) return <DatabaseAuth />
   const me = database.initial?.members.find(member => member.id === database.session?.user.id)
   if (database.live && database.session && me?.onboarded === false) return <ProfileSetup member={me} />
-  if (database.live && !database.session && route !== 'login' && route !== 'task' && (pendingInvite('project') || pendingInvite('workspace'))) return <InviteJoin />
+  if (database.live && !database.session && route !== 'login' && route !== 'task' && pendingInvite('project')) return <InviteJoin />
   if (database.live && database.session && route === 'task' && database.access === 'invite_required') return <main className="mx-auto max-w-5xl px-6 py-12"><TaskPage /></main>
   if (database.live && database.session && database.access === 'invite_required') return <InviteJoin />
   if (database.live && database.session && database.accessNotice && !database.initial?.projects.length) return <InviteJoin />
@@ -39,7 +39,7 @@ function Router() {
   if (database.live && !database.session) return route === 'join' ? <InviteJoin /> : <DatabaseAuth key={route} />
   if (database.live && (route === 'login' || route === 'join')) return <DashboardEntry />
   if (route === 'login') return <Login />
-  if (route === 'join') return <Join />
+  if (route === 'join') return <InviteJoin />
   const page = { home: <Dashboard />, board: <Board />, bugs: <Bugs />, changelog: <Changelog />, vault: <Vault />, checkins: <Checkins />, settings: null, notifications: <NotificationsPage />, task: <TaskPage />, project: <ProjectSettings />, open: <OpenProject /> }[route]
   return (
     <>
@@ -58,14 +58,14 @@ function Router() {
 }
 
 function DashboardEntry() {
-  const { go } = useStore()
-  useEffect(() => { go('home') }, [go])
+  const { route, go, openJoinModal } = useStore()
+  useEffect(() => { if (route === 'join') openJoinModal(); go('home') }, [go, route, openJoinModal])
   return null
 }
 
 function AccountWorkspace() {
   const { session } = useDatabase()
-  return <StoreProvider key={session?.user.id ?? 'signed-out'}><Router /><Toasts /></StoreProvider>
+  return <StoreProvider key={session?.user.id ?? 'signed-out'}><Router /><JoinProjectModal /><Toasts /></StoreProvider>
 }
 
 export default function App() {

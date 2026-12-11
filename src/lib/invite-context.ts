@@ -1,10 +1,9 @@
-export type InviteKind = 'workspace' | 'project'
-export const PENDING_WORKSPACE_INVITE = 'devug.pending-workspace-invite'
+export type InviteKind = 'project'
 export const PENDING_PROJECT_INVITE = 'devug.pending-project-invite'
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 type Stores = { session: Store; local: Store }
 const stores = (): Stores => ({ session: sessionStorage, local: localStorage })
-const keyFor = (kind: InviteKind) => kind === 'workspace' ? PENDING_WORKSPACE_INVITE : PENDING_PROJECT_INVITE
+const keyFor = (_kind: InviteKind) => PENDING_PROJECT_INVITE
 const valid = (code: string) => /^[0-9]{6}$/.test(code)
 
 export function rememberInvite(kind: InviteKind, code: string, storage = stores(), now = Date.now()) {
@@ -33,11 +32,12 @@ export function forgetInvite(kind: InviteKind, storage = stores()) {
 
 /** Capture the ticket before OAuth replaces the hash; remove it from the visible URL. */
 export function captureInviteLink(href: string, storage = stores()) {
+  for (const target of [storage.session, storage.local]) { try { target.removeItem('devug.pending-workspace-invite') } catch {} }
   const url = new URL(href)
   const [route, parameters = ''] = url.hash.split('?')
   const fragment = new URLSearchParams(parameters)
   let captured = false
-  for (const [parameter, kind] of [['code', 'workspace'], ['projectCode', 'project']] as const) {
+  for (const [parameter, kind] of [['code', 'project'], ['projectCode', 'project']] as const) {
     const code = fragment.get(parameter) || url.searchParams.get(parameter) || ''
     if (!valid(code)) continue
     rememberInvite(kind, code, storage)

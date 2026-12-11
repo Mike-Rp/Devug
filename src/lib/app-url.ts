@@ -14,7 +14,6 @@ export function getAppUrl(configured = import.meta.env.VITE_SITE_URL, origin = w
 export function appLink(path = '/') { return `${getAppUrl()}/${path.replace(/^\/+/, '')}` }
 export const taskLink = (id: string) => appLink(`/task/${encodeURIComponent(id)}`)
 export const promptLink = (id: string) => appLink(`/vault/${encodeURIComponent(id)}`)
-export const workspaceInviteLink = (code: string) => appLink(`/join?code=${encodeURIComponent(code)}`)
 export const projectInviteLink = (code: string) => appLink(`/join?projectCode=${encodeURIComponent(code)}`)
 export function notificationLink(notification: Notification) {
   const target = notification.target

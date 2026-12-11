@@ -19,15 +19,16 @@ test('a project link survives the OAuth return in another tab without re-enterin
   assert.equal(captured.href, 'https://devug.vercel.app/#/home')
   const callbackTab = { session: memory(), local }
   assert.equal(pendingInvite('project', callbackTab), '123456')
-  assert.equal(pendingInvite('workspace', callbackTab), '')
   forgetInvite('project', callbackTab)
   assert.equal(pendingInvite('project', { session: memory(), local }), '')
 })
 
-test('workspace links remain compatible and expired stored tickets are not restored', () => {
+test('generic code links are project-only and expired tickets are not restored', () => {
   const storage = { session: memory(), local: memory() }
+  storage.session.setItem('devug.pending-workspace-invite', '999999')
   captureInviteLink('https://devug.vercel.app/#/join?code=482913', storage)
-  assert.equal(pendingInvite('workspace', storage), '482913')
+  assert.equal(storage.session.getItem('devug.pending-workspace-invite'), null)
+  assert.equal(pendingInvite('project', storage), '482913')
   rememberInvite('project', '615204', storage, 1000)
   assert.equal(pendingInvite('project', { session: memory(), local: storage.local }, 1000 + 49 * 60 * 60 * 1000), '')
   assert.equal(captureInviteLink('https://devug.vercel.app/?code=not-an-invite', storage).captured, false)

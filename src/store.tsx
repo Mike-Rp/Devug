@@ -1,7 +1,8 @@
+import { adoptJoinedWorkspace, projectJoinError } from './lib/join-project'
 import { navigateApp, readAppRoute, routePath } from './lib/app-route'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DatabaseSaveStatus, useDatabase } from './database'
-import type { WorkspaceDocument } from './lib/workspace'
+import { readWorkspace, type WorkspaceDocument } from './lib/workspace'
 import { teamRpc, type CreatedInvite, type InviteCheck, type InviteOptions } from './lib/team'
 import { useRealtimeProject } from './lib/realtime-project'
 import { completionFields } from './lib/task-completion'
@@ -79,6 +80,8 @@ function useStoreValue(preview = false) {
   const [profileCard, setProfileCard] = useState<{ id: string; anchor: HTMLElement } | null>(null)
   const showProfile = useCallback((id: string, anchor: HTMLElement) => setProfileCard({ id, anchor }), [])
   const [boardPerson, setBoardPerson] = useState<string | null>(null)
+  const [joinModalOpen, setJoinModalOpen] = useState(false)
+  const openJoinModal = useCallback(() => setJoinModalOpen(true), [])
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [checkinOpen, setCheckinOpen] = useState(false)
   const [newTask, setNewTask] = useState<null | { status: Status; type?: import('./data').TaskType }>(null)
@@ -93,6 +96,8 @@ function useStoreValue(preview = false) {
     schemaVersion: 1, projects, codes, notifications: allNotifications, tasks: allTasks,
     prompts: allPrompts, checkins: allCheckins, invites, members: storedMembers,
   }), [projects, codes, allNotifications, allTasks, allPrompts, allCheckins, invites, storedMembers])
+  const currentDocument = useRef(document)
+  useLayoutEffect(() => { currentDocument.current = document }, [document])
   useLayoutEffect(() => {
     const snapshot = database.incoming
     if (!live || !snapshot || !database.acceptRemote(snapshot, document)) return
@@ -183,11 +188,30 @@ function useStoreValue(preview = false) {
         await database.writer?.flush()
         const result = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: code, p_kind: 'project' })
         if (result.status === 'joined' && result.project) {
-          setProject(result.project.id); window.location.hash = `/open/${encodeURIComponent(result.project.id)}`; database.reload()
+          const writer = database.writer
+          if (!writer) throw new Error('Your session is still loading. Please try again.')
+          const next = await adoptJoinedWorkspace({
+            writer,
+            current: () => currentDocument.current,
+            adopt: database.acceptRemote,
+            load: async () => {
+              const rows = await teamRpc<{ document: unknown; revision: number }[]>('load_devug_workspace')
+              const row = rows[0]
+              if (!row || !Number.isSafeInteger(row.revision)) throw new Error('Could not refresh your project access.')
+              return { document: readWorkspace(row.document), revision: row.revision }
+            },
+          })
+          currentDocument.current = next
+          setProjects(next.projects); setCodes(next.codes); setNotifications(next.notifications)
+          setTasks(next.tasks); setPrompts(next.prompts); setCheckins(next.checkins)
+          setInvites(next.invites); setMembers(next.members)
+          setProject(result.project.id); flashProject(result.project.id)
+          setRoute('home'); setPageTaskId(null); setOpenTaskId(null); setOpenPromptId(null)
+          navigateApp('/home')
           return { ok: true, project: result.project }
         }
-        return { ok: false, error: result.status === 'already_member' ? 'You are already in this project.' : result.status === 'locked' ? 'Too many attempts. Try again in 15 minutes.' : 'That project code is invalid or expired.' }
-      } catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Could not join this project.' } }
+        return { ok: false, error: projectJoinError(result.status) }
+      } catch (error) { database.refreshWorkspace(); return { ok: false, error: error instanceof Error ? error.message : 'Could not join this project.' } }
     }
     const c = codes.find((x) => x.code === code && !x.revoked)
     if (!c || c.used >= c.max || c.expiresIn <= 0) return { ok: false, error: 'That code is invalid or expired.' }
@@ -197,6 +221,8 @@ function useStoreValue(preview = false) {
     setCodes((cs) => cs.map((x) => (x.id === c.id ? { ...x, used: x.used + 1 } : x)))
     setProject(p.id)
     flashProject(p.id)
+    setRoute('home'); setPageTaskId(null); setOpenTaskId(null); setOpenPromptId(null)
+    navigateApp('/home')
     return { ok: true, project: p }
   }, [codes, projects, canAccess, flashProject, live, database, setProject])
 
@@ -257,12 +283,13 @@ function useStoreValue(preview = false) {
 
   const go = useCallback((r: Route) => {
     if (r === 'settings') { setSettingsSection('Profile'); setPaletteOpen(false); return }
+    if (r === 'join' && database.session) { openJoinModal(); return }
     navigateApp(routePath(r))
     setRoute(r)
     setPageTaskId(null)
     setPaletteOpen(false)
     window.scrollTo({ top: 0 })
-  }, [])
+  }, [database.session, openJoinModal])
 
   /** Open a task in the detail modal; `list` defines the ↑/↓ (J/K) order. */
   const openTask = useCallback((id: string, list?: string[]) => {
@@ -380,8 +407,7 @@ function useStoreValue(preview = false) {
       p_kind: options.kind, p_name: options.name ?? '', p_project: options.project ?? null,
       p_max_uses: options.maxUses ?? 1, p_hours: options.hours ?? 48,
     })
-    if (options.kind === 'workspace') setInvites(items => [result.invite, ...items])
-    else { setCodes(items => [result.invite, ...items]); setFreshProjectInvite(result) }
+    setCodes(items => [result.invite, ...items]); setFreshProjectInvite(result)
     return result
   }, [database.writer])
   const revokeInvite = useCallback(async (id: string) => {
@@ -405,6 +431,7 @@ function useStoreValue(preview = false) {
   }, [allPrompts, live, toast])
 
   return {
+    joinModalOpen, setJoinModalOpen, openJoinModal,
     settingsSection, setSettingsSection, openSettings, profileCard, setProfileCard, showProfile, boardPerson, setBoardPerson,
     live, preview, document, signOut, createInvite, revokeInvite, removeMember, votePrompt, freshProjectInvite, setFreshProjectInvite, highlightMembers, realtimeConnection,
     toggleDone, boardPreset, setBoardPreset, githubConnected, setGithubConnected, guideDismissed, setGuideDismissed,

@@ -148,6 +148,13 @@ svg.lucide { stroke-width: 1.5px; }
   padding: 6px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
+.workspace-menu {
+  background: rgba(28, 28, 30, 0.96);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
 /* Monochrome film grain so dark surfaces never look flat. */
 @utility grain {
   isolation: isolate;
