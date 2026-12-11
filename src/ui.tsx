@@ -292,8 +292,8 @@ export function useOutside(open: boolean, refs: React.RefObject<HTMLElement | nu
   }, [open, onClose])
 }
 
-export function AnchoredMenu({ open, pos, children, menuRef, className = '', role = 'listbox', id }: {
-  open: boolean; pos: Anchor | null; children: ReactNode; menuRef: React.RefObject<HTMLDivElement | null>; className?: string; role?: string; id?: string
+export function AnchoredMenu({ open, pos, children, menuRef, className = '', role = 'listbox', id, label }: {
+  open: boolean; pos: Anchor | null; children: ReactNode; menuRef: React.RefObject<HTMLDivElement | null>; className?: string; role?: string; id?: string; label?: string
 }) {
   return createPortal(
     <AnimatePresence>
@@ -302,6 +302,7 @@ export function AnchoredMenu({ open, pos, children, menuRef, className = '', rol
           ref={menuRef}
           id={id}
           role={role}
+          aria-label={label}
           data-anchored-menu
           className={cx('menu-material thin-scroll fixed z-[120] overflow-y-auto', className)}
           style={{ left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: pos.width, maxHeight: pos.maxH, transformOrigin: pos.up ? 'bottom left' : 'top left' }}

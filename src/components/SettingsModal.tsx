@@ -1,3 +1,4 @@
+import ProjectColorPicker from './ProjectColorPicker'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ChevronRight, GitBranch, Upload, X } from 'lucide-react'
@@ -109,7 +110,7 @@ function GeneralSection() {
   const [name, setName] = useState(p.name), [color, setColor] = useState(p.color), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const dirty = name !== p.name || color !== p.color
   return <form className="flex min-h-full flex-col gap-6" onSubmit={event => { event.preventDefault(); if (name.trim().length < 2 || busy) return; setBusy(true); const next = s.projects.map(item => item.id === p.id ? { ...item, name: name.trim(), color } : item); void (async () => { try { if (s.live) { database.writer?.update({ ...s.document, projects: next }); await database.writer?.flush() } s.setProjects(next); s.toast('Project saved') } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save project.') } finally { setBusy(false) } })() }}>
-    <h2 className="text-xl font-semibold">General</h2><Field label="Project name"><Input value={name} aria-label="Project name" onChange={event => setName(event.target.value)} minLength={2} required /></Field><Field label="Color"><input type="color" aria-label="Project color" value={color} onChange={event => setColor(event.target.value)} className="h-10 w-14 cursor-pointer rounded-lg border-0 bg-transparent" /></Field><Field label="Task prefix"><Input value={p.prefix} readOnly /></Field><Field label="GitHub repository"><Input value={p.repo || 'Not connected'} readOnly /></Field>
+    <h2 className="text-xl font-semibold">General</h2><Field label="Project name"><Input value={name} aria-label="Project name" onChange={event => setName(event.target.value)} minLength={2} required /></Field><ProjectColorPicker value={color} onChange={setColor} projectName={name} disabled={busy} /><Field label="Task prefix"><Input value={p.prefix} readOnly /></Field><Field label="GitHub repository"><Input value={p.repo || 'Not connected'} readOnly /></Field>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}<div className="flex-1" /><SaveFooter dirty={dirty} busy={busy} onCancel={() => { setName(p.name); setColor(p.color); setError('') }} />
   </form>
 }

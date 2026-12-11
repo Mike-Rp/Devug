@@ -1,3 +1,4 @@
+import { PROJECT_COLOR_PRESETS } from './lib/project-colors'
 export type Role = 'Owner' | 'Admin' | 'Member'
 export type TaskType = 'Feature' | 'Bug' | 'Change' | 'Improvement'
 export type Status = 'To Do' | 'In Progress' | 'Review' | 'Done'
@@ -81,7 +82,7 @@ export const PROJECTS: Project[] = [
     members: ['mike', 'jace', 'rafa'], joined: { mike: 'Nov 28', jace: 'Nov 28', rafa: 'Dec 2' } },
 ]
 
-export const PROJECT_COLORS = ['#0A84FF', '#5E5CE6', '#30D158', '#FF9F0A', '#FF375F', '#64D2FF']
+export const PROJECT_COLORS: string[] = PROJECT_COLOR_PRESETS.map(color => color.hex)
 
 /** Last time each member did anything, for project member tables. */
 export const LAST_ACTIVE: Record<string, string> = { mike: 'Now', jace: '12m ago', lia: '2h ago', marco: '5h ago', rafa: 'Yesterday', ken: 'Just now' }

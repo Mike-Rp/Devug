@@ -1,3 +1,4 @@
+import ProjectColorPicker from './components/ProjectColorPicker'
 import CopyLinkButton from './components/CopyLinkButton'
 import { projectInviteLink } from './lib/app-url'
 import CodeSlots from './components/CodeSlots'
@@ -226,16 +227,7 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
                 <Input value={prefix} maxLength={5} onChange={(e) => { setPrefixTouched(true); setPrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')) }}
                   placeholder="LRV" className="font-mono tracking-[0.12em] uppercase" aria-label="Task prefix" />
               </Field>
-              <Field label="Color">
-                <div className="flex h-11 items-center gap-1.5 md:h-10" role="radiogroup" aria-label="Project color">
-                  {PROJECT_COLORS.map((c) => (
-                    <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={`Color ${c}`} onClick={() => setColor(c)}
-                      className={cx('press flex h-8 w-8 items-center justify-center rounded-full transition-shadow', color === c && 'shadow-[0_0_0_2px_#1c1c1e,0_0_0_4px_rgba(255,255,255,0.7)]')}>
-                      <span className="h-5 w-5 rounded-full" style={{ background: c }} />
-                    </button>
-                  ))}
-                </div>
-              </Field>
+              <ProjectColorPicker value={color} onChange={setColor} projectName={name} />
             </div>
             <GitHubRepoField value={repo} onChange={setRepo} />
           </motion.div>
@@ -590,16 +582,7 @@ function ProjectGeneral({ p }: { p: Project }) {
     <div className="max-w-[560px] space-y-5 rounded-[20px] bg-card p-5">
       <Field label="Project name"><Input value={name} disabled={!owner} onChange={(e) => setName(e.target.value)} /></Field>
       <Field label="Task prefix" hint="The prefix can't change once tasks exist."><Input value={p.prefix} disabled className="font-mono tracking-[0.12em]" /></Field>
-      <Field label="Color">
-        <div className="flex items-center gap-1.5">
-          {PROJECT_COLORS.map((c) => (
-            <button key={c} type="button" disabled={!owner} aria-label={`Color ${c}`} aria-pressed={color === c} onClick={() => setColor(c)}
-              className={cx('flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-50', color === c && 'shadow-[0_0_0_2px_#1c1c1e,0_0_0_4px_rgba(255,255,255,0.7)]')}>
-              <span className="h-5 w-5 rounded-full" style={{ background: c }} />
-            </button>
-          ))}
-        </div>
-      </Field>
+      <ProjectColorPicker value={color} onChange={setColor} projectName={name} disabled={!owner} />
       <Field label="GitHub repo"><Input value={p.repo || 'Not connected'} disabled className="font-mono !text-[13px]" /></Field>
       {owner ? <div className="flex justify-end"><Button variant="primary" disabled={!dirty} onClick={save}>Save</Button></div>
         : <p className="text-[13px] text-label3">Only the Owner can change project settings.</p>}
