@@ -266,7 +266,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
 
       {/* Nav */}
       <nav className="flex shrink-0 flex-col gap-1">
-        {NAV.slice(0, 6).map((n) => (
+        {NAV.map((n) => (
           <Row key={n.route} touch={touch} expanded={expanded} label={n.label} active={s.route === n.route} shortcut={KEY_FOR[n.route]}
             icon={<n.icon className={cx('h-5 w-5', s.route === n.route ? 'text-accent' : '')} />}
             badge={noProjects ? null : badgeFor(n.route)} dot={noProjects ? null : dotFor(n.route)} onClick={() => nav(n.route)}

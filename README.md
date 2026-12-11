@@ -45,7 +45,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 
 Use the same names in a local `.env` file. `.env` is ignored by Git; `.env.example` contains placeholders only. Vite embeds `VITE_` values in the browser bundle, so use only the project URL and publishable key. Never add a database password, service-role key, or Supabase secret key to these variables.
 
-Hash routes work on a static host without server rewrites.
+Clean application routes use the SPA rewrite in `vercel.json`; legacy hash links remain supported.
 
 Vercel documentation: https://vercel.com/docs/frameworks/frontend/vite
 
@@ -79,6 +79,6 @@ Daily check-ins store a calendar date and the current UI displays today and yest
 
 `pnpm test` runs both migrations in local PostgreSQL through PGlite and tests the save queue. Coverage includes owner identity spoofing, uninvited/anonymous denial, single-use/revoked/expired invitations, project restrictions, private prompts, stale edits, author impersonation, member removal, lockouts and recovery after failed writes. No hosted user accounts are created by these tests. OAuth still requires a real browser check after the GitHub provider is configured.
 
-## Next stage
+## Project types and Flow
 
-Add real-time refresh, repository synchronization/webhooks and the remaining integrations separately. Consider moving content records into relational tables as data volume grows. Keep all project and private-prompt checks on the server when extending the data model.
+Create project starts with Website, Web system, App or Game, with optional starter tasks. Flow shows cached page/database/architecture graphs, Mermaid flows and production deployment history. See [Project Flow setup and limits](docs/project-flow.md) for migration, function deployment and GitHub webhook authorization. Consider moving content records into relational tables as data volume grows; keep project and private-prompt checks on the server.

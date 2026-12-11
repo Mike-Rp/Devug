@@ -1,3 +1,8 @@
+import { invokeFlow } from '../lib/flow-api'
+import GitHubRepoField from './GitHubRepoField'
+import { normalizeGitHubRepository } from '../lib/github-repositories'
+import { PROJECT_TYPES, effectiveProjectType } from '../lib/project-types'
+import { safeLiveUrl } from '../lib/flow-utils'
 import ProjectColorPicker from './ProjectColorPicker'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -108,10 +113,13 @@ function NotificationSection({ member }: { member: Member }) {
 function GeneralSection() {
   const s = useStore(), database = useDatabase(), p = s.currentProject!
   const [name, setName] = useState(p.name), [color, setColor] = useState(p.color), [busy, setBusy] = useState(false), [error, setError] = useState('')
-  const dirty = name !== p.name || color !== p.color
-  return <form className="flex min-h-full flex-col gap-6" onSubmit={event => { event.preventDefault(); if (name.trim().length < 2 || busy) return; setBusy(true); const next = s.projects.map(item => item.id === p.id ? { ...item, name: name.trim(), color } : item); void (async () => { try { if (s.live) { database.writer?.update({ ...s.document, projects: next }); await database.writer?.flush() } s.setProjects(next); s.toast('Project saved') } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save project.') } finally { setBusy(false) } })() }}>
-    <h2 className="text-xl font-semibold">General</h2><Field label="Project name"><Input value={name} aria-label="Project name" onChange={event => setName(event.target.value)} minLength={2} required /></Field><ProjectColorPicker value={color} onChange={setColor} projectName={name} disabled={busy} /><Field label="Task prefix"><Input value={p.prefix} readOnly /></Field><Field label="GitHub repository"><Input value={p.repo || 'Not connected'} readOnly /></Field>
-    {error && <p role="alert" className="text-sm text-danger">{error}</p>}<div className="flex-1" /><SaveFooter dirty={dirty} busy={busy} onCancel={() => { setName(p.name); setColor(p.color); setError('') }} />
+  const [projectType, setProjectType] = useState(effectiveProjectType(p.project_type)), [repo, setRepo] = useState(p.repo), [liveUrl, setLiveUrl] = useState(p.live_url ?? '')
+  const normalizedRepo = !repo || repo === 'none' ? '' : normalizeGitHubRepository(repo)
+  const validUrl = !liveUrl.trim() || !!safeLiveUrl(liveUrl.trim())
+  const dirty = name !== p.name || color !== p.color || projectType !== effectiveProjectType(p.project_type) || (normalizedRepo ?? repo) !== p.repo || liveUrl !== (p.live_url ?? '')
+  return <form className="flex min-h-full flex-col gap-6" onSubmit={event => { event.preventDefault(); if (name.trim().length < 2 || busy || normalizedRepo === null || !validUrl) return; setBusy(true); const next = s.projects.map(item => item.id === p.id ? { ...item, name: name.trim(), color, project_type: projectType, repo: normalizedRepo, live_url: liveUrl.trim() ? safeLiveUrl(liveUrl.trim())! : '' } : item); void (async () => { try { if (s.live) { database.writer?.update({ ...s.document, projects: next }); await database.writer?.flush() } s.setProjects(next); s.toast('Project saved'); if (s.live && normalizedRepo && normalizedRepo !== p.repo) { try { const result = await invokeFlow(p.id, 'configure', database.session?.provider_token); if (result.message) s.toast(result.message, 'info') } catch { s.toast('Open Flow to finish connecting GitHub sync.', 'info') } } } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save project.') } finally { setBusy(false) } })() }}>
+    <h2 className="text-xl font-semibold">General</h2><Field label="Project name"><Input value={name} aria-label="Project name" onChange={event => setName(event.target.value)} minLength={2} required /></Field><ProjectColorPicker value={color} onChange={setColor} projectName={name} disabled={busy} /><Field label="Task prefix"><Input value={p.prefix} readOnly /></Field><Field label="Project type"><Select label="Project type" value={projectType} onChange={setProjectType} options={PROJECT_TYPES.map(item => item.value)} render={value => PROJECT_TYPES.find(item => item.value === value)?.title ?? value} /></Field><GitHubRepoField value={repo} onChange={setRepo} /><Field label="Production URL (optional)"><Input value={liveUrl} aria-label="Production URL" placeholder="https://your-site.com" onChange={event => setLiveUrl(event.target.value)} />{!validUrl && <p role="alert" className="mt-2 text-xs text-danger">Enter a public HTTPS URL.</p>}</Field>
+    {error && <p role="alert" className="text-sm text-danger">{error}</p>}<div className="flex-1" /><SaveFooter dirty={dirty} busy={busy} onCancel={() => { setName(p.name); setColor(p.color); setProjectType(effectiveProjectType(p.project_type)); setRepo(p.repo); setLiveUrl(p.live_url ?? ''); setError('') }} />
   </form>
 }
 

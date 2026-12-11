@@ -1,4 +1,8 @@
+import ProjectTypePicker from './components/ProjectTypePicker'
+import { type ProjectType } from './lib/project-types'
 import ProjectColorPicker from './components/ProjectColorPicker'
+import { useDatabase } from './database'
+import { invokeFlow } from './lib/flow-api'
 import CopyLinkButton from './components/CopyLinkButton'
 import { projectInviteLink } from './lib/app-url'
 import CodeSlots from './components/CodeSlots'
@@ -134,7 +138,10 @@ type Access = 'Add members' | 'Share a code'
 
 export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useStore()
-  const [step, setStep] = useState<1 | 2>(1)
+  const database = useDatabase()
+  const [step, setStep] = useState<0 | 1 | 2>(0)
+  const [projectType, setProjectType] = useState<ProjectType | null>(null)
+  const [addStarters, setAddStarters] = useState(false)
   const [name, setName] = useState('')
   const [prefix, setPrefix] = useState('')
   const [prefixTouched, setPrefixTouched] = useState(false)
@@ -151,7 +158,7 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
 
   useEffect(() => {
     if (!open) return
-    setStep(1); setName(''); setPrefix(''); setPrefixTouched(false); setColor(PROJECT_COLORS[(s.projects.length + 2) % PROJECT_COLORS.length]); setRepo('none')
+    setStep(0); setProjectType(null); setAddStarters(false); setName(''); setPrefix(''); setPrefixTouched(false); setColor(PROJECT_COLORS[(s.projects.length + 2) % PROJECT_COLORS.length]); setRepo('none')
     setAccess('Add members'); setPicked([]); setCode(newCode()); setShareOn(false); setUses('Up to 5'); setExpires('48h'); setCreateError(''); setBusy(false)
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -166,11 +173,15 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
     setBusy(true); setCreateError('')
     try {
     const id = await s.createProject({
-      name: name.trim(), prefix, color, repo: normalizedRepo ?? '', members: picked,
+      name: name.trim(), project_type: projectType ?? 'web-system', starterTasks: addStarters, prefix, color, repo: normalizedRepo ?? '', members: picked,
       code: shareOn && !s.live ? { code, max: USES_N[uses], expiresIn: EXPIRES_H[expires] } : undefined,
     })
     if (s.live && shareOn) {
       await s.createInvite({ kind: 'project', project: id, maxUses: USES_N[uses], hours: EXPIRES_H[expires] })
+    }
+    if (s.live && normalizedRepo) {
+      try { const sync = await invokeFlow(id, 'configure', database.session?.provider_token); if (sync.message) s.toast(sync.message, 'info') }
+      catch { s.toast('Project created. Open Flow to connect GitHub sync.', 'info') }
     }
     s.toast(`${name.trim()} created${picked.length ? ` with ${picked.length} member${picked.length > 1 ? 's' : ''}` : ''}`)
     onClose()
@@ -191,9 +202,9 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
         <div className="flex w-full items-center gap-2">
           {step === 2 && shareOn && !s.live && <span className="hidden items-center gap-1.5 text-[12px] text-label2 sm:flex"><KeyRound className="h-3.5 w-3.5" />Code <Mono>{maskCode(code)}</Mono> will be active</span>}
           <div className="ml-auto flex gap-2">
-            {step === 1 ? <Button variant="ghost" onClick={onClose}>Cancel</Button> : <Button variant="ghost" onClick={() => setStep(1)}><ArrowLeft className="h-4 w-4" /> Back</Button>}
-            {step === 1
-              ? <Button variant="primary" disabled={!detailsOk} onClick={() => setStep(2)}>Next <ArrowRight className="h-4 w-4" /></Button>
+            {step === 0 ? <Button variant="ghost" onClick={onClose}>Cancel</Button> : <Button variant="ghost" onClick={() => setStep(step === 2 ? 1 : 0)}><ArrowLeft className="h-4 w-4" /> Back</Button>}
+            {step < 2
+              ? <Button variant="primary" disabled={step === 0 ? !projectType : !detailsOk} onClick={() => setStep(step === 0 ? 1 : 2)}>Next <ArrowRight className="h-4 w-4" /></Button>
               : <Button variant="primary" disabled={busy} onClick={() => { void create() }}>{busy ? 'Creating…' : createLabel}</Button>}
           </div>
         </div>
@@ -201,16 +212,16 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
       {/* Step indicator */}
       {createError && <p role="alert" className="mb-4 text-sm text-danger">{createError}</p>}
       <ol className="mb-5 flex items-center gap-2 text-[13px]" aria-label="Steps">
-        {(['Details', 'Access'] as const).map((label, i) => {
-          const k = (i + 1) as 1 | 2
+        {(['Type', 'Details', 'Access'] as const).map((label, i) => {
+          const k = i as 0 | 1 | 2
           const done = step > k
           const on = step === k
           return (
             <li key={label} className="flex items-center gap-2" aria-current={on ? 'step' : undefined}>
               {i > 0 && <ArrowRight className="h-3.5 w-3.5 text-label3" aria-hidden />}
-              <button type="button" disabled={k === 2 && !detailsOk} onClick={() => setStep(k)}
+              <button type="button" disabled={(k > 0 && !projectType) || (k === 2 && !detailsOk)} onClick={() => setStep(k)}
                 className={cx('flex items-center gap-2 rounded-full py-1 pr-2.5 pl-1 transition-colors disabled:cursor-not-allowed', on ? 'bg-accent/12 text-label' : 'text-label2 enabled:hover:text-label')}>
-                <span className={cx('flex h-5 w-5 items-center justify-center rounded-full font-mono text-[11px] font-semibold', done ? 'bg-done text-black' : on ? 'bg-accent text-white' : 'bg-white/10 text-label2')}>{done ? <Check className="h-3 w-3" /> : k}</span>
+                <span className={cx('flex h-5 w-5 items-center justify-center rounded-full font-mono text-[11px] font-semibold', done ? 'bg-done text-black' : on ? 'bg-accent text-white' : 'bg-white/10 text-label2')}>{done ? <Check className="h-3 w-3" /> : k + 1}</span>
                 {label}
               </button>
             </li>
@@ -219,7 +230,7 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
       </ol>
 
       <AnimatePresence mode="wait" initial={false}>
-        {step === 1 ? (
+        {step === 0 ? <motion.div key="type" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-4"><h3 className="text-lg font-semibold">What are you building?</h3><ProjectTypePicker value={projectType} onChange={setProjectType} /><button type="button" role="checkbox" aria-checked={addStarters} onClick={() => setAddStarters(value => !value)} className="flex items-center gap-2 text-sm text-label2"><Checkbox checked={addStarters} /><span>Add starter tasks for this type</span></button></motion.div> : step === 1 ? (
           <motion.div key="s1" initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} transition={{ duration: 0.16 }} className="space-y-4">
             <Field label="Project name"><Input autoFocus value={name} onChange={(e) => onName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && detailsOk) setStep(2) }} placeholder="e.g. Landing Revamp" /></Field>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[160px_1fr]">

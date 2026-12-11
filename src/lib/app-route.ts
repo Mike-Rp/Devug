@@ -1,4 +1,4 @@
-const ROUTES = new Set(['landing', 'login', 'join', 'home', 'board', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task', 'project', 'open'])
+const ROUTES = new Set(['landing', 'login', 'join', 'home', 'board', 'flow', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task', 'project', 'open'])
 const PROTECTED = new Set([...ROUTES].filter(route => !['landing', 'login', 'join'].includes(route)))
 export function readAppRoute(location: Pick<Location, 'pathname' | 'hash'>) {
   // Existing invite bookmarks and prototype links continue to work.

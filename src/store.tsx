@@ -6,6 +6,7 @@ import { readWorkspace, type WorkspaceDocument } from './lib/workspace'
 import { teamRpc, type CreatedInvite, type InviteCheck, type InviteOptions } from './lib/team'
 import { useRealtimeProject } from './lib/realtime-project'
 import { completionFields } from './lib/task-completion'
+import { starterTasks, type ProjectType } from './lib/project-types'
 import {
   CHECKINS, INVITES, MEMBERS, NOTIFICATIONS, OWNER, PROJECTS, PROJECT_CODES, PROMPTS, TASKS, ME, setMe,
   type CheckIn, type Invite, type Member, type Notification, type Project, type ProjectCode, type Prompt, type Status, type Task,
@@ -15,11 +16,11 @@ export type SettingsSection = 'Profile' | 'Account' | 'Notifications' | 'General
 
 export type Route =
   | 'landing' | 'login' | 'join'
-  | 'home' | 'board' | 'bugs' | 'changelog' | 'vault' | 'checkins' | 'settings' | 'notifications' | 'task' | 'project' | 'open'
+  | 'home' | 'board' | 'flow' | 'bugs' | 'changelog' | 'vault' | 'checkins' | 'settings' | 'notifications' | 'task' | 'project' | 'open'
 
-export const APP_ROUTES: Route[] = ['home', 'board', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task', 'project', 'open']
+export const APP_ROUTES: Route[] = ['home', 'board', 'flow', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task', 'project', 'open']
 /** Routes that only make sense inside a project. */
-export const PROJECT_ROUTES: Route[] = ['home', 'board', 'bugs', 'changelog', 'vault', 'checkins', 'notifications', 'task']
+export const PROJECT_ROUTES: Route[] = ['home', 'board', 'flow', 'bugs', 'changelog', 'vault', 'checkins', 'notifications', 'task']
 
 /** Prototype "View as" presets. */
 export type Viewer = 'mike' | 'lia' | 'new' | 'fresh'
@@ -227,17 +228,18 @@ function useStoreValue(preview = false) {
   }, [codes, projects, canAccess, flashProject, live, database, setProject])
 
   const newCode = () => String(Math.floor(100000 + Math.random() * 900000))
-  const createProject = useCallback(async (d: { name: string; prefix: string; color: string; repo: string; members: string[]; code?: { code: string; max: number; expiresIn: number } }) => {
+  const createProject = useCallback(async (d: { name: string; prefix: string; color: string; repo: string; members: string[]; project_type?: ProjectType; starterTasks?: boolean; code?: { code: string; max: number; expiresIn: number } }) => {
     if (live && !isOwner) throw new Error('Only Mike-Rp can create projects.')
     const base = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'
     const id = projects.some((p) => p.id === base) ? `${base}-${projects.length + 1}` : base
     const ids = [...new Set([OWNER, ...d.members])]
     const updatedProjects: Project[] = [...projects, {
-      id, name: d.name, progress: 0, milestone: 'v0.1', repo: d.repo, color: d.color, prefix: d.prefix,
+      id, name: d.name, project_type: d.project_type ?? 'web-system', progress: 0, milestone: 'v0.1', repo: d.repo, color: d.color, prefix: d.prefix,
       members: ids, joined: Object.fromEntries(ids.map((m) => [m, TODAY_LABEL])), fresh: viewer === 'fresh' || undefined,
     }]
-    setProjects(updatedProjects)
-    if (live && database.writer) { database.writer.update({ ...document, projects: updatedProjects }); await database.writer.flush() }
+    const tasks = d.starterTasks ? [...document.tasks, ...starterTasks(d.project_type ?? 'web-system', id, d.prefix, ME)] : document.tasks
+    if (live && database.writer) { database.writer.update({ ...document, projects: updatedProjects, tasks }); await database.writer.flush() }
+    setProjects(updatedProjects); setTasks(tasks)
     if (d.code && !live) setCodes((cs) => [...cs, { id: `pc${Date.now()}`, project: id, used: 0, ...d.code! }])
     setProject(id)
     flashProject(id)

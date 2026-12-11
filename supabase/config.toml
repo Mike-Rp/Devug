@@ -2,3 +2,7 @@
 # The function verifies every bearer token with Auth.getUser, supporting current
 # Supabase signing keys rather than depending on the legacy gateway JWT secret.
 verify_jwt = false
+
+[functions.project-flow-sync]
+# User actions verify Auth.getUser; webhook requests verify GitHub's SHA-256 HMAC.
+verify_jwt = false

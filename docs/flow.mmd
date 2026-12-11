@@ -1,0 +1,16 @@
+flowchart LR
+  Visit[Visit landing page] --> SignIn[Sign in with GitHub or email]
+  Invite[Open project invitation] --> SignIn
+  SignIn --> Session{Existing project access?}
+  Session -->|Yes| Profile{Profile complete?}
+  Session -->|No| Join[Redeem project invite code]
+  Join --> Profile
+  Profile -->|No| Onboard[Choose username and developer role]
+  Onboard --> Home[Project home]
+  Profile -->|Yes| Home
+  Home --> Board[Board and tasks]
+  Home --> Bugs[Bugs]
+  Home --> Updates[Daily updates]
+  Home --> Flow[Project Flow]
+  Board --> Task[Task remarks, files and comments]
+  Home --> Settings[Profile and project settings]

@@ -58,6 +58,8 @@ export const memberById = (id?: string) => liveMembers?.find(member => member.id
 
 export interface Project {
   id: string
+  project_type?: import('./lib/project-types').ProjectType
+  live_url?: string
   name: string
   progress: number
   milestone: string

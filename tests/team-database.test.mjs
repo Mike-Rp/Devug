@@ -35,6 +35,8 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
       create view vault.decrypted_secrets as select id,secret as decrypted_secret from vault.secrets;
       create function vault.create_secret(new_secret text,new_name text default null,new_description text default null) returns uuid
         language plpgsql as $$declare secret_id uuid; begin insert into vault.secrets(secret,name,description) values(new_secret,new_name,new_description) returning id into secret_id; return secret_id; end$$;
+      create function vault.update_secret(secret_id uuid,new_secret text default null,new_name text default null,new_description text default null) returns void
+        language sql as $$update vault.secrets set secret=coalesce(new_secret,secret) where id=secret_id$$;
       insert into auth.users(id,raw_user_meta_data) values ('${owner}','{"name":"Mike","user_name":"Mike-Rp"}'),('${member}','{"name":"Lia"}'),('${stranger}','{"name":"Intruder","role":"Owner","user_name":"Mike-Rp","sub":"229563193"}');
       insert into auth.identities values('${owner}','github','{"sub":"229563193"}'),('${stranger}','github','{"sub":"999999999"}');
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
@@ -346,5 +348,36 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await rpc('cancel_devug_attachment',[fifthId])
     await actor(owner)
     assert.equal((await db.query('select count(*)::int n from public.task_attachments where kind=$1',['markdown'])).rows[0].n,1)
+    await db.exec('reset role')
+    await db.exec(await readFile(new URL('../supabase/migrations/202612110015_project_flow.sql',import.meta.url),'utf8'))
+    await actor(owner)
+    const flowProject=(await load()).document.projects.find(p=>p.id==='web')
+    await change('projects','web',flowProject,{...flowProject,repo:'owner/repo',project_type:'game',live_url:'https://game.example.com'})
+    await assert.rejects(rpc('set_devug_flow_connection',[owner,'web','owner/repo','test-token','test-webhook-secret-which-is-long-enough',1]),/permission denied/)
+    await actor('', 'service_role')
+    await rpc('set_devug_flow_connection',[owner,'web','owner/repo','test-token','test-webhook-secret-which-is-long-enough',1])
+    assert.equal((await rpc('get_devug_flow_connection',['web',owner])).project.project_type,'game')
+    await assert.rejects(rpc('get_devug_flow_connection',['private',member]),/access denied/)
+    const stale=await rpc('claim_devug_flow_sync',['web']),fresh=await rpc('claim_devug_flow_sync',['web'])
+    const flowResult={repo:'owner/repo',branch:'main',sha:'abc123',commit_message:'Update routes',graphs:{pages:{nodes:[],edges:[]}},mermaid:{flow:'flowchart LR\n A --> B'}}
+    assert.equal(await rpc('finish_devug_flow_sync',['web',stale,JSON.stringify(flowResult)]),false)
+    assert.equal(await rpc('finish_devug_flow_sync',['web',fresh,JSON.stringify(flowResult)]),true)
+    await rpc('claim_devug_flow_sync',['private'])
+    assert.equal(await rpc('accept_devug_flow_delivery',['web','delivery-1']),true)
+    assert.equal(await rpc('accept_devug_flow_delivery',['web','delivery-1']),false)
+    await actor(member)
+    const flows=(await db.query('select * from public.project_flows')).rows
+    assert.deepEqual(flows.map(row=>row.project_id),['web']);assert.equal(flows[0].sha,'abc123')
+    assert.doesNotMatch(JSON.stringify(flows),/test-token|test-webhook-secret/)
+    await rpc('set_devug_flow_source',['web','flow','flowchart LR\n Home --> Detail'])
+    assert.equal((await db.query('select manual_sources from public.project_flows')).rows[0].manual_sources.flow,'flowchart LR\n Home --> Detail')
+    await assert.rejects(rpc('set_devug_flow_source',['private','flow','flowchart LR\n A --> B']),/access denied/)
+    await assert.rejects(rpc('get_devug_flow_connection',['web',member]),/permission denied/)
+    await assert.rejects(db.query('update public.project_flows set sha=$1',['forged']),/permission denied/)
+    await actor(owner)
+    const beforeRemove=(await load()).document.projects.find(p=>p.id==='web')
+    await change('projects','web',beforeRemove,{...beforeRemove,members:beforeRemove.members.filter(id=>id!==member)})
+    await actor(member)
+    assert.deepEqual((await db.query('select * from public.project_flows')).rows,[],'project removal immediately blocks stored graphs')
   } finally { await db.close() }
 })

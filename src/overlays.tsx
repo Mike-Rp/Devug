@@ -156,7 +156,7 @@ export function CommandPalette() {
     </AnimatePresence>
   )
 }
-const APP = ['home', 'board', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task']
+const APP = ['home', 'board', 'flow', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task']
 
 /* ---------------- Daily update ---------------- */
 

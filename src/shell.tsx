@@ -130,8 +130,8 @@ function TabBar() {
   const { route, go, myProjects } = useStore()
   const none = myProjects.length === 0
   const [more, setMore] = useState(false)
-  const tabs = [NAV[0], NAV[1], NAV[2], { ...NAV[4], label: 'Vault' }]
-  const moreActive = ['changelog', 'checkins', 'settings'].includes(route)
+  const tabs = ['home', 'board', 'bugs', 'vault'].map(route => NAV.find(item => item.route === route)!).map(item => item.route === 'vault' ? { ...item, label: 'Vault' } : item)
+  const moreActive = ['flow', 'changelog', 'checkins', 'settings'].includes(route)
   return (
     <>
       <nav className="material hairline-t fixed right-0 bottom-0 left-0 z-40 flex pb-[env(safe-area-inset-bottom)] md:hidden">

@@ -1,0 +1,82 @@
+.devug-flow .react-flow__node {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #fff;
+}
+.devug-flow .react-flow__controls {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px #0005;
+}
+.devug-flow .react-flow__controls-button {
+  background: #1c1c1e;
+  border-color: #ffffff12;
+  fill: #ddd;
+  color: #ddd;
+}
+.devug-flow .react-flow__controls-button:hover {
+  background: #303034;
+}
+.devug-flow .react-flow__minimap {
+  border: 1px solid #ffffff12;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.devug-flow .react-flow__handle {
+  width: 6px;
+  height: 6px;
+  border-color: #1c1c1e;
+  background: #636366;
+}
+.devug-flow .react-flow__attribution {
+  background: #141416;
+  color: #8e8e93;
+  border-radius: 4px;
+}
+.devug-mermaid svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  font-family: Inter, sans-serif;
+}
+.devug-mermaid svg .node :is(rect, polygon, circle, ellipse, path) {
+  fill: #1c1c1e;
+  stroke: #ffffff24;
+  stroke-width: 1px;
+  rx: 12px;
+}
+.devug-mermaid svg :is(text, tspan) {
+  fill: #ebebf5;
+  font-size: 14px;
+}
+.devug-mermaid svg .node text {
+  text-anchor: middle;
+}
+.devug-mermaid svg .node {
+  cursor: pointer;
+}
+.devug-mermaid svg .node:hover :is(rect, polygon, circle, ellipse) {
+  stroke: #0a84ff;
+}
+.devug-mermaid svg .node:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 4px;
+}
+.devug-mermaid svg :is(.flowchart-link, .edgePath path) {
+  fill: none;
+  stroke: #777780;
+  stroke-width: 1.5px;
+}
+.devug-mermaid svg marker path {
+  fill: #777780;
+  stroke: #777780;
+}
+.devug-mermaid svg .edgeLabel rect {
+  fill: #141416;
+}
+.devug-mermaid svg .cluster rect {
+  fill: #ffffff03;
+  stroke: #ffffff15;
+}

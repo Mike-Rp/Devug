@@ -1,7 +1,7 @@
 import SettingsModal from './components/SettingsModal'
 import ProfileCard from './components/ProfileCard'
 import { MotionConfig } from 'motion/react'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { StoreProvider, useStore } from './store'
 import { Shell } from './shell'
 import { CheckinModal, CommandPalette, NewPromptModal, NewTaskModal } from './overlays'
@@ -24,6 +24,8 @@ import InviteJoin from './screens/InviteJoin'
 import { pendingInvite } from './lib/invite-context'
 import ProfileSetup from './screens/ProfileSetup'
 
+const Flow = lazy(() => import('./screens/Flow'))
+
 function Router() {
   const { route } = useStore()
   const database = useDatabase()
@@ -40,7 +42,7 @@ function Router() {
   if (database.live && (route === 'login' || route === 'join')) return <DashboardEntry />
   if (route === 'login') return <Login />
   if (route === 'join') return <InviteJoin />
-  const page = { home: <Dashboard />, board: <Board />, bugs: <Bugs />, changelog: <Changelog />, vault: <Vault />, checkins: <Checkins />, settings: null, notifications: <NotificationsPage />, task: <TaskPage />, project: <ProjectSettings />, open: <OpenProject /> }[route]
+  const page = { home: <Dashboard />, board: <Board />, flow: <Suspense fallback={<p className="p-6 text-sm text-label2">Opening Flow…</p>}><Flow /></Suspense>, bugs: <Bugs />, changelog: <Changelog />, vault: <Vault />, checkins: <Checkins />, settings: null, notifications: <NotificationsPage />, task: <TaskPage />, project: <ProjectSettings />, open: <OpenProject /> }[route]
   return (
     <>
       <Shell>{page}</Shell>
