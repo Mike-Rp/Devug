@@ -4,6 +4,11 @@ import type { BugScreenshot } from '../data'
 export const SCREENSHOT_BUCKET = 'devug-bug-screenshots'
 export const SCREENSHOT_LIMIT = 3
 const TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
+export function clipboardScreenshots(data: Pick<DataTransfer, 'items' | 'files'>): File[] {
+  const images = Array.from(data.items).filter(item => item.kind === 'file' && item.type.startsWith('image/'))
+    .map(item => item.getAsFile()).filter((file): file is File => file !== null)
+  return images.length ? images : Array.from(data.files).filter(file => file.type.startsWith('image/'))
+}
 export function validateScreenshots(files: readonly Pick<File, 'type' | 'size'>[], existing = 0) {
   if (files.length + existing > SCREENSHOT_LIMIT) throw new Error('Attach up to 3 screenshots.')
   for (const file of files) {
