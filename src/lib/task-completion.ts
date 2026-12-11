@@ -1,7 +1,7 @@
 import type { Task } from '../data'
 
 /** Preserve historical records; new completions always name the acting user. */
-export function completionActor(task: Task) {
+export function completionActor(task: Task): string | undefined {
   return task.completedBy ?? [...task.activity].reverse().find(item => /marked as (done|fixed)|moved to Done|merged PR/i.test(item.text))?.who ?? task.fixedBy ?? task.assignee
 }
 
