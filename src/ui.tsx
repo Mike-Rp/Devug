@@ -288,7 +288,6 @@ export function useOutside(open: boolean, refs: React.RefObject<HTMLElement | nu
     const on = (e: PointerEvent) => { if (!refs.some((r) => r.current?.contains(e.target as Node))) onClose() }
     window.addEventListener('pointerdown', on, true)
     return () => window.removeEventListener('pointerdown', on, true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, onClose])
 }
 
