@@ -70,7 +70,7 @@ function HeroShot() {
         <div className={cx('overflow-hidden rounded-[8px] border', RAIL)}>
           <Scaled width={1440} height={1680}>
             <iframe
-              src="/?preview=dashboard"
+              src="/?preview=dashboard&previewVersion=2"
               title="Current Devug dashboard with sample data"
               width={1440}
               height={1680}
