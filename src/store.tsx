@@ -93,7 +93,6 @@ function useStoreValue(preview = false) {
   useEffect(()=>{if(route==='task'&&pageTaskId)setBoardRevealId(pageTaskId)},[route,pageTaskId])
   const [openPromptId, setOpenPromptId] = useState<string | null>(null)
   useEffect(() => { if (route === 'vault' && pageTaskId) setOpenPromptId(pageTaskId) }, [route, pageTaskId])
-  const [promptsThisHour, setPromptsThisHour] = useState(28)
   const actionLog = useRef<number[]>([])
   const toastId = useRef(0)
   const document = useMemo<WorkspaceDocument>(() => ({
@@ -468,7 +467,6 @@ function useStoreValue(preview = false) {
     toasts, toast, dismissToast, throttle, copy, importMutation,
     paletteOpen, setPaletteOpen, checkinOpen, setCheckinOpen, newTask, setNewTask,
     newPromptOpen, setNewPromptOpen, openTaskId, setOpenTaskId, boardRevealId, setBoardRevealId, openPromptId, setOpenPromptId,
-    promptsThisHour, setPromptsThisHour,
   }
 }
 

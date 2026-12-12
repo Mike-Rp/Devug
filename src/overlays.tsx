@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, ArrowUp, BookMarked, Bug, CornerDownLeft, Lock, MessageSquareText, Plus, Search, SquareKanban, UserPlus, Users, Sparkles, ArrowDown } from 'lucide-react';
+import { ArrowUp, BookMarked, Bug, CornerDownLeft, Lock, MessageSquareText, Plus, Search, SquareKanban, UserPlus, Users, Sparkles, ArrowDown } from 'lucide-react';
 import { ME, MEMBERS, PRIORITIES, type Priority, type Prompt, type Status, type TaskType } from './data';
 import { useIsMobile, useStore, type Route } from './store'
 import { projectNavigation } from './navigation'
@@ -258,7 +258,7 @@ export function NewTaskModal() {
 /* ---------------- New prompt ---------------- */
 
 export function NewPromptModal() {
-  const { newPromptOpen, setNewPromptOpen, setPrompts, promptsThisHour, setPromptsThisHour, toast, throttle } = useStore()
+  const { newPromptOpen, setNewPromptOpen, setPrompts, toast, throttle } = useStore()
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [tags, setTags] = useState('')
@@ -266,27 +266,19 @@ export function NewPromptModal() {
   const [vis, setVis] = useState('Private')
   const [skill, setSkill] = useState(false)
   useEffect(() => { if (newPromptOpen) { setTitle(''); setBody('Explain this {{language}} error and suggest a fix:\n{{error}}'); setTags('debugging'); setVis(project ? `project:${project}` : 'Private'); setSkill(false) } }, [newPromptOpen, project])
-  const limited = promptsThisHour >= 30
   const create = () => {
-    if (limited || !title.trim() || !throttle()) return
+    if (!title.trim() || !throttle()) return
     setPrompts((p) => [{
       id: `p${Date.now()}`, title: title.trim(), description: 'New prompt', tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
       author: ME, ...visFromValue(vis), upvotes: 0, skill,
       versions: [{ v: 1, date: 'Today', note: 'First version', body }],
     }, ...p])
-    setPromptsThisHour((n) => n + 1)
     setNewPromptOpen(false)
     toast('Prompt saved to Vault')
   }
   return (
     <Modal open={newPromptOpen} onClose={() => setNewPromptOpen(false)} title="New prompt" width={560}
-      footer={<><Button variant="ghost" onClick={() => setNewPromptOpen(false)}>Cancel</Button><Button variant="primary" disabled={limited || !title.trim()} onClick={create}>Save prompt</Button></>}>
-      {limited && (
-        <div className="mb-4 flex gap-2.5 rounded-[12px] bg-[#FFD60A]/10 p-3 text-[13px] text-[#FFD60A]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>You've hit the hourly limit for new prompts (30/hr). Your draft stays here — try again in a little while.</span>
-        </div>
-      )}
+      footer={<><Button variant="ghost" onClick={() => setNewPromptOpen(false)}>Cancel</Button><Button variant="primary" disabled={!title.trim()} onClick={create}>Save prompt</Button></>}>
       <div className="space-y-4">
         <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Error explainer" /></Field>
         <Field label="Prompt" hint={<>Wrap variables in double braces, like <Mono className="text-feat">{'{{error}}'}</Mono>.</>}>
@@ -297,7 +289,6 @@ export function NewPromptModal() {
         <div className="overflow-hidden rounded-[12px] bg-elev/60">
           <label className="flex min-h-12 items-center justify-between px-4"><span className="text-[15px]">Mark as Skill</span><Toggle on={skill} onChange={setSkill} label="Mark as skill" /></label>
         </div>
-        <p className="text-right text-[12px] text-label3">{promptsThisHour}/30 prompts this hour</p>
       </div>
     </Modal>
   )
