@@ -2,7 +2,7 @@
 
 ## Browser and transport
 
-Vercel emits HSTS, nosniff, frame denial, a restrictive referrer policy, capability restrictions and an OAuth-compatible opener policy. CSP is Report-Only so it can be evaluated before enforcement. No report collector is configured: review browser diagnostics during representative sign-in, upload and diagram sessions. Report-Only frame-ancestors is not the enforcing frame control; X-Frame-Options DENY supplies that protection.
+Vercel emits HSTS, nosniff, same-origin framing restrictions, a restrictive referrer policy, capability restrictions and an OAuth-compatible opener policy. CSP is Report-Only so it can be evaluated before enforcement. No report collector is configured: review browser diagnostics during representative sign-in, upload and diagram sessions. Report-Only frame-ancestors is not the enforcing frame control; X-Frame-Options SAMEORIGIN blocks other origins while allowing the landing page's embedded dashboard preview. The report-only frame-ancestors directive also permits only the same origin.
 
 ## Credentials
 
