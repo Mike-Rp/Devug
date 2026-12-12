@@ -25,6 +25,9 @@ export const flowTabs = (type: ProjectType) =>
   })[type];
 export const effectiveProjectType = (type?: string): ProjectType =>
   PROJECT_TYPES.some((item) => item.value === type) ? (type as ProjectType) : "web-system";
+/** Settings must distinguish an unclassified legacy project from a saved Web system. */
+export const projectTypeSetting = (type?: string): ProjectType | "" =>
+  PROJECT_TYPES.some((item) => item.value === type) ? (type as ProjectType) : "";
 const STARTERS: Record<ProjectType, string[]> = {
   website: [
     "Set up the website and page routes",
