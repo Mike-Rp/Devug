@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BookMarked, Copy, Plus, Search } from 'lucide-react'
 import { ME, memberById } from '../data'
+import { projectVault } from '../lib/vault-prompts'
 import { useStore } from '../store'
 import { PageHeader } from '../shell'
 import { SkillBadge, UpvoteButton, VisibilityBadge } from '../overlays'
@@ -13,11 +14,11 @@ export default function Vault() {
   const s = useStore()
   const [f, setF] = useState<F>('All')
   const [q, setQ] = useState('')
-  const list = useMemo(() => s.prompts.filter((p) =>
+  const { prompts: projectPrompts, counts } = useMemo(() => projectVault(s.prompts, s.project, ME), [s.prompts, s.project, ME])
+  const list = useMemo(() => projectPrompts.filter((p) =>
     (f === 'All' || (f === 'Mine' && p.author === ME) || (f === 'Shared' && p.visibility === 'Project') || (f === 'Skills' && p.skill)) &&
     (!q.trim() || `${p.title} ${p.tags.join(' ')} ${p.description}`.toLowerCase().includes(q.trim().toLowerCase())),
-  ), [s.prompts, f, q])
-  const counts = { All: s.prompts.length, Mine: s.prompts.filter((p) => p.author === ME).length, Shared: s.prompts.filter((p) => p.visibility === 'Project').length, Skills: s.prompts.filter((p) => p.skill).length }
+  ), [projectPrompts, f, q])
 
   const upvote = (id: string) => {
     if (!s.throttle()) return
