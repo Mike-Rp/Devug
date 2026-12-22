@@ -21,6 +21,11 @@ import {
 } from "@xyflow/react";
 import {
   Check,
+  Diamond,
+  Circle,
+  Square,
+  Triangle,
+  Tag,
   Ellipsis,
   Pencil,
   ArrowUpRight,
@@ -43,6 +48,9 @@ import {
   useOutside,
 } from "../ui";
 import {
+  type CardTag,
+  planningTags,
+  editPlanningCard,
   updateCardLayout,
   type CardLayout,
   connectNotes,
@@ -62,8 +70,94 @@ const palette = {
   Amber: "#ffbe55",
   Rose: "#ff859f",
 };
+const shapes = { Diamond, Circle, Square, Triangle };
+function TagBadge({ tag, color }: { tag: CardTag; color: string }) {
+  const Shape = shapes[tag.shape] ?? Diamond;
+  return (
+    <span
+      className="inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-[11px] font-semibold leading-4 tracking-wide"
+      style={{ color, background: color + "14", borderColor: color + "44" }}
+    >
+      <Shape size={12} fill="currentColor" className="shrink-0" aria-label={tag.shape} />
+      <span className="min-w-0 whitespace-pre-wrap wrap-anywhere">{tag.label}</span>
+    </span>
+  );
+}
+
+function TagEditor({
+  plan,
+  data,
+  change,
+  focus,
+}: {
+  plan: Plan;
+  data: Note["data"];
+  change: (tag: CardTag | undefined) => void;
+  focus: boolean;
+}) {
+  const tag = data.tag ?? { label: "", shape: "Diamond" };
+  const tags = planningTags(plan);
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <label htmlFor="planning-tag" className="text-sm text-label2">
+          Tag (optional)
+        </label>
+        {tag.label && (
+          <button
+            className="text-xs text-label2 hover:text-white"
+            onClick={() => change(undefined)}
+          >
+            Remove tag
+          </button>
+        )}
+      </div>
+      <input
+        id="planning-tag"
+        autoFocus={focus}
+        className="block w-full rounded-xl bg-elev p-3 text-sm text-label"
+        value={tag.label}
+        maxLength={60}
+        placeholder="KINGDOM EXPANSION EFFECT"
+        onChange={(e) => change({ ...tag, label: e.target.value })}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Tag shape" className="flex gap-1">
+          {Object.entries(shapes).map(([name, Shape]) => (
+            <button
+              key={name}
+              title={name}
+              aria-label={name}
+              aria-pressed={tag.shape === name}
+              className="grid size-8 place-items-center rounded-lg text-label2 hover:bg-white/10 aria-pressed:bg-accent/15 aria-pressed:text-accent"
+              onClick={() => change({ ...tag, shape: name as CardTag["shape"] })}
+            >
+              <Shape size={16} />
+            </button>
+          ))}
+        </div>
+        {tag.label.trim() && <TagBadge tag={tag} color={data.color} />}
+      </div>
+      {tags.length > 0 && (
+        <div className="flex max-h-24 flex-wrap items-center gap-1.5 overflow-auto">
+          <span className="text-xs text-label2">Reuse</span>
+          {tags.map((t) => (
+            <button
+              className="min-w-0 max-w-full hover:brightness-125"
+              key={t.shape + t.label}
+              onClick={() => change(t)}
+            >
+              <TagBadge tag={t} color={data.color} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const Editing = createContext<{
-  edit: (id: string) => void;
+  edit: (id: string, focusTag?: boolean) => void;
   remove: (id: string) => void;
   source: string;
   connect: (id: string) => void;
@@ -74,7 +168,7 @@ function Idea({ id, data, selected }: Pick<NodeProps<Note>, "id" | "data" | "sel
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const pos = useAnchor(open, trigger, 162, 172, "end");
+  const pos = useAnchor(open, trigger, 208, 172, "end");
   useOutside(open, [trigger, menu], () => setOpen(false));
   useEffect(() => {
     if (!open) return;
@@ -133,6 +227,15 @@ function Idea({ id, data, selected }: Pick<NodeProps<Note>, "id" | "data" | "sel
               <MenuItem
                 onClick={() => {
                   setOpen(false);
+                  editor.edit(id, true);
+                }}
+              >
+                <Tag size={15} />
+                {data.tag ? "Edit tag" : "Add tag"}
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setOpen(false);
                   editor.connect(id);
                 }}
               >
@@ -153,6 +256,11 @@ function Idea({ id, data, selected }: Pick<NodeProps<Note>, "id" | "data" | "sel
           </>
         )}
       </div>
+      {data.tag && (
+        <div className="mb-2 flex">
+          <TagBadge tag={data.tag} color={data.color} />
+        </div>
+      )}
       {data.imagePath && <PlanningImage path={data.imagePath} caption={data.text} />}
       {data.text && (
         <p
@@ -295,6 +403,8 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
   const [history, setHistory] = useState<Plan[]>([]);
   const [draft, setDraft] = useState<{ id?: string; data: Note["data"] } | null>(null);
   const [source, setSource] = useState("");
+  const [focusTag, setFocusTag] = useState(false);
+  const [shareTag, setShareTag] = useState(false);
   const [replacement, setReplacement] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -356,6 +466,8 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
   }
   function closeEditor() {
     setError("");
+    setFocusTag(false);
+    setShareTag(false);
     setReplacement(null);
     setDraft(null);
   }
@@ -369,7 +481,7 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
           setError("This card was removed. Cancel to return to the board.");
           return;
         }
-        save({ ...plan, nodes: plan.nodes.map((n) => (n.id === draft.id ? { ...n, data } : n)) });
+        save(editPlanningCard(plan, draft.id, data, shareTag));
       }
       closeEditor();
     };
@@ -380,6 +492,8 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
     setSaving(true);
     try {
       const data = { ...draft.data };
+      if (data.tag?.label.trim()) data.tag = { ...data.tag, label: data.tag.label.trim() };
+      else delete data.tag;
       if (replacement) {
         const path = await uploadPlanningImage(
           replacement,
@@ -496,7 +610,7 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
                   ? "Heading"
                   : "Note"}
               <textarea
-                autoFocus
+                autoFocus={!focusTag}
                 value={draft.data.text}
                 maxLength={4000}
                 rows={draft.data.kind === "note" ? 5 : 2}
@@ -526,6 +640,27 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
                 </button>
               ))}
             </div>
+            <TagEditor
+              plan={plan}
+              data={draft.data}
+              focus={focusTag}
+              change={(tag) => {
+                if (!tag?.label.trim()) setShareTag(false);
+                setDraft({ ...draft, data: { ...draft.data, tag } });
+              }}
+            />
+            {draft.id &&
+              draft.data.tag?.label.trim() &&
+              plan.edges.some((e) => e.source === draft.id || e.target === draft.id) && (
+                <label className="flex items-center gap-2 text-sm text-label2">
+                  <input
+                    type="checkbox"
+                    checked={shareTag}
+                    onChange={(e) => setShareTag(e.target.checked)}
+                  />
+                  Also tag connected cards without a tag
+                </label>
+              )}
             {error && (
               <p role="alert" className="text-sm text-danger">
                 {error}
@@ -558,7 +693,8 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
                   source,
                   connect,
                   remove: (id) => remove(new Set([id])),
-                  edit: (id) => {
+                  edit: (id, tag = false) => {
+                    setFocusTag(tag);
                     const node = plan.nodes.find((n) => n.id === id);
                     if (node) setDraft({ id, data: node.data });
                   },

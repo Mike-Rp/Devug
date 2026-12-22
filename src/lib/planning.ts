@@ -3,7 +3,13 @@ export type Note = {
   id: string;
   position: Point;
   type: "idea";
-  data: { kind: "note" | "heading" | "image"; imagePath?: string; text: string; color: string };
+  data: {
+    tag?: CardTag;
+    kind: "note" | "heading" | "image";
+    imagePath?: string;
+    text: string;
+    color: string;
+  };
 };
 export type Plan = {
   nodes: Note[];
@@ -87,4 +93,34 @@ export function updateCardLayout(previous: CardLayout, changes: LayoutChange[]):
     next.set(change.id, { measured, position });
   }
   return next;
+}
+export type CardTag = { label: string; shape: "Diamond" | "Circle" | "Square" | "Triangle" };
+
+export function planningTags(plan: Plan) {
+  const tags = new Map<string, CardTag>();
+  for (const {
+    data: { tag },
+  } of plan.nodes) {
+    if (tag?.label) tags.set(tag.shape + ":" + tag.label.toLowerCase(), tag);
+  }
+  return [...tags.values()];
+}
+
+export function editPlanningCard(plan: Plan, id: string, data: Note["data"], share: boolean): Plan {
+  const targets = new Set<string>();
+  if (share && data.tag) {
+    for (const edge of plan.edges) {
+      if (edge.source === id) targets.add(edge.target);
+      if (edge.target === id) targets.add(edge.source);
+    }
+  }
+  return {
+    ...plan,
+    nodes: plan.nodes.map((node) => {
+      if (node.id === id) return { ...node, data };
+      if (targets.has(node.id) && !node.data.tag)
+        return { ...node, data: { ...node.data, tag: data.tag } };
+      return node;
+    }),
+  };
 }

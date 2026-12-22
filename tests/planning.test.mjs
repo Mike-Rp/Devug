@@ -170,3 +170,39 @@ test("drag frames preserve measured sizes of the moving card and its connected n
     released,
   );
 });
+
+import { editPlanningCard, planningTags } from "../src/lib/planning.ts";
+test("tags can be reused and shared in both directions without overwriting another tag", () => {
+  const tag = { label: "KINGDOM EXPANSION EFFECT", shape: "Diamond" };
+  const existing = { label: "Terrain", shape: "Circle" };
+  const original = {
+    nodes: ["a", "b", "c", "d", "e"].map((id) => ({
+      id,
+      data: {
+        kind: id === "b" ? "image" : "note",
+        text: id,
+        tag: id === "c" ? existing : undefined,
+      },
+    })),
+    edges: [
+      { source: "b", target: "a" },
+      { source: "a", target: "c" },
+      { source: "a", target: "d" },
+      { source: "d", target: "e" },
+    ],
+  };
+  const data = { ...original.nodes[0].data, tag };
+  const single = editPlanningCard(original, "a", data, false);
+  assert.equal(single.nodes[1].data.tag, undefined);
+  const shared = editPlanningCard(original, "a", data, true);
+  assert.deepEqual(
+    shared.nodes.map((n) => n.data.tag),
+    [tag, tag, existing, tag, undefined],
+  );
+  assert.deepEqual(planningTags(shared), [tag, existing]);
+  assert.equal(shared.nodes[1].data.text, "b");
+  assert.equal(shared.edges, original.edges);
+  const removed = editPlanningCard(shared, "a", original.nodes[0].data, true);
+  assert.equal(removed.nodes[0].data.tag, undefined);
+  assert.equal(removed.nodes[1].data.tag, tag);
+});
