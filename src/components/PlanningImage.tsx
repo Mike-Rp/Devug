@@ -1,0 +1,178 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ME } from "../data";
+import { clipboardScreenshots, SCREENSHOT_BUCKET } from "../lib/bug-screenshots";
+import { planningImagePath } from "../lib/planning";
+import { supabase } from "../lib/supabase";
+import { useStore } from "../store";
+import { Modal } from "../ui";
+
+export function usePlanningPaste(project: string, insert: (paths: string[]) => void) {
+  const { isOwner, live, toast } = useStore();
+  const [busy, setBusy] = useState(false);
+  const latest = useRef(insert);
+  // An upload can finish after the owner has moved or edited other cards.
+  useLayoutEffect(() => {
+    latest.current = insert;
+  });
+  useEffect(() => {
+    if (!isOwner) return;
+    let active = true;
+    let uploading = false;
+    const previews: string[] = [];
+    async function upload(file: File) {
+      const path = planningImagePath(project, ME, crypto.randomUUID(), file);
+      const bitmap = await createImageBitmap(file).catch(() => null);
+      if (!bitmap)
+        throw new Error("Couldn't read the image. Copy it again or try a different screenshot.");
+      bitmap.close();
+      if (!active) return;
+      if (!live) {
+        const url = URL.createObjectURL(file);
+        previews.push(url);
+        return url;
+      }
+      if (!supabase) throw new Error("Image storage is unavailable. Try again later.");
+      const bucket = supabase.storage.from(SCREENSHOT_BUCKET);
+      const { error } = await bucket.upload(path, file, { contentType: file.type });
+      if (error) throw new Error("Image upload failed. Check your connection and paste again.");
+      if (!active) {
+        await bucket.remove([path]);
+        return;
+      }
+      return path;
+    }
+    function paste(event: ClipboardEvent) {
+      if (
+        event.defaultPrevented ||
+        !event.clipboardData ||
+        document.querySelector('[role="dialog"],dialog[open]')
+      )
+        return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("input,textarea,[contenteditable=true]") &&
+        !event.target.closest("[data-planning]")
+      )
+        return;
+      const images = clipboardScreenshots(event.clipboardData);
+      if (!images.length) return;
+      event.preventDefault();
+      if (uploading) {
+        toast("Wait for the current image to finish, then paste again.", "info");
+        return;
+      }
+      uploading = true;
+      setBusy(true);
+      void (async () => {
+        const paths: string[] = [];
+        try {
+          for (const image of images) {
+            if (!active) break;
+            const path = await upload(image);
+            if (path) paths.push(path);
+          }
+        } catch (error) {
+          if (active)
+            toast(
+              error instanceof Error ? error.message : "Couldn't paste this image. Try again.",
+              "warn",
+            );
+        } finally {
+          uploading = false;
+          if (active) {
+            setBusy(false);
+            if (paths.length) latest.current(paths);
+          } else if (live && paths.length) {
+            await supabase?.storage
+              .from(SCREENSHOT_BUCKET)
+              .remove(paths)
+              .catch(() => {});
+          }
+        }
+      })();
+    }
+    document.addEventListener("paste", paste);
+    return () => {
+      active = false;
+      document.removeEventListener("paste", paste);
+      previews.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [isOwner, live, project, toast]);
+  return busy;
+}
+
+export function PlanningImage({ path, caption }: { path: string; caption: string }) {
+  const { live, project } = useStore();
+  const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let objectUrl = "";
+    setFailed(false);
+    setUrl("");
+    async function load() {
+      if (!live && path.startsWith("blob:")) {
+        setUrl(path);
+        return;
+      }
+      if (!supabase || path.split("/")[0] !== project || path.split("/")[2] !== "planning")
+        throw new Error();
+      const { data, error } = await supabase.storage.from(SCREENSHOT_BUCKET).download(path);
+      if (error || !data) throw new Error();
+      if (active) {
+        objectUrl = URL.createObjectURL(data);
+        setUrl(objectUrl);
+      }
+    }
+    void load().catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [live, project, path, retry]);
+  if (failed)
+    return (
+      <button
+        className="nodrag mb-2 h-36 w-full text-xs text-accent"
+        onClick={() => setRetry((n) => n + 1)}
+      >
+        Image unavailable. Retry
+      </button>
+    );
+  if (!url)
+    return (
+      <p role="status" className="mb-2 grid h-36 place-items-center text-xs text-label2">
+        Loading image...
+      </p>
+    );
+  return (
+    <>
+      <button
+        className="nodrag nopan mb-2 block w-full cursor-zoom-in"
+        aria-label="Preview image"
+        onClick={() => setOpen(true)}
+      >
+        <img
+          src={url}
+          draggable={false}
+          alt={caption || "Pasted image"}
+          onError={() => setFailed(true)}
+          className="h-36 w-full rounded-lg object-contain"
+        />
+      </button>
+      {open && (
+        <Modal open onClose={() => setOpen(false)} title="Image preview" width={1100}>
+          <img
+            src={url}
+            alt={caption || "Pasted image"}
+            className="mx-auto max-h-[75dvh] max-w-full object-contain"
+          />
+        </Modal>
+      )}
+    </>
+  );
+}

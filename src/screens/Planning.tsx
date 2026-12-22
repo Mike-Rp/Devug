@@ -14,7 +14,8 @@ import {
 import { Check, GripHorizontal, StickyNote, Trash2, Type, Undo2 } from "lucide-react";
 import { canOpenPlanning } from "../lib/project-types";
 import { useStore } from "../store";
-import { Button, IconButton } from "../ui";
+import { PlanningImage, usePlanningPaste } from "../components/PlanningImage";
+import { Button, IconButton, Shortcut } from "../ui";
 import {
   connectNotes,
   placeNote,
@@ -70,18 +71,25 @@ function Idea({ id, data, selected }: Pick<NodeProps<Note>, "id" | "data" | "sel
           </>
         )}
       </div>
+      {data.imagePath && <PlanningImage path={data.imagePath} caption={data.text} />}
       <textarea
-        aria-label={heading ? "Heading" : "Plan note"}
+        aria-label={data.imagePath ? "Image caption" : heading ? "Heading" : "Plan note"}
         autoFocus={editor?.focus === id}
         readOnly={!editor}
         value={data.text}
         maxLength={4000}
-        rows={heading ? 1 : 3}
-        placeholder={heading ? "Add a heading" : "Write your idea..."}
+        rows={heading || data.imagePath ? 1 : 3}
+        placeholder={
+          data.imagePath ? "Add a caption" : heading ? "Add a heading" : "Write your idea..."
+        }
         onChange={(e) => editor?.change(id, { text: e.target.value })}
         className={
           "nodrag nopan nowheel max-h-80 w-full resize-none bg-transparent [field-sizing:content] " +
-          (heading ? "min-h-8 text-xl font-semibold" : "min-h-16 text-sm leading-relaxed")
+          (heading
+            ? "min-h-8 text-xl font-semibold"
+            : data.imagePath
+              ? "min-h-5 text-sm"
+              : "min-h-16 text-sm leading-relaxed")
         }
       />
       {editor && (
@@ -137,23 +145,30 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
     setSelected(new Set());
     setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, planning: previous } : p)));
   }
-  function add(kind: Note["data"]["kind"]) {
+  const uploading = usePlanningPaste(projectId, (paths) => add("image", paths));
+  function add(kind: Note["data"]["kind"], paths: (string | undefined)[] = [undefined]) {
     const rect = container.current!.getBoundingClientRect();
     const center = flow.screenToFlowPosition({
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
     });
-    const position = placeNote(plan, center);
-    const id = crypto.randomUUID();
-    const note: Note = {
-      id,
-      position,
-      type: "idea",
-      data: { text: "", kind, color: headingColor(kind) },
-    };
-    save({ ...plan, nodes: [...plan.nodes, note] });
-    setFocus(id);
-    setSelected(new Set([id]));
+    const nodes = [...plan.nodes];
+    const ids = new Set<string>();
+    for (const imagePath of paths) {
+      const position = placeNote({ ...plan, nodes }, center);
+      const id = crypto.randomUUID();
+      ids.add(id);
+      nodes.push({
+        id,
+        position,
+        type: "idea",
+        data: { text: "", kind, imagePath, color: headingColor(kind) },
+      });
+    }
+    const { id, position } = nodes[nodes.length - 1];
+    save({ ...plan, nodes });
+    setFocus(kind === "image" ? "" : id);
+    setSelected(ids);
     void flow.setCenter(position.x + 120, position.y + 80, {
       zoom: Math.min(1, Math.max(0.85, flow.getZoom())),
     });
@@ -198,6 +213,7 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
         )}
       </header>
       <div
+        data-planning
         ref={container}
         className="devug-flow relative h-[calc(100dvh-300px)] min-h-[360px] overflow-hidden rounded-[18px] border border-white/10 bg-[#09090b] md:h-[calc(100dvh-200px)]"
       >
@@ -290,6 +306,11 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
               {isOwner ? "Start with an idea" : "No plans yet"}
             </h2>
             {isOwner && (
+              <p className="text-sm text-label2">
+                Paste an image with <Shortcut keys={["Ctrl", "V"]} /> or start with a note.
+              </p>
+            )}
+            {isOwner && (
               <Button className="pointer-events-auto" onClick={() => add("note")}>
                 Add your first note
               </Button>
@@ -298,9 +319,22 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
         )}
       </div>
       <p className="mt-3 text-xs text-label2">
-        {isOwner
-          ? "Drag cards to arrange them. Drag from a right dot to a left dot to connect ideas. Select an arrow and use the trash button to remove it."
-          : "Drag the canvas to pan. Use the controls to zoom or fit the plan."}
+        {isOwner ? (
+          <>
+            {uploading ? (
+              <span role="status">Uploading image... </span>
+            ) : (
+              <>
+                Paste an image with <Shortcut keys={["Ctrl", "V"]} /> (PNG, JPG or WebP up to 5
+                MB).{" "}
+              </>
+            )}
+            Drag cards to arrange them. Drag from a right dot to a left dot to connect ideas. Select
+            an arrow and use the trash button to remove it.
+          </>
+        ) : (
+          "Drag the canvas to pan. Use the controls to zoom or fit the plan."
+        )}
       </p>
     </>
   );

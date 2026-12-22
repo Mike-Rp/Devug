@@ -96,3 +96,50 @@ test("project plans survive reload and are read-only for members", async () => {
     await f.db.close();
   }
 });
+
+import { planningImagePath } from "../src/lib/planning.ts";
+import { owner } from "./helpers/security-db.mjs";
+
+test("Planning accepts supported clipboard images up to 5 MB only", () => {
+  for (const [type, ext] of [
+    ["image/png", "png"],
+    ["image/jpeg", "jpg"],
+    ["image/webp", "webp"],
+  ]) {
+    assert.equal(
+      planningImagePath("alpha", owner, "sample", { type, size: 5242880 }),
+      "alpha/" + owner + "/planning/sample." + ext,
+    );
+  }
+  assert.throws(
+    () => planningImagePath("alpha", owner, "sample", { type: "image/svg+xml", size: 120 }),
+    /PNG/,
+  );
+  assert.throws(
+    () => planningImagePath("alpha", owner, "sample", { type: "image/png", size: 5242881 }),
+    /5 MB/,
+  );
+});
+
+test("Planning images are readable only in projects the viewer belongs to", async () => {
+  const f = await securityDatabase();
+  try {
+    for (const project of ["alpha", "beta"]) {
+      const path = planningImagePath(project, owner, "sample", { type: "image/png", size: 120 });
+      await f.db.query(
+        "insert into storage.objects(bucket_id,name,owner,owner_id,metadata) values('devug-bug-screenshots',$1,$2::uuid,$2::text,$3)",
+        [path, owner, JSON.stringify({ size: 120, mimetype: "image/png" })],
+      );
+    }
+    await f.actor(member);
+    const result = await f.db.query(
+      "select name from storage.objects where bucket_id='devug-bug-screenshots'",
+    );
+    assert.deepEqual(
+      result.rows.map((r) => r.name),
+      ["alpha/" + owner + "/planning/sample.png"],
+    );
+  } finally {
+    await f.db.close();
+  }
+});
