@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Background,
   Controls,
@@ -35,6 +43,8 @@ import {
   useOutside,
 } from "../ui";
 import {
+  updateCardLayout,
+  type CardLayout,
   connectNotes,
   placeNote,
   removeItems,
@@ -174,11 +184,113 @@ const edgeOptions = {
   style: { stroke: "#8395ae", strokeWidth: 1.6 },
 };
 
+// Drag frames stay inside the surface so moving one card does not rebuild the editor context.
+function BoardSurface({
+  plan,
+  selected,
+  setSelected,
+  isOwner,
+  source,
+  save,
+}: {
+  plan: Plan;
+  selected: Set<string>;
+  setSelected: React.Dispatch<React.SetStateAction<Set<string>>>;
+  isOwner: boolean;
+  source: string;
+  save: (next: Plan) => void;
+}) {
+  const [layout, setLayout] = useState<CardLayout>(new Map());
+  const base = useMemo(
+    () => plan.nodes.map((n) => ({ ...n, selected: selected.has(n.id) })),
+    [plan.nodes, selected],
+  );
+  const nodes = useMemo(
+    () =>
+      base.map((n) => {
+        const entry = layout.get(n.id);
+        return entry
+          ? {
+              ...n,
+              measured: entry.measured,
+              position: entry.position ?? n.position,
+              dragging: !!entry.position,
+            }
+          : n;
+      }),
+    [base, layout],
+  );
+  const edges = useMemo(
+    () =>
+      plan.edges.map((e) => ({
+        ...e,
+        selected: selected.has(e.id),
+        style: selected.has(e.id) ? { stroke: "#0A84FF", strokeWidth: 3 } : edgeOptions.style,
+      })),
+    [plan.edges, selected],
+  );
+  return (
+    <ReactFlow<Note>
+      className="dark"
+      nodeTypes={nodeTypes}
+      fitView
+      fitViewOptions={{ maxZoom: 1 }}
+      minZoom={0.15}
+      maxZoom={2.5}
+      nodes={nodes}
+      edges={edges}
+      defaultEdgeOptions={edgeOptions}
+      nodesDraggable={isOwner}
+      nodesConnectable={isOwner && !source}
+      elementsSelectable={isOwner}
+      deleteKeyCode={null}
+      onConnect={({ source, target }) => save(connectNotes(plan, source, target))}
+      onNodesChange={(changes) => {
+        const positions = new Map<string, Point>();
+        const updates = Array.from(changes).filter(
+          (c) => c.type === "dimensions" || c.type === "position",
+        );
+        if (updates.length) setLayout((old) => updateCardLayout(old, updates));
+        for (const c of changes) {
+          if (c.type === "select") setSelected((old) => toggle(old, c.id, c.selected));
+          if (isOwner && c.type === "position" && c.position && !c.dragging)
+            positions.set(c.id, c.position);
+        }
+        if (positions.size)
+          save({
+            ...plan,
+            nodes: plan.nodes.map((n) => {
+              const position = positions.get(n.id);
+              return position ? { ...n, position } : n;
+            }),
+          });
+      }}
+      onEdgesChange={(changes) => {
+        for (const c of changes)
+          if (c.type === "select") setSelected((old) => toggle(old, c.id, c.selected));
+      }}
+    >
+      <Background gap={22} size={1.2} color="#33333a" />
+      <Controls showInteractive={false} />
+      {plan.nodes.length > 0 && (
+        <MiniMap
+          className="hidden md:block"
+          pannable
+          zoomable
+          nodeColor={(n) => String(n.data.color)}
+          bgColor="#141416"
+          maskColor="rgba(0,0,0,.48)"
+        />
+      )}
+    </ReactFlow>
+  );
+}
+
 function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
   const { isOwner, setProjects, live, toast } = useStore();
   const flow = useReactFlow<Note>();
   const container = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<Record<string, Point>>({});
+
   const [selected, setSelected] = useState(new Set<string>());
   const [history, setHistory] = useState<Plan[]>([]);
   const [draft, setDraft] = useState<{ id?: string; data: Note["data"] } | null>(null);
@@ -454,66 +566,7 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
               : null
           }
         >
-          <ReactFlow<Note>
-            className="dark"
-            nodeTypes={nodeTypes}
-            fitView
-            fitViewOptions={{ maxZoom: 1 }}
-            minZoom={0.15}
-            maxZoom={2.5}
-            nodes={plan.nodes.map((n) => ({
-              ...n,
-              position: drag[n.id] ?? n.position,
-              selected: selected.has(n.id),
-            }))}
-            edges={plan.edges.map((e) => ({
-              ...e,
-              selected: selected.has(e.id),
-              style: selected.has(e.id) ? { stroke: "#0A84FF", strokeWidth: 3 } : edgeOptions.style,
-            }))}
-            defaultEdgeOptions={edgeOptions}
-            nodesDraggable={isOwner}
-            nodesConnectable={isOwner && !source}
-            elementsSelectable={isOwner}
-            deleteKeyCode={null}
-            onConnect={({ source, target }) => save(connectNotes(plan, source, target))}
-            onNodesChange={(changes) => {
-              const positions = new Map<string, Point>();
-              for (const c of changes) {
-                if (c.type === "select") setSelected((old) => toggle(old, c.id, c.selected));
-                if (c.type !== "position" || !c.position || !isOwner) continue;
-                if (c.dragging) setDrag((old) => ({ ...old, [c.id]: c.position! }));
-                else positions.set(c.id, c.position);
-              }
-              if (positions.size) {
-                setDrag({});
-                save({
-                  ...plan,
-                  nodes: plan.nodes.map((n) => ({
-                    ...n,
-                    position: positions.get(n.id) ?? n.position,
-                  })),
-                });
-              }
-            }}
-            onEdgesChange={(changes) => {
-              for (const c of changes)
-                if (c.type === "select") setSelected((old) => toggle(old, c.id, c.selected));
-            }}
-          >
-            <Background gap={22} size={1.2} color="#33333a" />
-            <Controls showInteractive={false} />
-            {plan.nodes.length > 0 && (
-              <MiniMap
-                className="hidden md:block"
-                pannable
-                zoomable
-                nodeColor={(n) => String(n.data.color)}
-                bgColor="#141416"
-                maskColor="rgba(0,0,0,.48)"
-              />
-            )}
-          </ReactFlow>
+          <BoardSurface {...{ plan, selected, setSelected, isOwner, source, save }} />
         </Editing.Provider>
         {!plan.nodes.length && (
           <div className="pointer-events-none absolute inset-0 grid place-content-center justify-items-center gap-3 text-center">

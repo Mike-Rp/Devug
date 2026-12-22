@@ -143,3 +143,30 @@ test("Planning images are readable only in projects the viewer belongs to", asyn
     await f.db.close();
   }
 });
+
+import { updateCardLayout } from "../src/lib/planning.ts";
+test("drag frames preserve measured sizes of the moving card and its connected neighbor", () => {
+  const dimensions = { width: 240, height: 80 };
+  const measured = updateCardLayout(new Map(), [
+    { type: "dimensions", id: "note", dimensions },
+    { type: "dimensions", id: "image", dimensions: { width: 240, height: 208 } },
+  ]);
+  const move = { type: "position", id: "note", dragging: true, position: { x: 60, y: 40 } };
+  const dragging = updateCardLayout(measured, [move]);
+  assert.deepEqual(dragging.get("note").measured, dimensions);
+  assert.equal(dragging.get("image"), measured.get("image"));
+  assert.equal(measured.get("note").position, undefined);
+  const resized = updateCardLayout(dragging, [
+    { type: "dimensions", id: "note", dimensions: { width: 240, height: 105 } },
+  ]);
+  assert.deepEqual(resized.get("note").position, move.position);
+  const released = updateCardLayout(resized, [{ ...move, dragging: false }]);
+  assert.equal(released.get("note").position, undefined);
+  assert.equal(released.get("note").measured.height, 105);
+  assert.equal(
+    updateCardLayout(released, [
+      { type: "dimensions", id: "note", dimensions: { width: 240, height: 105 } },
+    ]),
+    released,
+  );
+});

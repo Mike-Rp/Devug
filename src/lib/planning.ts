@@ -57,3 +57,34 @@ export function planningImagePath(
     throw new Error("Paste a non-empty image up to 5 MB.");
   return [project, user, "planning", id + "." + ext].join("/");
 }
+
+// React Flow hides a controlled node until it has dimensions. Keep those
+// measurements across moves without writing viewport state to Supabase.
+type Size = { width: number; height: number };
+export type CardLayout = Map<string, { measured?: Size; position?: Point }>;
+type LayoutChange =
+  | { type: "dimensions"; id: string; dimensions?: Size }
+  | { type: "position"; id: string; position?: Point; dragging?: boolean };
+
+export function updateCardLayout(previous: CardLayout, changes: LayoutChange[]): CardLayout {
+  let next = previous;
+  for (const change of changes) {
+    const current = next.get(change.id);
+    const measured = change.type === "dimensions" ? change.dimensions : current?.measured;
+    const position =
+      change.type === "position"
+        ? change.dragging
+          ? change.position
+          : undefined
+        : current?.position;
+    if (
+      current?.measured?.width === measured?.width &&
+      current?.measured?.height === measured?.height &&
+      current?.position === position
+    )
+      continue;
+    if (next === previous) next = new Map(previous);
+    next.set(change.id, { measured, position });
+  }
+  return next;
+}
