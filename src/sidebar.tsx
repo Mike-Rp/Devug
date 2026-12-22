@@ -7,6 +7,7 @@ import { useMedia, useProjectTasks, useStore, type Route } from './store'
 import { AnchoredMenu, LogoMark, MenuItem, Popover, Shortcut, Wordmark, cx, useAnchor, useOutside } from './ui'
 import { CreateProjectModal } from './projects'
 
+import { canOpenPlanning } from './lib/project-types'
 import { projectNavigation } from './navigation'
 export { NAV } from './navigation'
 
@@ -273,7 +274,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
 
       {/* Nav */}
       <nav className="flex shrink-0 flex-col gap-1">
-        {projectNavigation(s.currentProject?.project_type, !!s.currentProject?.planning).map((n) => (
+        {projectNavigation(s.currentProject?.project_type, canOpenPlanning(s.currentProject, s.isOwner)).map((n) => (
           <Row key={n.route} touch={touch} expanded={expanded} label={n.label} active={s.route === n.route} shortcut={KEY_FOR[n.route]}
             icon={<n.icon className={cx('h-5 w-5', s.route === n.route ? 'text-accent' : '')} />}
             badge={noProjects ? null : badgeFor(n.route)} dot={noProjects ? null : dotFor(n.route)} onClick={() => nav(n.route)}

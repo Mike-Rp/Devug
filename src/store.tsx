@@ -6,7 +6,7 @@ import { readWorkspace, type WorkspaceDocument } from './lib/workspace'
 import { teamRpc, type CreatedInvite, type InviteCheck, type InviteOptions } from './lib/team'
 import { useRealtimeProject } from './lib/realtime-project'
 import { completionFields } from './lib/task-completion'
-import { hasProjectFlow, starterTasks, type ProjectType } from './lib/project-types'
+import { canOpenPlanning, hasProjectFlow, starterTasks, type ProjectType } from './lib/project-types'
 import { buildTasks } from './lib/task-creation'
 import {
   CHECKINS, INVITES, MEMBERS, NOTIFICATIONS, OWNER, PROJECTS, PROJECT_CODES, PROMPTS, TASKS, ME, setMe,
@@ -297,9 +297,9 @@ function useStoreValue(preview = false) {
   }, [database.session, openJoinModal])
 
   useEffect(() => {
-    if (route === 'planning' && currentProject && !currentProject.planning) go('home')
+    if (route === 'planning' && currentProject && !canOpenPlanning(currentProject, isOwner)) go('home')
     if (route === 'flow' && currentProject && !hasProjectFlow(currentProject.project_type)) go('home')
-  }, [route, currentProject?.id, currentProject?.project_type, !!currentProject?.planning, go])
+  }, [route, currentProject?.id, currentProject?.project_type, !!currentProject?.planning, isOwner, go])
 
   /** Open a task in the detail modal; `list` defines the ↑/↓ (J/K) order. */
   const openTask = useCallback((id: string, list?: string[]) => {

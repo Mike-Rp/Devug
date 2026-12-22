@@ -1,6 +1,9 @@
 import type { Task } from "../data";
 
 export type ProjectType = "website" | "web-system" | "app" | "game";
+/** Owners can start a missing canvas without writing to the project on page load. */
+export const canOpenPlanning = (project: { planning?: unknown } | undefined, isOwner: boolean) =>
+  !!project && (isOwner || !!project.planning);
 export const hasProjectFlow = (type?: string) => type === "web-system";
 export const PROJECT_TYPES = [
   {

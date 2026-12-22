@@ -1,3 +1,4 @@
+import { canOpenPlanning } from "../src/lib/project-types.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { connectNotes, removeItems, placeNote } from "../src/lib/planning.ts";
@@ -8,7 +9,18 @@ const { projectNavigation } = await loadTs("src/navigation.ts", {
   "./lib/project-types": new URL("../src/lib/project-types.ts", import.meta.url).href,
 });
 
-test("Planning is opt-in by project and independent of Flow", () => {
+test("an owner can open a missing canvas without enabling it for unrelated members", () => {
+  const routes = (project, owner) =>
+    projectNavigation("game", canOpenPlanning(project, owner)).map((n) => n.route);
+  const project = { id: "new-game" };
+  assert.ok(routes(project, true).includes("planning"));
+  assert.ok(!routes(undefined, true).includes("planning"));
+  assert.ok(!routes(project, false).includes("planning"));
+  assert.ok(routes({ ...project, planning: { nodes: [], edges: [] } }, false).includes("planning"));
+  assert.equal(project.planning, undefined);
+});
+
+test("Planning is independent of Flow", () => {
   for (const type of ["game", "website", "app", "web-system", undefined]) {
     assert.ok(!projectNavigation(type).some((n) => n.route === "planning"));
     const routes = projectNavigation(type, true).map((n) => n.route);

@@ -12,6 +12,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import { Check, GripHorizontal, StickyNote, Trash2, Type, Undo2 } from "lucide-react";
+import { canOpenPlanning } from "../lib/project-types";
 import { useStore } from "../store";
 import { Button, IconButton } from "../ui";
 import {
@@ -317,11 +318,11 @@ function toggle(old: Set<string>, id: string, on: boolean) {
 }
 
 export default function Planning() {
-  const { currentProject: p } = useStore();
-  if (!p?.planning) return null;
+  const { currentProject: p, isOwner } = useStore();
+  if (!p || !canOpenPlanning(p, isOwner)) return null;
   return (
     <ReactFlowProvider key={p.id}>
-      <Canvas plan={p.planning} projectId={p.id} />
+      <Canvas plan={p.planning ?? { nodes: [], edges: [] }} projectId={p.id} />
     </ReactFlowProvider>
   );
 }
