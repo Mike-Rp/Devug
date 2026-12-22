@@ -534,6 +534,34 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
     save(removeItems(plan, ids));
     setSelected(new Set());
   }
+  useEffect(() => {
+    if (!isOwner || !selected.size || draft || source || saving) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key !== "Backspace" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target !== document.body && !container.current?.contains(target)) return;
+      if (
+        target.closest('input, textarea, select, [contenteditable], [role="textbox"]') ||
+        document.querySelector('[role="dialog"], dialog[open], [data-anchored-menu]')
+      )
+        return;
+      event.preventDefault();
+      remove(selected);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
   return (
     <>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -549,7 +577,8 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
               <Undo2 size={17} />
             </IconButton>
             <IconButton
-              label="Delete selection"
+              label="Delete selection (Backspace)"
+              aria-keyshortcuts="Backspace"
               disabled={!selected.size}
               className="disabled:opacity-30"
               onClick={() => remove(selected)}
