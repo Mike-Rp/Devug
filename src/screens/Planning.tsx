@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Background,
   Controls,
@@ -11,11 +11,29 @@ import {
   useReactFlow,
   type NodeProps,
 } from "@xyflow/react";
-import { Check, GripHorizontal, StickyNote, Trash2, Type, Undo2 } from "lucide-react";
+import {
+  Check,
+  Ellipsis,
+  Pencil,
+  ArrowUpRight,
+  StickyNote,
+  Trash2,
+  Type,
+  Undo2,
+} from "lucide-react";
 import { canOpenPlanning } from "../lib/project-types";
 import { useStore } from "../store";
-import { PlanningImage, usePlanningPaste } from "../components/PlanningImage";
-import { Button, IconButton, Shortcut } from "../ui";
+import { PlanningImage, usePlanningPaste, uploadPlanningImage } from "../components/PlanningImage";
+import {
+  Button,
+  IconButton,
+  Shortcut,
+  Modal,
+  AnchoredMenu,
+  MenuItem,
+  useAnchor,
+  useOutside,
+} from "../ui";
 import {
   connectNotes,
   placeNote,
@@ -35,21 +53,37 @@ const palette = {
   Rose: "#ff859f",
 };
 const Editing = createContext<{
-  focus: string;
-  change: (id: string, patch: Partial<Note["data"]>) => void;
+  edit: (id: string) => void;
   remove: (id: string) => void;
+  source: string;
+  connect: (id: string) => void;
 } | null>(null);
 
 function Idea({ id, data, selected }: Pick<NodeProps<Note>, "id" | "data" | "selected">) {
   const editor = useContext(Editing);
-  const heading = data.kind === "heading";
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const pos = useAnchor(open, trigger, 162, 172, "end");
+  useOutside(open, [trigger, menu], () => setOpen(false));
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [open]);
   const port = { width: 12, height: 12, background: data.color, border: "2px solid #18181b" };
   return (
     <div
-      className="w-60 rounded-2xl border px-4 pb-4 shadow-xl focus-within:border-accent"
+      className="relative w-60 rounded-2xl border px-4 pb-4 shadow-xl"
       style={{
         background: "linear-gradient(" + data.color + "18, transparent), #18181b",
-        borderColor: selected ? data.color : data.color + "50",
+        borderColor: selected || editor?.source === id ? data.color : data.color + "50",
       }}
     >
       <Handle type="target" position={Position.Left} style={port} />
@@ -58,61 +92,79 @@ function Idea({ id, data, selected }: Pick<NodeProps<Note>, "id" | "data" | "sel
         <span className="font-mono text-[10px] uppercase tracking-widest text-label2">
           {data.kind}
         </span>
-        {editor && (
+        {editor && !editor.source && (
           <>
-            <GripHorizontal size={16} className="mx-auto text-label3" />
             <button
-              aria-label="Delete item"
-              className="nodrag rounded p-1 text-label2 hover:text-danger"
-              onClick={() => editor.remove(id)}
+              ref={trigger}
+              aria-label={data.kind + " options"}
+              aria-expanded={open}
+              className="nodrag nopan -mr-2 ml-auto rounded-lg p-1.5 text-label2 hover:bg-white/10 hover:text-white"
+              onClick={() => setOpen(!open)}
             >
-              <Trash2 size={15} />
+              <Ellipsis size={18} />
             </button>
+            <AnchoredMenu
+              open={open}
+              pos={pos}
+              menuRef={menu}
+              role="group"
+              label="Card actions"
+              className="nodrag nopan p-1"
+            >
+              <MenuItem
+                onClick={() => {
+                  setOpen(false);
+                  editor.edit(id);
+                }}
+              >
+                <Pencil size={15} />
+                Edit
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setOpen(false);
+                  editor.connect(id);
+                }}
+              >
+                <ArrowUpRight size={16} />
+                Connect to...
+              </MenuItem>
+              <MenuItem
+                danger
+                onClick={() => {
+                  setOpen(false);
+                  editor.remove(id);
+                }}
+              >
+                <Trash2 size={15} />
+                Delete
+              </MenuItem>
+            </AnchoredMenu>
           </>
         )}
       </div>
       {data.imagePath && <PlanningImage path={data.imagePath} caption={data.text} />}
-      <textarea
-        aria-label={data.imagePath ? "Image caption" : heading ? "Heading" : "Plan note"}
-        autoFocus={editor?.focus === id}
-        readOnly={!editor}
-        value={data.text}
-        maxLength={4000}
-        rows={heading || data.imagePath ? 1 : 3}
-        placeholder={
-          data.imagePath ? "Add a caption" : heading ? "Add a heading" : "Write your idea..."
-        }
-        onChange={(e) => editor?.change(id, { text: e.target.value })}
-        className={
-          "nodrag nopan nowheel max-h-80 w-full resize-none bg-transparent [field-sizing:content] " +
-          (heading
-            ? "min-h-8 text-xl font-semibold"
-            : data.imagePath
-              ? "min-h-5 text-sm"
-              : "min-h-16 text-sm leading-relaxed")
-        }
-      />
-      {editor && (
-        <div className="nodrag mt-2 flex gap-1">
-          {Object.entries(palette).map(([name, color]) => (
-            <button
-              key={name}
-              aria-label={name}
-              aria-pressed={color === data.color}
-              className="grid size-6 place-items-center rounded-full hover:bg-white/10"
-              onClick={() => editor.change(id, { color })}
-            >
-              <span
-                className="grid size-4 place-items-center rounded-full text-black"
-                style={{ background: color }}
-              >
-                {color === data.color && <Check size={12} />}
-              </span>
-            </button>
-          ))}
-        </div>
+      {data.text && (
+        <p
+          className={
+            "max-h-80 overflow-auto whitespace-pre-wrap wrap-anywhere nowheel " +
+            (data.kind === "heading" ? "text-xl font-semibold" : "text-sm leading-relaxed")
+          }
+        >
+          {data.text}
+        </p>
       )}
+      {!data.text && !data.imagePath && <p className="text-sm text-label2">Untitled {data.kind}</p>}
       <Handle type="source" position={Position.Right} style={port} />
+      {editor?.source && (
+        <button
+          className="nodrag nopan absolute inset-0 z-10 cursor-crosshair rounded-2xl border border-accent/50 hover:bg-accent/15 hover:ring-2 hover:ring-accent"
+          aria-label={
+            editor.source === id ? "Cancel connection" : "Connect to " + (data.text || data.kind)
+          }
+          onClick={() => editor.connect(id)}
+        />
+      )}
     </div>
   );
 }
@@ -123,30 +175,49 @@ const edgeOptions = {
 };
 
 function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
-  const { isOwner, setProjects } = useStore();
+  const { isOwner, setProjects, live, toast } = useStore();
   const flow = useReactFlow<Note>();
   const container = useRef<HTMLDivElement>(null);
-  const [focus, setFocus] = useState("");
   const [drag, setDrag] = useState<Record<string, Point>>({});
   const [selected, setSelected] = useState(new Set<string>());
   const [history, setHistory] = useState<Plan[]>([]);
-  const lastEdit = useRef("");
-  function save(next: Plan, editing = "") {
+  const [draft, setDraft] = useState<{ id?: string; data: Note["data"] } | null>(null);
+  const [source, setSource] = useState("");
+  const [replacement, setReplacement] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!source) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSource("");
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [source]);
+  function save(next: Plan) {
     if (!isOwner || next === plan) return;
-    if (!editing || editing !== lastEdit.current) setHistory((h) => [...h.slice(-39), plan]);
-    lastEdit.current = editing;
+    setHistory((h) => [...h.slice(-39), plan]);
     setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, planning: next } : p)));
   }
   function undo() {
     const previous = history.at(-1);
     if (!previous || !isOwner) return;
-    lastEdit.current = "";
+    setSource("");
     setHistory((h) => h.slice(0, -1));
     setSelected(new Set());
     setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, planning: previous } : p)));
   }
-  const uploading = usePlanningPaste(projectId, (paths) => add("image", paths));
-  function add(kind: Note["data"]["kind"], paths: (string | undefined)[] = [undefined]) {
+  const { busy: uploading, previewUrls } = usePlanningPaste(projectId, (paths) =>
+    add(paths.map((imagePath) => ({ kind: "image", imagePath, text: "", color: palette.Blue }))),
+  );
+  function add(items: Note["data"][]) {
     const rect = container.current!.getBoundingClientRect();
     const center = flow.screenToFlowPosition({
       x: rect.left + rect.width / 2,
@@ -154,26 +225,86 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
     });
     const nodes = [...plan.nodes];
     const ids = new Set<string>();
-    for (const imagePath of paths) {
+    for (const data of items) {
       const position = placeNote({ ...plan, nodes }, center);
       const id = crypto.randomUUID();
       ids.add(id);
-      nodes.push({
-        id,
-        position,
-        type: "idea",
-        data: { text: "", kind, imagePath, color: headingColor(kind) },
-      });
+      nodes.push({ id, position, type: "idea", data });
     }
-    const { id, position } = nodes[nodes.length - 1];
+    const { position } = nodes[nodes.length - 1];
     save({ ...plan, nodes });
-    setFocus(kind === "image" ? "" : id);
     setSelected(ids);
     void flow.setCenter(position.x + 120, position.y + 80, {
       zoom: Math.min(1, Math.max(0.85, flow.getZoom())),
     });
   }
+  function start(kind: "heading" | "note") {
+    setSource("");
+    setDraft({ data: { kind, text: "", color: headingColor(kind) } });
+  }
+  function closeEditor() {
+    setError("");
+    setReplacement(null);
+    setDraft(null);
+  }
+  const commit = useRef<((data: Note["data"]) => void) | null>(null);
+  useLayoutEffect(() => {
+    commit.current = (data) => {
+      if (!draft?.id) add([data]);
+      else {
+        const node = plan.nodes.find((n) => n.id === draft.id);
+        if (!node) {
+          setError("This card was removed. Cancel to return to the board.");
+          return;
+        }
+        save({ ...plan, nodes: plan.nodes.map((n) => (n.id === draft.id ? { ...n, data } : n)) });
+      }
+      closeEditor();
+    };
+  });
+  const valid = !!draft && (draft.data.kind === "image" || !!draft.data.text.trim());
+  async function submit() {
+    if (!valid || saving || !draft) return;
+    setSaving(true);
+    try {
+      const data = { ...draft.data };
+      if (replacement) {
+        const path = await uploadPlanningImage(
+          replacement,
+          projectId,
+          live,
+          previewUrls.current,
+          () => mounted.current,
+        );
+        if (!path || !mounted.current) return;
+        data.imagePath = path;
+      }
+      commit.current?.(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save the image. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  function connect(id: string) {
+    if (!source) {
+      if (plan.nodes.length < 2) {
+        toast("Add another card to connect these ideas.", "info");
+        return;
+      }
+      setSelected(new Set([id]));
+      setSource(id);
+      return;
+    }
+    if (id !== source) {
+      const next = connectNotes(plan, source, id);
+      if (next === plan) toast("These cards are already connected.", "info");
+      else save(next);
+    }
+    setSource("");
+  }
   function remove(ids: Set<string>) {
+    setSource("");
     save(removeItems(plan, ids));
     setSelected(new Set());
   }
@@ -199,11 +330,11 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
             >
               <Trash2 size={17} />
             </IconButton>
-            <Button onClick={() => add("heading")}>
+            <Button onClick={() => start("heading")}>
               <Type size={16} />
               Heading
             </Button>
-            <Button variant="primary" onClick={() => add("note")}>
+            <Button variant="primary" onClick={() => start("note")}>
               <StickyNote size={16} />
               Add note
             </Button>
@@ -212,6 +343,97 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
           <span className="text-sm text-label2">View only</span>
         )}
       </header>
+      {draft && isOwner && (
+        <Modal
+          open
+          title={(draft.id ? "Edit " : "New ") + draft.data.kind}
+          onClose={() => {
+            if (!saving) closeEditor();
+          }}
+          closeOnOutside={false}
+          footer={
+            <>
+              <Button disabled={saving} onClick={closeEditor}>
+                Cancel
+              </Button>
+              <Button variant="primary" disabled={!valid || saving} onClick={() => void submit()}>
+                {saving ? "Saving..." : "Save"}
+              </Button>
+            </>
+          }
+        >
+          <fieldset disabled={saving} className="space-y-4">
+            {draft.data.imagePath && (
+              <label className="block text-sm text-label2">
+                Replace image
+                <input
+                  className="mt-2 block w-full text-xs file:mr-3 file:rounded-full file:bg-elev file:px-3 file:py-2 file:text-label"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => {
+                    setError("");
+                    setReplacement(e.target.files?.[0] ?? null);
+                  }}
+                />
+              </label>
+            )}
+            <label className="block text-sm text-label2">
+              {draft.data.imagePath
+                ? "Caption (optional)"
+                : draft.data.kind === "heading"
+                  ? "Heading"
+                  : "Note"}
+              <textarea
+                autoFocus
+                value={draft.data.text}
+                maxLength={4000}
+                rows={draft.data.kind === "note" ? 5 : 2}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    void submit();
+                  }
+                }}
+                onChange={(e) =>
+                  setDraft({ ...draft, data: { ...draft.data, text: e.target.value } })
+                }
+                className="mt-2 block w-full rounded-xl bg-elev p-3 text-label"
+              />
+            </label>
+            <div className="flex items-center gap-2">
+              {Object.entries(palette).map(([name, color]) => (
+                <button
+                  key={name}
+                  aria-label={name}
+                  aria-pressed={color === draft.data.color}
+                  className="grid size-7 place-items-center rounded-full text-black"
+                  style={{ background: color }}
+                  onClick={() => setDraft({ ...draft, data: { ...draft.data, color } })}
+                >
+                  {color === draft.data.color && <Check size={16} />}
+                </button>
+              ))}
+            </div>
+            {error && (
+              <p role="alert" className="text-sm text-danger">
+                {error}
+              </p>
+            )}
+          </fieldset>
+        </Modal>
+      )}
+      {source && (
+        <div
+          className="mb-3 flex items-center justify-between rounded-xl bg-accent/10 px-4 py-2 text-sm"
+          role="status"
+        >
+          Choose another card to connect.
+          <Button size="sm" onClick={() => setSource("")}>
+            Cancel
+          </Button>
+        </div>
+      )}
+
       <div
         data-planning
         ref={container}
@@ -221,18 +443,12 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
           value={
             isOwner
               ? {
-                  focus,
+                  source,
+                  connect,
                   remove: (id) => remove(new Set([id])),
-                  change: (id, patch) => {
-                    save(
-                      {
-                        ...plan,
-                        nodes: plan.nodes.map((n) =>
-                          n.id === id ? { ...n, data: { ...n.data, ...patch } } : n,
-                        ),
-                      },
-                      "text" in patch ? id : "",
-                    );
+                  edit: (id) => {
+                    const node = plan.nodes.find((n) => n.id === id);
+                    if (node) setDraft({ id, data: node.data });
                   },
                 }
               : null
@@ -257,7 +473,7 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
             }))}
             defaultEdgeOptions={edgeOptions}
             nodesDraggable={isOwner}
-            nodesConnectable={isOwner}
+            nodesConnectable={isOwner && !source}
             elementsSelectable={isOwner}
             deleteKeyCode={null}
             onConnect={({ source, target }) => save(connectNotes(plan, source, target))}
@@ -311,7 +527,7 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
               </p>
             )}
             {isOwner && (
-              <Button className="pointer-events-auto" onClick={() => add("note")}>
+              <Button className="pointer-events-auto" onClick={() => start("note")}>
                 Add your first note
               </Button>
             )}
@@ -329,8 +545,8 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
                 MB).{" "}
               </>
             )}
-            Drag cards to arrange them. Drag from a right dot to a left dot to connect ideas. Select
-            an arrow and use the trash button to remove it.
+            Choose Connect to... in a card menu or drag from a right dot to a left dot. Select an
+            arrow and use the trash button to remove it.
           </>
         ) : (
           "Drag the canvas to pan. Use the controls to zoom or fit the plan."

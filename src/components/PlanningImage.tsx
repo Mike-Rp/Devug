@@ -6,10 +6,39 @@ import { supabase } from "../lib/supabase";
 import { useStore } from "../store";
 import { Modal } from "../ui";
 
+export async function uploadPlanningImage(
+  file: File,
+  project: string,
+  live: boolean,
+  previews: string[],
+  active: () => boolean,
+) {
+  const path = planningImagePath(project, ME, crypto.randomUUID(), file);
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap)
+    throw new Error("Couldn't read the image. Copy it again or try a different screenshot.");
+  bitmap.close();
+  if (!active()) return;
+  if (!live) {
+    const url = URL.createObjectURL(file);
+    previews.push(url);
+    return url;
+  }
+  if (!supabase) throw new Error("Image storage is unavailable. Try again later.");
+  const bucket = supabase.storage.from(SCREENSHOT_BUCKET);
+  const { error } = await bucket.upload(path, file, { contentType: file.type });
+  if (error) throw new Error("Image upload failed. Check your connection and paste again.");
+  if (!active()) {
+    await bucket.remove([path]);
+    return;
+  }
+  return path;
+}
 export function usePlanningPaste(project: string, insert: (paths: string[]) => void) {
   const { isOwner, live, toast } = useStore();
   const [busy, setBusy] = useState(false);
   const latest = useRef(insert);
+  const previewUrls = useRef<string[]>([]);
   // An upload can finish after the owner has moved or edited other cards.
   useLayoutEffect(() => {
     latest.current = insert;
@@ -18,29 +47,7 @@ export function usePlanningPaste(project: string, insert: (paths: string[]) => v
     if (!isOwner) return;
     let active = true;
     let uploading = false;
-    const previews: string[] = [];
-    async function upload(file: File) {
-      const path = planningImagePath(project, ME, crypto.randomUUID(), file);
-      const bitmap = await createImageBitmap(file).catch(() => null);
-      if (!bitmap)
-        throw new Error("Couldn't read the image. Copy it again or try a different screenshot.");
-      bitmap.close();
-      if (!active) return;
-      if (!live) {
-        const url = URL.createObjectURL(file);
-        previews.push(url);
-        return url;
-      }
-      if (!supabase) throw new Error("Image storage is unavailable. Try again later.");
-      const bucket = supabase.storage.from(SCREENSHOT_BUCKET);
-      const { error } = await bucket.upload(path, file, { contentType: file.type });
-      if (error) throw new Error("Image upload failed. Check your connection and paste again.");
-      if (!active) {
-        await bucket.remove([path]);
-        return;
-      }
-      return path;
-    }
+    const previews = previewUrls.current;
     function paste(event: ClipboardEvent) {
       if (
         event.defaultPrevented ||
@@ -68,7 +75,7 @@ export function usePlanningPaste(project: string, insert: (paths: string[]) => v
         try {
           for (const image of images) {
             if (!active) break;
-            const path = await upload(image);
+            const path = await uploadPlanningImage(image, project, live, previews, () => active);
             if (path) paths.push(path);
           }
         } catch (error) {
@@ -98,7 +105,7 @@ export function usePlanningPaste(project: string, insert: (paths: string[]) => v
       previews.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [isOwner, live, project, toast]);
-  return busy;
+  return { busy, previewUrls };
 }
 
 export function PlanningImage({ path, caption }: { path: string; caption: string }) {
