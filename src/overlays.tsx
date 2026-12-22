@@ -48,7 +48,7 @@ export function CommandPalette() {
       { id: 'a-check', group: 'Quick actions', label: 'Post daily update', icon: <MessageSquareText className={ico} />, keywords: 'daily update check in standup status', run: () => { close(); s.setCheckinOpen(true) } },
       { id: 'a-prompt', group: 'Quick actions', label: 'New prompt', icon: <Sparkles className={ico} />, keywords: 'new prompt vault', run: () => { close(); s.go('vault'); s.setNewPromptOpen(true) } },
       ...(s.isOwner ? [{ id: 'a-invite', group: 'Quick actions', label: 'Invite member', icon: <UserPlus className={ico} />, keywords: 'invite member code', run: () => goto('settings') }] : []),
-      ...projectNavigation(s.currentProject?.project_type).map((n) => ({ id: `g-${n.route}`, group: 'Go to', label: n.label, icon: <n.icon className={ico} />, keywords: `go ${n.label}`, run: () => goto(n.route) })),
+      ...projectNavigation(s.currentProject?.project_type, !!s.currentProject?.planning).map((n) => ({ id: `g-${n.route}`, group: 'Go to', label: n.label, icon: <n.icon className={ico} />, keywords: `go ${n.label}`, run: () => goto(n.route) })),
     ]
     const tasks: Cmd[] = s.tasks.map((t) => ({
       id: t.id, group: 'Tasks', icon: t.type === 'Bug' ? <Bug className={cx(ico, 'text-bug')} /> : <SquareKanban className={ico} />,
@@ -69,7 +69,7 @@ export function CommandPalette() {
       keywords: `${m.name} ${m.handle} ${m.role} ${m.specialty ?? ''}`, run: () => goto('settings'),
     }))
     return [...actions, ...projects, ...tasks, ...prompts, ...people]
-  }, [s.tasks, s.prompts, s.visibleMembers, s.myProjects, s.isOwner, s.currentProject?.project_type])
+  }, [s.tasks, s.prompts, s.visibleMembers, s.myProjects, s.isOwner, s.currentProject?.project_type, !!s.currentProject?.planning])
 
   const results = useMemo(() => {
     const t = q.trim().toLowerCase()
@@ -146,7 +146,7 @@ export function CommandPalette() {
     </AnimatePresence>
   )
 }
-const APP = ['home', 'board', 'flow', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task']
+const APP = ['home', 'board', 'flow', 'planning', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task']
 
 /* ---------------- Daily update ---------------- */
 

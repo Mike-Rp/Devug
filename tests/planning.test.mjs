@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { connectNotes, removeItems, placeNote } from "../src/lib/planning.ts";
+import { readAppRoute, safeReturnPath } from "../src/lib/app-route.ts";
+import { loadTs } from "./helpers/load-ts.mjs";
+
+const { projectNavigation } = await loadTs("src/navigation.ts", {
+  "./lib/project-types": new URL("../src/lib/project-types.ts", import.meta.url).href,
+});
+
+test("Planning is opt-in by project and independent of Flow", () => {
+  for (const type of ["game", "website", "app", "web-system", undefined]) {
+    assert.ok(!projectNavigation(type).some((n) => n.route === "planning"));
+    const routes = projectNavigation(type, true).map((n) => n.route);
+    assert.ok(routes.includes("planning"));
+    assert.equal(routes.includes("flow"), type === "web-system");
+  }
+  assert.equal(readAppRoute({ pathname: "/planning", hash: "" }).route, "planning");
+  assert.equal(safeReturnPath("/planning"), "/planning");
+});
+
+const plan = {
+  nodes: ["a", "b", "c"].map((id, i) => ({ id, position: { x: i * 300, y: 0 } })),
+  edges: [],
+};
+
+test("connections reject loops, missing notes and duplicates", () => {
+  const linked = connectNotes(plan, "a", "b");
+  assert.equal(linked.edges.length, 1);
+  assert.equal(connectNotes(linked, "a", "b"), linked);
+  assert.equal(connectNotes(linked, "a", "a"), linked);
+  assert.equal(connectNotes(linked, "a", "missing"), linked);
+  assert.equal(plan.edges.length, 0);
+});
+
+test("deleting a note removes its arrows and preserves unrelated connections and undo history", () => {
+  const linked = connectNotes(connectNotes(connectNotes(plan, "a", "b"), "b", "c"), "a", "c");
+  const next = removeItems(linked, new Set(["b"]));
+  assert.deepEqual(
+    next.nodes.map((n) => n.id),
+    ["a", "c"],
+  );
+  assert.deepEqual(
+    next.edges.map((e) => e.id),
+    ["a:c"],
+  );
+  assert.equal(linked.edges.length, 3);
+  assert.deepEqual(removeItems(next, new Set(["a:c"])).nodes, next.nodes);
+});
+
+test("new notes are offset from a card already in the center", () => {
+  assert.deepEqual(placeNote(plan, { x: 120, y: 80 }), { x: 900, y: 0 });
+});
+
+import { securityDatabase, member } from "./helpers/security-db.mjs";
+test("project plans survive reload and are read-only for members", async () => {
+  const f = await securityDatabase();
+  try {
+    const [alpha, beta] = f.projects;
+    const planning = {
+      nodes: [
+        {
+          id: "a",
+          type: "idea",
+          position: { x: 45, y: 60 },
+          data: { kind: "note", color: "#58adff", text: "First idea" },
+        },
+      ],
+      edges: [],
+    };
+    const save = (before, after) =>
+      f.rpc("apply_devug_changes", [
+        JSON.stringify([{ collection: "projects", id: before.id, before, after }]),
+      ]);
+    const updated = { ...alpha, planning };
+    await save(alpha, updated);
+    const saved = (await f.load()).projects;
+    assert.deepEqual(saved.find((p) => p.id === alpha.id).planning, planning);
+    assert.equal(saved.find((p) => p.id === beta.id).planning, undefined);
+    await f.actor(member);
+    assert.deepEqual((await f.load()).projects[0].planning, planning);
+    await assert.rejects(save(updated, alpha), /owner|Mike-Rp/i);
+  } finally {
+    await f.db.close();
+  }
+});

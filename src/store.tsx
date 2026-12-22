@@ -17,11 +17,11 @@ export type SettingsSection = 'Profile' | 'Account' | 'Notifications' | 'General
 
 export type Route =
   | 'landing' | 'login' | 'join'
-  | 'home' | 'board' | 'flow' | 'bugs' | 'changelog' | 'vault' | 'checkins' | 'settings' | 'notifications' | 'task' | 'project' | 'open'
+  | 'home' | 'board' | 'flow' | 'planning' | 'bugs' | 'changelog' | 'vault' | 'checkins' | 'settings' | 'notifications' | 'task' | 'project' | 'open'
 
-export const APP_ROUTES: Route[] = ['home', 'board', 'flow', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task', 'project', 'open']
+export const APP_ROUTES: Route[] = ['home', 'board', 'flow', 'planning', 'bugs', 'changelog', 'vault', 'checkins', 'settings', 'notifications', 'task', 'project', 'open']
 /** Routes that only make sense inside a project. */
-export const PROJECT_ROUTES: Route[] = ['home', 'board', 'flow', 'bugs', 'changelog', 'vault', 'checkins', 'notifications', 'task']
+export const PROJECT_ROUTES: Route[] = ['home', 'board', 'flow', 'planning', 'bugs', 'changelog', 'vault', 'checkins', 'notifications', 'task']
 
 /** Prototype "View as" presets. */
 export type Viewer = 'mike' | 'lia' | 'new' | 'fresh'
@@ -237,7 +237,7 @@ function useStoreValue(preview = false) {
     const id = live ? `${base}-${crypto.randomUUID().slice(0,8)}` : projects.some((p) => p.id === base) ? `${base}-${projects.length + 1}` : base
     const ids = [...new Set([OWNER, ...d.members])]
     const updatedProjects: Project[] = [...projects, {
-      id, name: d.name, project_type: d.project_type ?? 'web-system', progress: 0, milestone: 'v0.1', repo: d.repo, color: d.color, prefix: d.prefix,
+      id, name: d.name, planning: { nodes: [], edges: [] }, project_type: d.project_type ?? 'web-system', progress: 0, milestone: 'v0.1', repo: d.repo, color: d.color, prefix: d.prefix,
       members: ids, joined: Object.fromEntries(ids.map((m) => [m, TODAY_LABEL])), fresh: viewer === 'fresh' || undefined,
     }]
     const tasks = d.starterTasks ? [...document.tasks, ...starterTasks(d.project_type ?? 'web-system', id, d.prefix, ME)] : document.tasks
@@ -297,8 +297,9 @@ function useStoreValue(preview = false) {
   }, [database.session, openJoinModal])
 
   useEffect(() => {
+    if (route === 'planning' && currentProject && !currentProject.planning) go('home')
     if (route === 'flow' && currentProject && !hasProjectFlow(currentProject.project_type)) go('home')
-  }, [route, currentProject?.id, currentProject?.project_type, go])
+  }, [route, currentProject?.id, currentProject?.project_type, !!currentProject?.planning, go])
 
   /** Open a task in the detail modal; `list` defines the ↑/↓ (J/K) order. */
   const openTask = useCallback((id: string, list?: string[]) => {

@@ -57,6 +57,7 @@ export const GUESTS: Member[] = [
 export const memberById = (id?: string) => liveMembers?.find(member => member.id === id) ?? MEMBERS.find((m) => m.id === id) ?? GUESTS.find((m) => m.id === id)
 
 export interface Project {
+  planning?: import('./lib/planning').Plan
   id: string
   project_type?: import('./lib/project-types').ProjectType
   live_url?: string

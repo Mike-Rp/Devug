@@ -8,7 +8,7 @@ function Chrome({ active, title, children }: { active: string; title: string; ch
     <div className="flex h-full bg-black text-label" style={{ fontFamily: 'var(--font-sans)' }}>
       <aside className="flex w-[60px] shrink-0 flex-col items-center gap-1.5 border-r border-white/[0.07] bg-[#121214] py-3">
         <span className="mb-3"><LogoMark size={30} blink={false} /></span>
-        {NAV.slice(0, 6).map((n) => (
+        {NAV.filter(item => item.route !== 'planning').slice(0, 6).map((n) => (
           <span key={n.route} className={cx('flex h-10 w-10 items-center justify-center rounded-[10px]', n.route === active ? 'bg-accent/15 text-accent' : 'text-label2')}>
             <n.icon className="h-[19px] w-[19px]" />
           </span>

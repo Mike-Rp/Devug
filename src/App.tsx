@@ -24,6 +24,7 @@ import InviteJoin from './screens/InviteJoin'
 import { pendingInvite } from './lib/invite-context'
 import ProfileSetup from './screens/ProfileSetup'
 
+const Planning = lazy(() => import('./screens/Planning'))
 const Flow = lazy(() => import('./screens/Flow'))
 
 function Router() {
@@ -42,7 +43,7 @@ function Router() {
   if (database.live && (route === 'login' || route === 'join')) return <DashboardEntry />
   if (route === 'login') return <Login />
   if (route === 'join') return <InviteJoin />
-  const page = { home: <Dashboard />, board: <Board />, flow: <Suspense fallback={<p className="p-6 text-sm text-label2">Opening Flow…</p>}><Flow /></Suspense>, bugs: <Bugs />, changelog: <Changelog />, vault: <Vault />, checkins: <Checkins />, settings: null, notifications: <NotificationsPage />, task: <TaskPage />, project: <ProjectSettings />, open: <OpenProject /> }[route]
+  const page = { home: <Dashboard />, board: <Board />, planning: <Suspense fallback={<p className="p-6 text-sm text-label2">Opening Planning...</p>}><Planning /></Suspense>, flow: <Suspense fallback={<p className="p-6 text-sm text-label2">Opening Flow…</p>}><Flow /></Suspense>, bugs: <Bugs />, changelog: <Changelog />, vault: <Vault />, checkins: <Checkins />, settings: null, notifications: <NotificationsPage />, task: <TaskPage />, project: <ProjectSettings />, open: <OpenProject /> }[route]
   return (
     <>
       <Shell>{page}</Shell>
