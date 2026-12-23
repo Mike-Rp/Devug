@@ -96,14 +96,21 @@ export function updateCardLayout(previous: CardLayout, changes: LayoutChange[]):
 }
 export type CardTag = { label: string; shape: "Diamond" | "Circle" | "Square" | "Triangle" };
 
-export function planningTags(plan: Plan) {
-  const tags = new Map<string, CardTag>();
-  for (const {
-    data: { tag },
-  } of plan.nodes) {
-    if (tag?.label) tags.set(tag.shape + ":" + tag.label.toLowerCase(), tag);
+export function groupPlanningTags(plan: Plan) {
+  const groups = new Map<string, { tag: CardTag; nodes: Note[] }>();
+  for (const node of plan.nodes) {
+    const tag = node.data.tag;
+    if (!tag?.label) continue;
+    const key = tag.shape + ":" + tag.label.toLowerCase();
+    const group = groups.get(key);
+    if (group) group.nodes.push(node);
+    else groups.set(key, { tag, nodes: [node] });
   }
-  return [...tags.values()];
+  return [...groups.values()];
+}
+
+export function planningTags(plan: Plan) {
+  return groupPlanningTags(plan).map((group) => group.tag);
 }
 
 export function editPlanningCard(plan: Plan, id: string, data: Note["data"], share: boolean): Plan {

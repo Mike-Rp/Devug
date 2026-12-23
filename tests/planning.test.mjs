@@ -206,3 +206,21 @@ test("tags can be reused and shared in both directions without overwriting anoth
   assert.equal(removed.nodes[0].data.tag, undefined);
   assert.equal(removed.nodes[1].data.tag, tag);
 });
+
+import { groupPlanningTags } from "../src/lib/planning.ts";
+test("tag navigation groups matching labels by shape and skips untagged cards", () => {
+  const card = (id, label, shape = "Diamond") => ({
+    id,
+    data: { tag: label ? { label, shape } : undefined },
+  });
+  const nodes = [
+    card("note", "Expansion"),
+    card("other", "Expansion", "Circle"),
+    card("image", "EXPANSION"),
+    card("empty"),
+  ];
+  assert.deepEqual(
+    groupPlanningTags({ nodes, edges: [] }).map((g) => g.nodes.map((n) => n.id)),
+    [["note", "image"], ["other"]],
+  );
+});

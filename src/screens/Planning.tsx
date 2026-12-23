@@ -49,6 +49,7 @@ import {
 } from "../ui";
 import {
   type CardTag,
+  groupPlanningTags,
   planningTags,
   editPlanningCard,
   updateCardLayout,
@@ -81,6 +82,97 @@ function TagBadge({ tag, color }: { tag: CardTag; color: string }) {
       <Shape size={12} fill="currentColor" className="shrink-0" aria-label={tag.shape} />
       <span className="min-w-0 whitespace-pre-wrap wrap-anywhere">{tag.label}</span>
     </span>
+  );
+}
+
+function TagNavigator({
+  plan,
+  card,
+  onEdit,
+  onJump,
+}: {
+  plan: Plan;
+  card?: Note;
+  onEdit?: () => void;
+  onJump: (nodes: Note[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const pos = useAnchor(open, trigger, 340, 268, "end");
+  useOutside(open, [trigger, menu], () => setOpen(false));
+  useEffect(() => {
+    if (!open || !pos) return;
+    menu.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [open, !!pos]);
+  useEffect(() => {
+    if (!open) return;
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [open]);
+  const groups = useMemo(() => groupPlanningTags(plan), [plan.nodes]);
+  return (
+    <>
+      <button
+        ref={trigger}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="press inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-elev px-4 text-sm font-medium hover:bg-fill md:h-9"
+      >
+        <Tag size={16} />
+        Tags
+      </button>
+      <AnchoredMenu
+        open={open}
+        pos={pos}
+        menuRef={menu}
+        role="group"
+        label="Planning tags"
+        className="w-[268px] p-1"
+      >
+        {card && onEdit && (
+          <MenuItem
+            onClick={() => {
+              setOpen(false);
+              onEdit();
+            }}
+          >
+            <Pencil size={15} />
+            {card.data.tag ? "Edit selected tag" : "Tag selected card"}
+          </MenuItem>
+        )}
+        {groups.length > 0 ? (
+          <>
+            <p className="px-2.5 py-2 text-xs text-label2">Jump to tag</p>
+            {groups.map(({ tag, nodes }) => (
+              <MenuItem
+                key={tag.shape + tag.label}
+                onClick={() => {
+                  setOpen(false);
+                  trigger.current?.focus();
+                  onJump(nodes);
+                }}
+              >
+                <TagBadge tag={tag} color={nodes[0].data.color} />
+                <span className="ml-auto shrink-0 font-mono text-xs text-label2">
+                  {nodes.length}
+                </span>
+              </MenuItem>
+            ))}
+          </>
+        ) : (
+          <p className="px-2.5 py-3 text-sm text-label2">
+            No tags yet.{onEdit && !card && " Select a card to add a tag."}
+          </p>
+        )}
+      </AnchoredMenu>
+    </>
   );
 }
 
@@ -562,12 +654,40 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+  const selectedCard =
+    selected.size === 1 ? plan.nodes.find((node) => selected.has(node.id)) : undefined;
+  const tags = (
+    <TagNavigator
+      plan={plan}
+      card={selectedCard}
+      onEdit={
+        isOwner
+          ? () => {
+              if (!selectedCard) return;
+              setSource("");
+              setFocusTag(true);
+              setDraft({ id: selectedCard.id, data: selectedCard.data });
+            }
+          : undefined
+      }
+      onJump={(nodes) => {
+        setSource("");
+        setSelected(new Set());
+        void flow.fitView({
+          nodes,
+          padding: 0.24,
+          maxZoom: 1.25,
+          duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300,
+        });
+      }}
+    />
+  );
   return (
     <>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-semibold tracking-tight">Planning</h1>
         {isOwner ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <IconButton
               label="Undo last change"
               disabled={!history.length}
@@ -585,6 +705,7 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
             >
               <Trash2 size={17} />
             </IconButton>
+            {tags}
             <Button onClick={() => start("heading")}>
               <Type size={16} />
               Heading
@@ -595,7 +716,10 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
             </Button>
           </div>
         ) : (
-          <span className="text-sm text-label2">View only</span>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-label2">View only</span>
+            {tags}
+          </div>
         )}
       </header>
       {draft && isOwner && (
