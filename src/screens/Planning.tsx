@@ -27,6 +27,8 @@ import {
   Triangle,
   Tag,
   Copy,
+  FolderPlus,
+  ImagePlus,
   Ellipsis,
   Pencil,
   ArrowUpRight,
@@ -38,6 +40,8 @@ import {
 import { canOpenPlanning } from "../lib/project-types";
 import { copyToClipboard } from "../lib/clipboard";
 import { useStore } from "../store";
+import { FolderCard, FolderEditor, type FolderNode } from "../components/PlanningFolder";
+import { folderGrid, saveFolder, type PlanningFolder } from "../lib/planning";
 import { PlanningImage, usePlanningPaste, uploadPlanningImage } from "../components/PlanningImage";
 import {
   Button,
@@ -400,7 +404,7 @@ function Idea({ id, data, selected }: Pick<NodeProps<Note>, "id" | "data" | "sel
     </div>
   );
 }
-const nodeTypes = { idea: Idea };
+const nodeTypes = { idea: Idea, folder: FolderCard };
 const edgeOptions = {
   markerEnd: { type: MarkerType.ArrowClosed, color: "#8395ae" },
   style: { stroke: "#8395ae", strokeWidth: 1.6 },
@@ -408,6 +412,9 @@ const edgeOptions = {
 
 // Drag frames stay inside the surface so moving one card does not rebuild the editor context.
 function BoardSurface({
+  expanded,
+  toggleFolder,
+  manage,
   plan,
   selected,
   setSelected,
@@ -421,15 +428,63 @@ function BoardSurface({
   isOwner: boolean;
   source: string;
   save: (next: Plan) => void;
+  expanded: Set<string>;
+  toggleFolder: (id: string) => void;
+  manage: (folder: PlanningFolder) => void;
 }) {
   const [layout, setLayout] = useState<CardLayout>(new Map());
   const base = useMemo(
     () => plan.nodes.map((n) => ({ ...n, selected: selected.has(n.id) })),
     [plan.nodes, selected],
   );
-  const nodes = useMemo(
-    () =>
-      base.map((n) => {
+  const { nodes, hidden } = useMemo(() => {
+    const hidden = new Map<string, string>();
+    const positions = new Map<string, Point>();
+    const folders: FolderNode[] = (plan.folders ?? []).map((folder) => {
+      const ids = new Set(folder.cards);
+      const cards = base.filter((n) => ids.has(n.id));
+      const position = layout.get(folder.id)?.position ?? folder.position;
+      const open = expanded.has(folder.id);
+      const grid = folderGrid(cards, layout);
+      for (const [id, p] of grid.offsets) {
+        if (open) positions.set(id, { x: position.x + p.x, y: position.y + p.y });
+        else hidden.set(id, folder.id);
+      }
+      const width = open ? grid.width : 240;
+      const height = open ? grid.height : cards.length > 3 ? 204 : 144;
+      return {
+        type: "folder",
+        id: folder.id,
+        position,
+        width,
+        height,
+        selectable: false,
+        connectable: false,
+        zIndex: open ? 10 : 0,
+        data: {
+          folder,
+          cards,
+          open,
+          width,
+          height,
+          color: "#6483bd",
+          toggle: () => toggleFolder(folder.id),
+          manage: isOwner ? () => manage(folder) : undefined,
+        },
+      };
+    });
+    const visible = base
+      .filter((n) => !hidden.has(n.id))
+      .map((n) => {
+        const position = positions.get(n.id);
+        if (position)
+          return {
+            ...n,
+            position,
+            draggable: false,
+            zIndex: 12,
+            measured: layout.get(n.id)?.measured,
+          };
         const entry = layout.get(n.id);
         return entry
           ? {
@@ -439,20 +494,28 @@ function BoardSurface({
               dragging: !!entry.position,
             }
           : n;
-      }),
-    [base, layout],
-  );
+      });
+    return { nodes: [...folders, ...visible], hidden };
+  }, [base, layout, expanded, plan.folders, isOwner, toggleFolder, manage]);
   const edges = useMemo(
     () =>
-      plan.edges.map((e) => ({
-        ...e,
-        selected: selected.has(e.id),
-        style: selected.has(e.id) ? { stroke: "#0A84FF", strokeWidth: 3 } : edgeOptions.style,
-      })),
-    [plan.edges, selected],
+      plan.edges
+        .map((e) => ({
+          ...e,
+          source: hidden.get(e.source) ?? e.source,
+          target: hidden.get(e.target) ?? e.target,
+        }))
+        .filter((e) => e.source !== e.target)
+        .map((e) => ({
+          ...e,
+          zIndex: expanded.size ? 11 : 0,
+          selected: selected.has(e.id),
+          style: selected.has(e.id) ? { stroke: "#0A84FF", strokeWidth: 3 } : edgeOptions.style,
+        })),
+    [plan.edges, selected, hidden, expanded],
   );
   return (
-    <ReactFlow<Note>
+    <ReactFlow<Note | FolderNode>
       className="dark"
       nodeTypes={nodeTypes}
       fitView
@@ -481,6 +544,10 @@ function BoardSurface({
         if (positions.size)
           save({
             ...plan,
+            folders: plan.folders?.map((f) => ({
+              ...f,
+              position: positions.get(f.id) ?? f.position,
+            })),
             nodes: plan.nodes.map((n) => {
               const position = positions.get(n.id);
               return position ? { ...n, position } : n;
@@ -515,6 +582,57 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
 
   const [selected, setSelected] = useState(new Set<string>());
   const [history, setHistory] = useState<Plan[]>([]);
+  const [expanded, setExpanded] = useState(new Set<string>());
+  const [folderDraft, manage] = useState<PlanningFolder | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  function toggleFolder(id: string) {
+    setSource("");
+    setSelected(new Set());
+    const opening = !expanded.has(id);
+    setExpanded(toggle(expanded, id, opening));
+    if (opening)
+      requestAnimationFrame(
+        () => void flow.fitView({ nodes: [{ id }], maxZoom: 1, padding: 0.18 }),
+      );
+  }
+  function newFolder() {
+    const cards = plan.nodes.filter((n) => n.data.kind !== "heading" && selected.has(n.id));
+    setSource("");
+    manage({
+      id: crypto.randomUUID(),
+      name: "",
+      cards: cards.map((n) => n.id),
+      position: { x: 0, y: 0 },
+    });
+  }
+  function submitFolder(folder: PlanningFolder) {
+    if (!plan.folders?.some((f) => f.id === folder.id)) {
+      const first = plan.nodes.find((n) => folder.cards.includes(n.id));
+      if (!first) return;
+      folder = { ...folder, position: first.position };
+    }
+    const next = saveFolder(plan, folder);
+    // A removed card can return to the folder's former anchor.
+    if (folder.cards.length) {
+      const grouped = new Set(next.folders?.flatMap((f) => f.cards));
+      const position = placeNote(
+        {
+          ...next,
+          nodes: next.nodes.filter((n) => !grouped.has(n.id)),
+          folders: next.folders?.filter((f) => f.id !== folder.id),
+        },
+        { x: folder.position.x + 120, y: folder.position.y + 80 },
+      );
+      folder = { ...folder, position };
+    }
+    save(saveFolder(plan, folder));
+    setSelected(new Set());
+    setExpanded(new Set());
+    manage(null);
+    if (folder.cards.length)
+      void flow.setCenter(folder.position.x + 120, folder.position.y + 80, { zoom: 1 });
+    else void flow.fitView({ maxZoom: 1 });
+  }
   const [draft, setDraft] = useState<{ id?: string; data: Note["data"] } | null>(null);
   const [source, setSource] = useState("");
   const [focusTag, setFocusTag] = useState(false);
@@ -550,7 +668,11 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
     setSelected(new Set());
     setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, planning: previous } : p)));
   }
-  const { busy: uploading, previewUrls } = usePlanningPaste(projectId, (paths) =>
+  const {
+    busy: uploading,
+    previewUrls,
+    upload,
+  } = usePlanningPaste(projectId, (paths) =>
     add(paths.map((imagePath) => ({ kind: "image", imagePath, text: "", color: palette.Blue }))),
   );
   function add(items: Note["data"][]) {
@@ -695,12 +817,19 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
       onJump={(nodes) => {
         setSource("");
         setSelected(new Set());
-        void flow.fitView({
-          nodes,
-          padding: 0.24,
-          maxZoom: 1.25,
-          duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300,
-        });
+        const ids = new Set(nodes.map((n) => n.id));
+        setExpanded(
+          new Set(plan.folders?.filter((f) => f.cards.some((id) => ids.has(id))).map((f) => f.id)),
+        );
+        requestAnimationFrame(
+          () =>
+            void flow.fitView({
+              nodes,
+              padding: 0.24,
+              maxZoom: 1.25,
+              duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300,
+            }),
+        );
       }}
     />
   );
@@ -728,6 +857,28 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
               <Trash2 size={17} />
             </IconButton>
             {tags}
+            <Button
+              disabled={!plan.nodes.some((n) => n.data.kind !== "heading")}
+              onClick={newFolder}
+            >
+              <FolderPlus size={16} />
+              Folder
+            </Button>
+            <input
+              type="file"
+              hidden
+              multiple
+              accept="image/png,image/jpeg,image/webp"
+              ref={picker}
+              onChange={(e) => {
+                upload.current(Array.from(e.target.files ?? []));
+                e.target.value = "";
+              }}
+            />
+            <Button disabled={uploading} onClick={() => picker.current?.click()}>
+              <ImagePlus size={16} />
+              {uploading ? "Uploading…" : "Upload images"}
+            </Button>
             <Button onClick={() => start("heading")}>
               <Type size={16} />
               Heading
@@ -744,6 +895,14 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
           </div>
         )}
       </header>
+      {folderDraft && isOwner && (
+        <FolderEditor
+          plan={plan}
+          folder={folderDraft}
+          close={() => manage(null)}
+          submit={submitFolder}
+        />
+      )}
       {draft && isOwner && (
         <Modal
           open
@@ -877,7 +1036,19 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
               : null
           }
         >
-          <BoardSurface {...{ plan, selected, setSelected, isOwner, source, save }} />
+          <BoardSurface
+            {...{
+              plan,
+              selected,
+              setSelected,
+              isOwner,
+              source,
+              save,
+              expanded,
+              toggleFolder,
+              manage,
+            }}
+          />
         </Editing.Provider>
         {!plan.nodes.length && (
           <div className="pointer-events-none absolute inset-0 grid place-content-center justify-items-center gap-3 text-center">

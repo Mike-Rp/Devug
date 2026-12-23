@@ -1,7 +1,37 @@
 import { canOpenPlanning } from "../src/lib/project-types.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { connectNotes, removeItems, placeNote } from "../src/lib/planning.ts";
+import {
+  connectNotes,
+  removeItems,
+  placeNote,
+  saveFolder,
+  folderGrid,
+} from "../src/lib/planning.ts";
+test("moving, removing and ungrouping folder cards preserves positions and connections", () => {
+  const original = connectNotes(plan, "a", "b");
+  const first = { id: "f", name: "Ideas", cards: ["a", "b"], position: { x: 0, y: 0 } };
+  const grouped = saveFolder(original, first);
+  const moved = saveFolder(grouped, { ...first, id: "g", cards: ["b", "c"] });
+  assert.deepEqual(
+    moved.folders.map((f) => f.cards),
+    [["a"], ["b", "c"]],
+  );
+  assert.deepEqual(
+    removeItems(moved, new Set(["a"])).folders.map((f) => f.id),
+    ["g"],
+  );
+  const freed = saveFolder(grouped, { ...first, cards: [] });
+  assert.deepEqual(freed.folders, []);
+  assert.equal(freed.nodes, original.nodes);
+  assert.equal(freed.edges, original.edges);
+});
+test("folder grid leaves space for the tallest note before the next row", () => {
+  const cards = ["a", "b", "c", "d"].map((id) => ({ id, data: { kind: "note" } }));
+  const grid = folderGrid(cards, new Map([["b", { measured: { width: 240, height: 358 } }]]));
+  assert.equal(grid.offsets.get("d").y, 60 + 358 + 24);
+  assert.ok(grid.height > grid.offsets.get("d").y);
+});
 import { readAppRoute, safeReturnPath } from "../src/lib/app-route.ts";
 import { loadTs } from "./helpers/load-ts.mjs";
 
@@ -84,6 +114,9 @@ test("project plans survive reload and are read-only for members", async () => {
       f.rpc("apply_devug_changes", [
         JSON.stringify([{ collection: "projects", id: before.id, before, after }]),
       ]);
+    planning.folders = [
+      { id: "folder", name: "References", cards: ["a"], position: { x: 45, y: 60 } },
+    ];
     const updated = { ...alpha, planning };
     await save(alpha, updated);
     const saved = (await f.load()).projects;

@@ -11,13 +11,20 @@ export type Note = {
     color: string;
   };
 };
+export type PlanningFolder = { id: string; name: string; position: Point; cards: string[] };
 export type Plan = {
+  folders?: PlanningFolder[];
   nodes: Note[];
   edges: { id: string; source: string; target: string }[];
 };
 
 export function removeItems(plan: Plan, ids: Set<string>): Plan {
   return {
+    ...(plan.folders && {
+      folders: plan.folders
+        .map((f) => ({ ...f, cards: f.cards.filter((id) => !ids.has(id)) }))
+        .filter((f) => f.cards.length),
+    }),
     nodes: plan.nodes.filter((n) => !ids.has(n.id)),
     edges: plan.edges.filter((e) => !ids.has(e.id) && !ids.has(e.source) && !ids.has(e.target)),
   };
@@ -33,11 +40,40 @@ export function connectNotes(plan: Plan, source: string, target: string): Plan {
   return { ...plan, edges: [...plan.edges, { id: source + ":" + target, source, target }] };
 }
 
+export function saveFolder(plan: Plan, folder: PlanningFolder): Plan {
+  const ids = new Set(folder.cards);
+  const others = (plan.folders ?? [])
+    .filter((f) => f.id !== folder.id)
+    .map((f) => ({ ...f, cards: f.cards.filter((id) => !ids.has(id)) }))
+    .filter((f) => f.cards.length);
+  return { ...plan, folders: folder.cards.length ? [...others, folder] : others };
+}
+
+// The grid is a view. Keep each card's original position for ungrouping.
+export function folderGrid(cards: Note[], layout: CardLayout) {
+  const columns = Math.min(3, Math.max(1, cards.length));
+  const offsets = new Map<string, Point>();
+  let y = 60;
+  for (let i = 0; i < cards.length; i += columns) {
+    const row = cards.slice(i, i + columns);
+    row.forEach((card, j) => offsets.set(card.id, { x: 20 + j * 264, y }));
+    y +=
+      Math.max(
+        ...row.map(
+          (card) => layout.get(card.id)?.measured?.height ?? (card.data.imagePath ? 224 : 92),
+        ),
+      ) + 24;
+  }
+  return { offsets, width: columns * 264 + 16, height: y };
+}
+
 export function placeNote(plan: Plan, center: Point): Point {
   let x = Math.round(center.x - 120);
   const y = Math.round(center.y - 80);
   while (
-    plan.nodes.some((n) => Math.abs(n.position.x - x) < 264 && Math.abs(n.position.y - y) < 180)
+    [...plan.nodes, ...(plan.folders ?? [])].some(
+      (n) => Math.abs(n.position.x - x) < 264 && Math.abs(n.position.y - y) < 180,
+    )
   ) {
     x += 300;
   }
@@ -58,9 +94,9 @@ export function planningImagePath(
         : file.type === "image/webp"
           ? "webp"
           : "";
-  if (!ext) throw new Error("Paste a PNG, JPG or WebP image.");
+  if (!ext) throw new Error("Choose a PNG, JPG or WebP image.");
   if (!file.size || file.size > 5 * 1024 * 1024)
-    throw new Error("Paste a non-empty image up to 5 MB.");
+    throw new Error("Choose a non-empty image up to 5 MB.");
   return [project, user, "planning", id + "." + ext].join("/");
 }
 

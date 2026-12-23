@@ -37,6 +37,7 @@ export async function uploadPlanningImage(
 export function usePlanningPaste(project: string, insert: (paths: string[]) => void) {
   const { isOwner, live, toast } = useStore();
   const [busy, setBusy] = useState(false);
+  const upload = useRef<(files: File[]) => void>(() => {});
   const latest = useRef(insert);
   const previewUrls = useRef<string[]>([]);
   // An upload can finish after the owner has moved or edited other cards.
@@ -64,6 +65,10 @@ export function usePlanningPaste(project: string, insert: (paths: string[]) => v
       const images = clipboardScreenshots(event.clipboardData);
       if (!images.length) return;
       event.preventDefault();
+      upload.current(images);
+    }
+    upload.current = (images) => {
+      if (!images.length || !active) return;
       if (uploading) {
         toast("Wait for the current image to finish, then paste again.", "info");
         return;
@@ -97,7 +102,7 @@ export function usePlanningPaste(project: string, insert: (paths: string[]) => v
           }
         }
       })();
-    }
+    };
     document.addEventListener("paste", paste);
     return () => {
       active = false;
@@ -105,10 +110,18 @@ export function usePlanningPaste(project: string, insert: (paths: string[]) => v
       previews.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [isOwner, live, project, toast]);
-  return { busy, previewUrls };
+  return { busy, previewUrls, upload };
 }
 
-export function PlanningImage({ path, caption }: { path: string; caption: string }) {
+export function PlanningImage({
+  path,
+  caption,
+  thumbnail = false,
+}: {
+  path: string;
+  caption: string;
+  thumbnail?: boolean;
+}) {
   const { live, project } = useStore();
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
@@ -141,6 +154,12 @@ export function PlanningImage({ path, caption }: { path: string; caption: string
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [live, project, path, retry]);
+  if (thumbnail)
+    return url ? (
+      <img src={url} alt="" draggable={false} className="size-full object-cover" />
+    ) : (
+      <span className="text-xs">Image</span>
+    );
   if (failed)
     return (
       <button
