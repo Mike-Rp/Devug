@@ -26,6 +26,7 @@ import {
   Square,
   Triangle,
   Tag,
+  Copy,
   Ellipsis,
   Pencil,
   ArrowUpRight,
@@ -35,6 +36,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { canOpenPlanning } from "../lib/project-types";
+import { copyToClipboard } from "../lib/clipboard";
 import { useStore } from "../store";
 import { PlanningImage, usePlanningPaste, uploadPlanningImage } from "../components/PlanningImage";
 import {
@@ -255,6 +257,25 @@ const Editing = createContext<{
   connect: (id: string) => void;
 } | null>(null);
 
+function CopyNote({ text }: { text: string }) {
+  const { toast } = useStore();
+  return (
+    <button
+      type="button"
+      title="Copy note text"
+      aria-label="Copy note text"
+      className="nodrag nopan rounded-lg p-1.5 text-label2 hover:bg-white/10 hover:text-white"
+      onClick={async (event) => {
+        event.stopPropagation();
+        if (await copyToClipboard(text)) toast("Note copied");
+        else toast("Couldn’t copy the note. Allow clipboard access and try again.", "info");
+      }}
+    >
+      <Copy size={15} />
+    </button>
+  );
+}
+
 function Idea({ id, data, selected }: Pick<NodeProps<Note>, "id" | "data" | "selected">) {
   const editor = useContext(Editing);
   const [open, setOpen] = useState(false);
@@ -285,16 +306,17 @@ function Idea({ id, data, selected }: Pick<NodeProps<Note>, "id" | "data" | "sel
       <Handle type="target" position={Position.Left} style={port} />
       <div className="flex h-10 items-center gap-2">
         <span className="size-2 rounded-full" style={{ background: data.color }} />
-        <span className="font-mono text-[10px] uppercase tracking-widest text-label2">
+        <span className="mr-auto font-mono text-[10px] uppercase tracking-widest text-label2">
           {data.kind}
         </span>
+        {data.kind === "note" && <CopyNote text={data.text} />}
         {editor && !editor.source && (
           <>
             <button
               ref={trigger}
               aria-label={data.kind + " options"}
               aria-expanded={open}
-              className="nodrag nopan -mr-2 ml-auto rounded-lg p-1.5 text-label2 hover:bg-white/10 hover:text-white"
+              className="nodrag nopan -mr-2 rounded-lg p-1.5 text-label2 hover:bg-white/10 hover:text-white"
               onClick={() => setOpen(!open)}
             >
               <Ellipsis size={18} />
