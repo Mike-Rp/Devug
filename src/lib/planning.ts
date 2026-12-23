@@ -40,6 +40,17 @@ export function connectNotes(plan: Plan, source: string, target: string): Plan {
   return { ...plan, edges: [...plan.edges, { id: source + ":" + target, source, target }] };
 }
 
+export function selectedFolderCards(plan: Plan, selected: Set<string>) {
+  return plan.nodes.filter((n) => n.data.kind !== "heading" && selected.has(n.id)).map((n) => n.id);
+}
+
+export function nextFolderName(plan: Plan) {
+  const used = new Set(plan.folders?.map((f) => f.name.trim().toLowerCase()));
+  let number = 1;
+  while (used.has("folder " + number)) number++;
+  return "Folder " + number;
+}
+
 export function saveFolder(plan: Plan, folder: PlanningFolder): Plan {
   const ids = new Set(folder.cards);
   const others = (plan.folders ?? [])

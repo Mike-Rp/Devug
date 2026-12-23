@@ -7,7 +7,23 @@ import {
   placeNote,
   saveFolder,
   folderGrid,
+  selectedFolderCards,
+  nextFolderName,
 } from "../src/lib/planning.ts";
+test("quick grouping uses selected notes and images only and skips existing folder names", () => {
+  const board = {
+    nodes: ["image", "heading", "note", "note"].map((kind, i) => ({
+      id: String(i),
+      data: { kind },
+    })),
+    edges: [],
+    folders: [{ name: "Folder 1" }, { name: "folder 2" }],
+  };
+  assert.deepEqual(selectedFolderCards(board, new Set(["0", "1", "2", "edge"])), ["0", "2"]);
+  assert.deepEqual(selectedFolderCards(board, new Set(["0", "1"])), ["0"]);
+  assert.equal(nextFolderName(board), "Folder 3");
+  assert.equal(nextFolderName(plan), "Folder 1");
+});
 test("moving, removing and ungrouping folder cards preserves positions and connections", () => {
   const original = connectNotes(plan, "a", "b");
   const first = { id: "f", name: "Ideas", cards: ["a", "b"], position: { x: 0, y: 0 } };

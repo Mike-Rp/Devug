@@ -41,7 +41,13 @@ import { canOpenPlanning } from "../lib/project-types";
 import { copyToClipboard } from "../lib/clipboard";
 import { useStore } from "../store";
 import { FolderCard, FolderEditor, type FolderNode } from "../components/PlanningFolder";
-import { folderGrid, saveFolder, type PlanningFolder } from "../lib/planning";
+import {
+  folderGrid,
+  saveFolder,
+  selectedFolderCards,
+  nextFolderName,
+  type PlanningFolder,
+} from "../lib/planning";
 import { PlanningImage, usePlanningPaste, uploadPlanningImage } from "../components/PlanningImage";
 import {
   Button,
@@ -259,6 +265,7 @@ const Editing = createContext<{
   remove: (id: string) => void;
   source: string;
   connect: (id: string) => void;
+  toggleSelection: (id: string) => void;
 } | null>(null);
 
 function CopyNote({ text }: { text: string }) {
@@ -379,7 +386,18 @@ function Idea({ id, data, selected }: Pick<NodeProps<Note>, "id" | "data" | "sel
           <TagBadge tag={data.tag} color={data.color} />
         </div>
       )}
-      {data.imagePath && <PlanningImage path={data.imagePath} caption={data.text} />}
+      {data.imagePath && (
+        <div
+          onClickCapture={(event) => {
+            if (editor && (event.ctrlKey || event.metaKey)) {
+              event.stopPropagation();
+              editor.toggleSelection(id);
+            }
+          }}
+        >
+          <PlanningImage path={data.imagePath} caption={data.text} />
+        </div>
+      )}
       {data.text && (
         <p
           className={
@@ -528,6 +546,7 @@ function BoardSurface({
       nodesDraggable={isOwner}
       nodesConnectable={isOwner && !source}
       elementsSelectable={isOwner}
+      multiSelectionKeyCode={["Control", "Meta"]}
       deleteKeyCode={null}
       onConnect={({ source, target }) => save(connectNotes(plan, source, target))}
       onNodesChange={(changes) => {
@@ -596,12 +615,12 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
       );
   }
   function newFolder() {
-    const cards = plan.nodes.filter((n) => n.data.kind !== "heading" && selected.has(n.id));
+    const cards = selectedFolderCards(plan, selected);
     setSource("");
     manage({
       id: crypto.randomUUID(),
       name: "",
-      cards: cards.map((n) => n.id),
+      cards,
       position: { x: 0, y: 0 },
     });
   }
@@ -771,19 +790,19 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
     setSelected(new Set());
   }
   useEffect(() => {
-    if (!isOwner || !selected.size || draft || source || saving) return;
+    if (!isOwner || !selected.size || draft || folderDraft || source || saving) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (
-        event.key !== "Backspace" ||
         event.defaultPrevented ||
         event.isComposing ||
         event.repeat ||
-        event.ctrlKey ||
-        event.metaKey ||
         event.altKey ||
         event.shiftKey
       )
         return;
+      const modifier = event.ctrlKey || event.metaKey;
+      const group = modifier && event.key.toLowerCase() === "g";
+      if (!group && (modifier || event.key !== "Backspace")) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
       if (target !== document.body && !container.current?.contains(target)) return;
@@ -793,6 +812,14 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
       )
         return;
       event.preventDefault();
+      if (group) {
+        const cards = selectedFolderCards(plan, selected);
+        if (cards.length < 2) return toast("Select at least two notes or images to group.", "info");
+        const name = nextFolderName(plan);
+        submitFolder({ id: crypto.randomUUID(), name, cards, position: { x: 0, y: 0 } });
+        toast("Grouped " + cards.length + " cards in " + name);
+        return;
+      }
       remove(selected);
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1026,6 +1053,7 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
               ? {
                   source,
                   connect,
+                  toggleSelection: (id) => setSelected((old) => toggle(old, id, !old.has(id))),
                   remove: (id) => remove(new Set([id])),
                   edit: (id, tag = false) => {
                     setFocusTag(tag);
@@ -1080,6 +1108,7 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
                 MB).{" "}
               </>
             )}
+            Ctrl-click notes or images, then press <Shortcut keys={["Ctrl", "G"]} /> to group.{" "}
             Choose Connect to... in a card menu or drag from a right dot to a left dot. Select an
             arrow and use the trash button to remove it.
           </>
