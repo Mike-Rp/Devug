@@ -1,7 +1,8 @@
 import AccountMenu from './components/AccountMenu'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
-import { ChevronDown, Folder, KeyRound, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Settings2 } from 'lucide-react'
+import { ArrowDownAZ, ChevronDown, Folder, KeyRound, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, Plus, Search, Settings2, SlidersHorizontal, X } from 'lucide-react'
+import { readPreference, savePreference } from './lib/preferences'
 import { ME, type Project } from './data'
 import { useMedia, useProjectTasks, useStore, type Route } from './store'
 import { Button, Input, Modal, AnchoredMenu, LogoMark, MenuItem, Popover, Shortcut, Wordmark, cx, useAnchor, useOutside } from './ui'
@@ -205,7 +206,9 @@ function WorkspaceSwitcher({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-function ProjectRow({ project: p, onPick }: { project: Project; onPick: () => void }) {
+function ProjectRow({ project: p, onPick, pinned, onPin }: {
+  project: Project; onPick: () => void; pinned: boolean; onPin?: () => void
+}) {
   const s = useStore()
   const active = p.id === s.project && s.route !== 'project'
   const [tooltip, setTooltip] = useState(false)
@@ -223,8 +226,8 @@ function ProjectRow({ project: p, onPick }: { project: Project; onPick: () => vo
   useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => { if (!tooltip) return; const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setTooltip(false) }; window.addEventListener('keydown', escape); return () => window.removeEventListener('keydown', escape) }, [tooltip])
   return <>
-    <motion.div data-project-row={p.id} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 36 }} exit={{ opacity: 0, height: 0 }}
-      className={cx('group/project relative flex min-w-0 items-center gap-2 rounded-[10px] px-[10px] transition-colors', active ? 'bg-white/[0.07]' : 'hover:bg-white/6')}>
+    <div data-project-row={p.id}
+      className={cx('group/project relative flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-[10px] px-[10px] transition-colors', active ? 'bg-white/[0.07]' : 'hover:bg-white/6')}>
       {s.highlightProject === p.id && <motion.span aria-hidden className="pointer-events-none absolute inset-0 rounded-[10px] bg-accent/25" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 2.2, ease: 'easeOut' }} />}
       <button type="button" aria-label={p.name} aria-pressed={active} aria-describedby={tooltip ? tipId : undefined}
         onFocus={() => setTooltip(true)} onBlur={hide}
@@ -235,24 +238,85 @@ function ProjectRow({ project: p, onPick }: { project: Project; onPick: () => vo
           className={cx('block min-w-0 flex-1 truncate text-[14px]', active ? 'font-medium text-label' : 'text-label2')}>{p.name}</span>
       </button>
       <span data-project-right-slot className="relative h-7 w-7 shrink-0">
-        <span aria-label={p.progress + '% done'} className={cx('pointer-events-none absolute inset-0 flex items-center justify-end font-mono text-[11px] text-label2 tabular-nums transition-opacity duration-150', s.isOwner && 'group-hover/project:opacity-0 group-focus-within/project:opacity-0')}>{p.progress}%</span>
-        {s.isOwner && <button ref={menuButton} type="button" aria-label={p.name + ' project menu'} aria-haspopup="menu" aria-expanded={menuOpen} title="Project menu" onClick={() => { hide();setMenuOpen(value=>!value) }}
+        {onPin ? <button type="button" onClick={onPin} aria-pressed={pinned} aria-label={'Pin ' + p.name}
+          title={pinned ? 'Unpin project' : 'Pin to top'}
+          className={cx('flex size-7 items-center justify-center rounded-lg hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-accent', pinned ? 'text-accent' : 'text-label2')}>
+          <Pin className={cx('size-4', pinned && 'fill-current')} />
+        </button> : pinned && <Pin aria-label="Pinned" className={cx('absolute top-1.5 right-1.5 size-3.5 fill-current text-label2', s.isOwner && 'group-hover/project:opacity-0 group-focus-within/project:opacity-0')} />}
+        {!onPin && s.isOwner && <button ref={menuButton} type="button" aria-label={p.name + ' project menu'} aria-haspopup="menu" aria-expanded={menuOpen} title="Project menu" onClick={() => { hide();setMenuOpen(value=>!value) }}
           className="pointer-events-none absolute inset-0 flex items-center justify-end rounded-md text-label2 opacity-0 outline-none transition-opacity duration-150 group-hover/project:pointer-events-auto group-hover/project:opacity-100 group-focus-within/project:pointer-events-auto group-focus-within/project:opacity-100 hover:text-white focus-visible:ring-2 focus-visible:ring-accent"><MoreHorizontal className="h-4 w-4" /></button>}
       </span>
-    </motion.div>
+    </div>
     <AnchoredMenu open={menuOpen} pos={menuPosition} menuRef={menu} role="menu" className="w-[200px]"><MenuItem onClick={()=>{setMenuOpen(false);s.switchProject(p.id);s.openSettings('General');onPick()}}><Settings2 className="h-4 w-4"/>Project settings</MenuItem></AnchoredMenu>
     <AnchoredMenu open={tooltip} pos={pos} menuRef={tip} role="tooltip" id={tipId} className="pointer-events-none w-60 max-w-[calc(100vw-16px)] !p-2.5">
-      <p className="break-words text-xs font-medium">{p.name}</p><p className="mt-1 text-[11px] text-label2">{p.members.length} member{p.members.length === 1 ? '' : 's'} · {p.progress}% done</p>
+      <p className="break-words text-xs font-medium">{p.name}</p><p className="mt-1 text-[11px] text-label2">{p.members.length} member{p.members.length === 1 ? '' : 's'}</p>
     </AnchoredMenu>
   </>
 }
 
+type ProjectOrder = { pins: string[]; alphabetical: boolean }
+
+function readOrder(key: string): ProjectOrder {
+  const saved = readPreference('localStorage', key)
+  if (saved) {
+    try {
+      const order = JSON.parse(saved)
+      if (Array.isArray(order?.pins) && order.pins.every((id: unknown) => typeof id === 'string')) {
+        return { pins: order.pins, alphabetical: order.alphabetical === true }
+      }
+    } catch { /* Use the original order if the saved preference is unreadable. */ }
+  }
+  return { pins: [], alphabetical: false }
+}
+
 function ProjectList({ onPick, onNew }: { onPick: () => void; onNew: () => void }) {
   const s = useStore()
+  const key = 'devug.project-order:' + ME + ':' + s.workspace.id
+  const [order, setOrder] = useState(() => readOrder(key))
+  const [editing, setEditing] = useState(false)
+  const [query, setQuery] = useState('')
+  const trigger = useRef<HTMLButtonElement>(null)
+  const change = (next: ProjectOrder) => {
+    setOrder(next)
+    savePreference('localStorage', key, JSON.stringify(next))
+  }
+  const close = () => { setEditing(false); setQuery('') }
+  const pins = new Set(order.pins)
+  const search = query.trim().toLowerCase()
+  const projects = s.workspaceProjects
+    .filter(p => !search || (p.name + ' ' + p.prefix).toLowerCase().includes(search))
+    .sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id))
+      || (order.alphabetical ? a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) : 0))
+  const togglePin = (id: string) => change({ ...order, pins: pins.has(id) ? order.pins.filter(p => p !== id) : [...order.pins, id] })
   return <>
-    <AnimatePresence initial={false}>{s.workspaceProjects.map(project => <ProjectRow key={project.id} project={project} onPick={onPick} />)}</AnimatePresence>
-    {s.workspaceProjects.length === 0 && <div className="px-[10px] py-1.5 text-[13px] text-label3">No projects yet</div>}
-    {s.isOwner && <button type="button" onClick={onNew} className="press mt-1 flex h-9 w-full items-center gap-3 rounded-[10px] px-[10px] text-left text-[14px] text-label2 hover:bg-white/6 hover:text-label"><Plus className="h-4 w-4 shrink-0" /> New project</button>}
+    <div className="mb-1 flex shrink-0 items-center justify-between pr-1 pl-[10px]">
+      <span className="text-[12px] font-medium tracking-wide text-label3 uppercase">Projects</span>
+      {!!s.workspaceProjects.length && <button type="button" ref={trigger} aria-expanded={editing} aria-label="Organize projects"
+        title={editing ? 'Close organizer' : 'Organize projects'} onClick={() => editing ? close() : setEditing(true)}
+        className="grid size-7 place-items-center rounded-lg text-label2 hover:bg-white/8 hover:text-label focus-visible:ring-2 focus-visible:ring-accent">
+        {editing ? <X className="size-4" /> : <SlidersHorizontal className="size-4" />}
+      </button>}
+    </div>
+    {editing && <div className="mb-1 flex items-center gap-1">
+      <label className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg bg-white/6 px-2 focus-within:ring-1 focus-within:ring-accent">
+        <Search className="size-3.5 shrink-0 text-label2" />
+        <input type="search" autoFocus aria-label="Search projects" placeholder="Search projects" value={query}
+          onChange={e => setQuery(e.target.value)} onKeyDown={e => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); trigger.current?.focus() }
+          }} className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
+      </label>
+      <button type="button" title={order.alphabetical ? 'Restore original order' : 'Sort A–Z'} aria-label="Sort projects A–Z" aria-pressed={order.alphabetical}
+        onClick={() => change({ ...order, alphabetical: !order.alphabetical })}
+        className={cx('grid size-8 place-items-center rounded-lg focus-visible:ring-2 focus-visible:ring-accent', order.alphabetical ? 'bg-accent/15 text-accent' : 'text-label2 hover:bg-white/8')}>
+        <ArrowDownAZ className="size-4" />
+      </button>
+    </div>}
+    <div className="thin-scroll flex min-h-9 flex-col gap-0.5 overflow-y-auto">
+      {projects.map(project => <ProjectRow key={project.id} project={project} pinned={pins.has(project.id)}
+        onPin={editing ? () => togglePin(project.id) : undefined} onPick={() => { close(); onPick() }} />)}
+      {!projects.length && <div className="px-[10px] py-1.5 text-[13px] text-label3">{search ? 'No matching projects' : 'No projects yet'}</div>}
+    </div>
+    {s.isOwner && <button type="button" onClick={() => { close(); onNew() }} className="press mt-1 flex h-9 w-full shrink-0 items-center gap-3 rounded-[10px] px-[10px] text-left text-[14px] text-label2 hover:bg-white/6 hover:text-label"><Plus className="h-4 w-4 shrink-0" /> New project</button>}
   </>
 }
 
@@ -348,19 +412,17 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
       <div className={cx('mt-6 min-h-0 flex-1', expanded && 'thin-scroll overflow-y-auto')}>
         <AnimatePresence initial={false} mode="wait">
         {expanded ? (
-          <motion.div key="project-list" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.2, duration: 0.15 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
-            <Reveal className="mb-1.5 h-5 px-[10px]"><span className="text-[12px] font-medium tracking-wide text-label3 uppercase">Projects</span></Reveal>
-            <motion.div className="flex flex-col gap-0.5" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.18, duration: 0.18 } }}>
-              <ProjectList onPick={() => onNavigate?.()} onNew={() => setNewProject(true)} />
+          <motion.div key="project-list" className="h-full" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.2, duration: 0.15 } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
+            <motion.div className="flex h-full flex-col gap-0.5" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.18, duration: 0.18 } }}>
+              <ProjectList key={ME + ':' + s.workspace.id} onPick={() => onNavigate?.()} onNew={() => setNewProject(true)} />
             </motion.div>
           </motion.div>
         ) : (
           <motion.div key="project-icons" className="flex flex-col gap-1" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
             <div className="relative">
             <Row expanded={false} label="Projects" icon={<Folder className="h-5 w-5" />} onClick={() => setProjOpen((o) => !o)} active={false} />
-            <Popover open={projOpen} onClose={() => setProjOpen(false)} align="side-start" className="w-60">
-              <div className="px-[10px] pt-1.5 pb-1 text-[12px] font-medium tracking-wide text-label3 uppercase">Projects</div>
-              <ProjectList onPick={() => setProjOpen(false)} onNew={() => { setProjOpen(false); setNewProject(true) }} />
+            <Popover open={projOpen} onClose={() => setProjOpen(false)} align="side-start" className="flex max-h-[40dvh] w-60 flex-col">
+              <ProjectList key={ME + ':' + s.workspace.id} onPick={() => setProjOpen(false)} onNew={() => { setProjOpen(false); setNewProject(true) }} />
             </Popover>
             </div>
 
