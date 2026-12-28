@@ -1,4 +1,5 @@
 import { authRedirectUrl } from '../lib/auth-return'
+import { AuthLegalLinks } from '../components/LegalLinks'
 import { useId, useState, type FormEvent } from 'react'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { useDatabase } from '../database'
@@ -119,8 +120,8 @@ export default function DatabaseAuth({ register = false, inviteCode, inviteKind 
           <span className="text-[13px] text-label2">Have an invite code?</span>
           <InviteCTA invite onClick={() => go('join')} />
         </Item>
-        <Item><p className="mt-6 text-[12px] leading-relaxed text-label3">By signing in you agree to the <button className="underline underline-offset-2 hover:text-label2">Terms</button> and <button className="underline underline-offset-2 hover:text-label2">Privacy Policy</button>.</p></Item>
       </>}
+      {!reset && !recovery && <Item><AuthLegalLinks /></Item>}
       {register && !recovery && <Item className="mt-8 border-t border-white/[0.08] pt-6"><button className="text-[13px] text-label2 hover:text-label" onClick={() => go('login')}>Already have an account? Sign in</button></Item>}
     </AuthFrame>
   )

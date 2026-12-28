@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { CreatorCredit, legalLinks } from '../components/LegalLinks'
 import { ReactLenis } from 'lenis/react'
 import 'lenis/dist/lenis.css'
 import { AnimatePresence, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'motion/react'
@@ -14,7 +15,7 @@ import { HeroChip, usePointerParallax } from './landing/chip'
 import DecryptedText from '../components/DecryptedText'
 import TargetCursor from '../components/TargetCursor'
 import { useLandingScroll } from './landing/scroll'
-import { Band, Brackets, EASE_OUT, GithubCTA, GlyphField, InviteCTA, MONO_LABEL, RAIL, Scaled, Serif, StatusCaption, Tag, useCountUp, usePlay, useWidth } from './landing/parts'
+import { Band, Brackets, EASE_OUT, GithubCTA, GlyphField, InviteCTA, MONO_LABEL, RAIL, Scaled, Serif, Tag, useCountUp, usePlay, useWidth } from './landing/parts'
 
 const H2 = 'font-display text-[32px] leading-[1.04] font-semibold tracking-[-0.03em] text-balance md:text-[44px]'
 
@@ -540,10 +541,10 @@ function Faq() {
 function Footer() {
   const { go } = useStore()
   const scrollTo = useLandingScroll()
-  const cols: [string, [string, () => void][]][] = [
+  const cols: [string, [string, string | (() => void)][]][] = [
     ['Product', [['Board', () => go('login')], ['Bugs', () => go('login')], ['Changelog', () => go('login')], ['Prompt Vault', () => go('login')]]],
     ['Resources', [['How it works', () => scrollTo(document.getElementById('how'), -56)], ['Integrations', () => scrollTo(document.getElementById('integrations'), -56)], ['FAQ', () => scrollTo(document.getElementById('faq'), -56)], ['Join with code', () => go('join')]]],
-    ['Legal', [['Privacy', () => {}], ['Terms', () => {}], ['Security', () => {}]]],
+    ['Legal', legalLinks.map(({ label, path }) => [label, path])],
   ]
   return (
     <>
@@ -560,18 +561,24 @@ function Footer() {
         <div className="grid gap-10 px-6 pt-12 md:grid-cols-[1.4fr_repeat(3,1fr)] md:px-10">
           <div>
             <div className="flex items-center gap-2.5"><DrawnMark size={26} /><span className="text-[16px] font-semibold">Devug</span></div>
-            <p className="mt-4 max-w-[280px] text-[13px] leading-relaxed text-label2">A private workspace for small dev teams. Made by a small remote team.</p>
-            <div className="mt-6"><StatusCaption>All systems normal · Build a3f91c2</StatusCaption></div>
+            <p className="mt-4 max-w-[280px] text-[13px] leading-relaxed text-label2">A private workspace for small dev teams.</p>
+            <div className="mt-2"><CreatorCredit /></div>
           </div>
           {cols.map(([h, links]) => (
             <div key={h}>
               <div className={cx('mb-4 text-label3', MONO_LABEL, 'text-[10px]')}>{h}</div>
-              <ul className="space-y-2.5">{links.map(([l, fn]) => <li key={l}><button onClick={fn} className="text-[14px] text-label2 hover:text-label">{l}</button></li>)}</ul>
+              <ul className="space-y-2.5">
+                {links.map(([label, action]) => (
+                  <li key={label} className="text-[14px] text-label2 hover:text-label">
+                    {typeof action === 'string' ? <a href={action}>{label}</a> : <button onClick={action}>{label}</button>}
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
         </div>
         <div className={cx('mt-12 flex items-center justify-between border-t px-6 py-4 text-label3 md:px-10', RAIL, MONO_LABEL, 'text-[10px]')}>
-          <span>© 2025 Devug</span><span className="hidden sm:inline">Designed for teams of 2–10</span>
+          <span>© {new Date().getFullYear()} Devug</span><span className="hidden sm:inline">Designed for teams of 2–10</span>
         </div>
         <div className="relative h-[17vw] max-h-[230px] min-h-[80px] overflow-hidden" aria-hidden>
           <div className="absolute -bottom-[0.22em] left-1/2 -translate-x-1/2 font-display text-[min(27vw,370px)] leading-none font-semibold tracking-[-0.06em] whitespace-nowrap text-[#17171a]">

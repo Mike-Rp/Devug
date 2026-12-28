@@ -9,6 +9,8 @@ import { CheckinModal, CommandPalette, NewPromptModal, NewTaskModal } from './ov
 import { PromptDetailModal, TaskDetailModal, TaskPage } from './details'
 import { Toasts } from './ui'
 import Landing from './screens/Landing'
+import LegalPage from './screens/Legal'
+import { legalLinks } from './components/LegalLinks'
 import { Login } from './screens/Auth'
 import Dashboard from './screens/Dashboard'
 import Board from './screens/Board'
@@ -81,6 +83,10 @@ function AccountWorkspace() {
 }
 
 export default function App() {
+  // Public documents also need to open when the workspace or auth service is unavailable.
+  const path = window.location.pathname.replace(/\/$/, '')
+  const legal = legalLinks.find(link => link.path === path)
+  if (legal) return <LegalPage current={legal} />
   if (new URLSearchParams(window.location.search).get('preview') === 'dashboard') return <DashboardPreview />
   return (
     <MotionConfig reducedMotion="user">

@@ -1,7 +1,7 @@
 import React, { useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MotionConfig } from 'motion/react'
-import { Router } from '../../src/App'
+import App, { Router } from '../../src/App'
 import { PreviewDatabaseProvider } from '../../src/database'
 import { StoreProvider, useStore } from '../../src/store'
 import AppErrorBoundary from '../../src/components/AppErrorBoundary'
@@ -41,6 +41,11 @@ export function simulateFailure() {
 
 export function navigateAway() {
   root.render(<AppErrorBoundary resetKey="home"><h1>Recovered</h1></AppErrorBoundary>)
+}
+
+export function visitPublicPage(path) {
+  window.history.replaceState(null, '', path)
+  root.render(<App key={path} />)
 }
 
 export function unmount() { root.unmount() }

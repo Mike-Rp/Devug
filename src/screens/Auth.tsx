@@ -1,4 +1,5 @@
 import CodeSlots from '../components/CodeSlots'
+import { AuthLegalLinks } from '../components/LegalLinks'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion, type Variants } from 'motion/react'
 import { ArrowLeft, ArrowRight, CircleCheck, Clock, Eye, EyeOff, Loader2, Lock, TriangleAlert } from 'lucide-react'
@@ -265,7 +266,7 @@ export function Login() {
         <span className="text-[13px] text-label2">Have an invite code?</span>
         <InviteCTA />
       </Item>
-      <Item><p className="mt-6 text-[12px] leading-relaxed text-label3">By signing in you agree to the <button className="underline underline-offset-2 hover:text-label2">Terms</button> and <button className="underline underline-offset-2 hover:text-label2">Privacy Policy</button>.</p></Item>
+      <Item><AuthLegalLinks /></Item>
     </AuthFrame>
   )
 }

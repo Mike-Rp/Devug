@@ -139,6 +139,22 @@ try {
   app.navigateAway()
   await wait('page recovery on navigation', () => find('h1')?.textContent === 'Recovered')
   console.log('ok - navigation recovers a failed page')
+
+  app.visitPublicPage('/')
+  const credit = await wait('footer credit', () => find('[data-landing-page] a[href="https://github.com/Mike-Rp"]'))
+  assert.match(credit.textContent, /Mikhail Respicio/)
+  const pages = [['/privacy', 'Privacy Policy'], ['/terms', 'Terms of Use'], ['/security', 'Security']]
+  for (const [path] of pages) assert.ok(find('[data-landing-page] a[href="' + path + '"]'))
+  app.visitPublicPage('/login')
+  await wait('public sign-in links', () => find('a[href="/terms"]') && find('a[href="/privacy"]'))
+  for (const [path, title] of pages) {
+    app.visitPublicPage(path)
+    await wait(title, () => find('article h1')?.textContent === title && document.title === title + ' · Devug')
+    assert.equal(find('nav[aria-label="Legal"] [aria-current="page"]').pathname, path)
+    assert.ok(find('a[href="/"]'))
+  }
+  assert.ok(find('a[href="https://github.com/Mike-Rp/Devug/security/policy"]'))
+  console.log('ok - public legal pages and creator links')
 } finally {
   app?.unmount()
   window.close()
