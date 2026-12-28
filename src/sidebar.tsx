@@ -1,6 +1,6 @@
 import AccountMenu from './components/AccountMenu'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { ChevronDown, Folder, KeyRound, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Settings2 } from 'lucide-react'
 import { ME, type Project } from './data'
 import { useMedia, useProjectTasks, useStore, type Route } from './store'
@@ -223,7 +223,7 @@ function ProjectRow({ project: p, onPick }: { project: Project; onPick: () => vo
   useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => { if (!tooltip) return; const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setTooltip(false) }; window.addEventListener('keydown', escape); return () => window.removeEventListener('keydown', escape) }, [tooltip])
   return <>
-    <motion.div data-project-row={p.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 36 }} exit={{ opacity: 0, height: 0 }}
+    <motion.div data-project-row={p.id} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 36 }} exit={{ opacity: 0, height: 0 }}
       className={cx('group/project relative flex min-w-0 items-center gap-2 rounded-[10px] px-[10px] transition-colors', active ? 'bg-white/[0.07]' : 'hover:bg-white/6')}>
       {s.highlightProject === p.id && <motion.span aria-hidden className="pointer-events-none absolute inset-0 rounded-[10px] bg-accent/25" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 2.2, ease: 'easeOut' }} />}
       <button type="button" aria-label={p.name} aria-pressed={active} aria-describedby={tooltip ? tipId : undefined}
@@ -258,8 +258,26 @@ function ProjectList({ onPick, onNew }: { onPick: () => void; onNew: () => void 
 
 /* ---------------- Body (shared by rail, overlay and mobile sheet) ---------------- */
 
+// Animate the gap with the row so the project list follows in normal document flow.
+function NavigationSlot({ children, first, reduce }: { children: ReactNode; first: boolean; reduce: boolean }) {
+  const present = useIsPresent()
+  return (
+    <motion.div
+      inert={!present}
+      initial={{ height: 0, opacity: 0, overflow: 'hidden' }}
+      animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
+      exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
+      transition={{ duration: reduce ? 0 : 0.2, ease: [0.25, 0.1, 0.25, 1],
+        opacity: { duration: reduce ? 0 : 0.1, delay: present && !reduce ? 0.08 : 0 } }}
+    >
+      <div className={first ? undefined : 'pt-1'}>{children}</div>
+    </motion.div>
+  )
+}
+
 export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: { expanded: boolean; onNavigate?: () => void; touch?: boolean; onToggle?: () => void }) {
   const s = useStore()
+  const reduceMotion = useMedia('(prefers-reduced-motion: reduce)')
   const badges = useBadges()
   const [projOpen, setProjOpen] = useState(false)
   const [newProject, setNewProject] = useState(false)
@@ -313,13 +331,17 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
       </div>
 
       {/* Nav */}
-      <nav className="flex shrink-0 flex-col gap-1">
-        {projectNavigation(s.currentProject?.project_type, canOpenPlanning(s.currentProject, s.isOwner)).map((n) => (
-          <Row key={n.route} touch={touch} expanded={expanded} label={n.label} active={s.route === n.route} shortcut={KEY_FOR[n.route]}
-            icon={<n.icon className={cx('h-5 w-5', s.route === n.route ? 'text-accent' : '')} />}
-            badge={noProjects ? null : badgeFor(n.route)} dot={noProjects ? null : dotFor(n.route)} onClick={() => nav(n.route)}
-            disabled={noProjects} />
-        ))}
+      <nav className="shrink-0">
+        <AnimatePresence initial={false}>
+          {projectNavigation(s.currentProject?.project_type, canOpenPlanning(s.currentProject, s.isOwner)).map((n, index) => (
+            <NavigationSlot key={n.route} first={index === 0} reduce={reduceMotion}>
+              <Row touch={touch} expanded={expanded} label={n.label} active={s.route === n.route} shortcut={KEY_FOR[n.route]}
+                icon={<n.icon className={cx('h-5 w-5', s.route === n.route ? 'text-accent' : '')} />}
+                badge={noProjects ? null : badgeFor(n.route)} dot={noProjects ? null : dotFor(n.route)} onClick={() => nav(n.route)}
+                disabled={noProjects} />
+            </NavigationSlot>
+          ))}
+        </AnimatePresence>
       </nav>
 
       {/* Projects */}
