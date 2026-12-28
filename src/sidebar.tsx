@@ -142,27 +142,12 @@ function workspaceInitials(name: string) {
   return name.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase()
 }
 
-function WorkspaceSwitcher({ onNavigate }: { onNavigate?: () => void }) {
+function WorkspaceSwitcher({ onNavigate, onAdd }: { onNavigate?: () => void; onAdd: () => void }) {
   const s = useStore()
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null)
   const close = useCallback(() => setOpen(false), [])
   const pos = useAnchor(open, trigger, 124 + s.workspaces.length * 44, 216)
-  const [adding, setAdding] = useState(false)
-  const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function submit() {
-    if (busy || !name.trim()) return
-    setBusy(true)
-    try {
-      await s.createWorkspace(name)
-      setAdding(false)
-      onNavigate?.()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the workspace. Try again.')
-    } finally { setBusy(false) }
-  }
   useOutside(open, [trigger, menu], close)
   useEffect(() => { if (!open) return; const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { close(); trigger.current?.focus() } }; window.addEventListener('keydown', escape); return () => window.removeEventListener('keydown', escape) }, [open, close])
   return (
@@ -184,25 +169,11 @@ function WorkspaceSwitcher({ onNavigate }: { onNavigate?: () => void }) {
           </MenuItem>)}
         </div>
         <div className="mx-2.5 my-1 h-px bg-sep" />
-        {s.isOwner && <MenuItem onClick={() => { close(); setError(''); setName(''); setAdding(true) }}>
+        {s.isOwner && <MenuItem onClick={() => { close(); onAdd() }}>
           <Plus className="h-4 w-4 text-label2" /> Add workspace
         </MenuItem>}
         <MenuItem onClick={() => { setOpen(false); onNavigate?.(); s.openJoinModal() }}><KeyRound className="h-4 w-4 text-label2" /> Join with invite code</MenuItem>
       </AnchoredMenu>
-      {s.isOwner && <Modal open={adding} onClose={() => { if (!busy) setAdding(false) }} title="Add workspace" width={420}>
-        <form className="space-y-4 p-5" onSubmit={event => { event.preventDefault(); void submit() }}>
-          <label className="block text-[13px] text-label2">Workspace name
-            <Input autoFocus aria-label="Workspace name" className="mt-2" placeholder="Design team" maxLength={60}
-              disabled={busy} value={name} onChange={event => { setName(event.target.value); setError('') }} />
-          </label>
-          <p className="text-[13px] text-label2">New workspaces start empty. Invite people to individual projects.</p>
-          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <Button type="button" disabled={busy} onClick={() => setAdding(false)}>Cancel</Button>
-            <Button variant="primary" type="submit" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create workspace'}</Button>
-          </div>
-        </form>
-      </Modal>}
     </div>
   )
 }
@@ -439,6 +410,22 @@ function NavigationSlot({ children, first, reduce }: { children: ReactNode; firs
 export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: { expanded: boolean; onNavigate?: () => void; touch?: boolean; onToggle?: () => void }) {
   const s = useStore()
   const reduceMotion = useMedia('(prefers-reduced-motion: reduce)')
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit() {
+    if (busy || !name.trim()) return
+    setBusy(true)
+    try {
+      await s.createWorkspace(name)
+      setAdding(false)
+      onNavigate?.()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the workspace. Try again.')
+    } finally { setBusy(false) }
+  }
+  const openWorkspace = () => { setError(''); setName(''); setAdding(true) }
   const badges = useBadges()
   const [projOpen, setProjOpen] = useState(false)
   const [newProject, setNewProject] = useState(false)
@@ -485,7 +472,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
           {expanded && (
             <motion.div key="ws" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1, transition: { height: { type: 'spring', bounce: 0, duration: 0.25 }, opacity: { delay: 0.18, duration: 0.18 } } }}
               exit={{ height: 0, opacity: 0, transition: { opacity: { duration: 0.08 }, height: { delay: 0.06, duration: 0.2 } } }}>
-              <WorkspaceSwitcher onNavigate={onNavigate} />
+              <WorkspaceSwitcher onNavigate={onNavigate} onAdd={openWorkspace} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -532,10 +519,26 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
 
       {/* Bottom */}
       <div className="flex shrink-0 flex-col gap-2">
-        <Row touch={touch} expanded={expanded} label="Join with code" icon={<KeyRound className="h-5 w-5" />} onClick={() => s.openJoinModal()} />
+        {s.isOwner
+          ? <Row touch={touch} expanded={expanded} label="Add workspace" icon={<Plus className="h-5 w-5" />} onClick={openWorkspace} />
+          : <Row touch={touch} expanded={expanded} label="Join with code" icon={<KeyRound className="h-5 w-5" />} onClick={s.openJoinModal} />}
         {!touch && <AccountMenu expanded={expanded} onNavigate={onNavigate} />}
       </div>
 
+      {s.isOwner && <Modal open={adding} onClose={() => { if (!busy) setAdding(false) }} title="Add workspace" width={420}>
+        <form className="space-y-4 p-5" onSubmit={event => { event.preventDefault(); void submit() }}>
+          <label className="block text-[13px] text-label2">Workspace name
+            <Input autoFocus aria-label="Workspace name" className="mt-2" placeholder="Design team" maxLength={60}
+              disabled={busy} value={name} onChange={event => { setName(event.target.value); setError('') }} />
+          </label>
+          <p className="text-[13px] text-label2">New workspaces start empty. Invite people to individual projects.</p>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" disabled={busy} onClick={() => setAdding(false)}>Cancel</Button>
+            <Button variant="primary" type="submit" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create workspace'}</Button>
+          </div>
+        </form>
+      </Modal>}
       <CreateProjectModal open={newProject} onClose={() => setNewProject(false)} />
     </div>
   )
