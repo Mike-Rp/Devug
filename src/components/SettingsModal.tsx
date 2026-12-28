@@ -112,6 +112,34 @@ function NotificationSection({ member }: { member: Member }) {
   </form>
 }
 
+const pendingHook = 'devug.github.authorize'
+function GitHubAutomation({ project, repo }: {project:string; repo:string}) {
+  const [privateRepo,setPrivateRepo] = useState(false)
+  const [error,setError] = useState('')
+  async function authorize() {
+    if (!supabase) return
+    try {
+      captureAuthDestination(window.location.href)
+      sessionStorage.setItem(pendingHook, JSON.stringify({project,repo}))
+      const result = await supabase.auth.signInWithOAuth({provider:'github',options:{
+        scopes: privateRepo ? 'repo admin:repo_hook' : 'public_repo admin:repo_hook',
+        redirectTo: authRedirectUrl(),
+      }})
+      if (result.error) throw result.error
+    } catch {
+      sessionStorage.removeItem(pendingHook)
+      setError('GitHub authorization failed. Please try again.')
+    }
+  }
+  return <section className="space-y-3 rounded-xl border border-white/10 p-4 text-sm">
+    <h3 className="font-medium">GitHub automation</h3>
+    <p className="text-label2">Authorize repository hooks for {repo}. On the default branch, mention a task ID to link it or start a line with “Fixes” and the ID to complete it. Daily updates run at 12:01 AM Philippine time.</p>
+    <label className="flex items-center gap-2"><input type="checkbox" checked={privateRepo} onChange={e=>setPrivateRepo(e.target.checked)}/>Include private repositories</label>
+    <Button type="button" onClick={()=>void authorize()}>Authorize GitHub sync</Button>
+    {error&&<p role="alert" className="text-danger">{error}</p>}
+  </section>
+}
+
 function GeneralSection() {
   const s = useStore(), database = useDatabase(), p = s.currentProject!
   const [name, setName] = useState(p.name), [color, setColor] = useState(p.color), [busy, setBusy] = useState(false), [error, setError] = useState('')
@@ -119,8 +147,9 @@ function GeneralSection() {
   const normalizedRepo = !repo || repo === 'none' ? '' : normalizeGitHubRepository(repo)
   const validUrl = !liveUrl.trim() || !!safeLiveUrl(liveUrl.trim())
   const dirty = name !== p.name || color !== p.color || projectType !== projectTypeSetting(p.project_type) || (normalizedRepo ?? repo) !== p.repo || liveUrl !== (p.live_url ?? '')
-  return <form className="flex min-h-full flex-col gap-6" onSubmit={event => { event.preventDefault(); if (name.trim().length < 2 || busy || normalizedRepo === null || !validUrl || !projectType) return; setBusy(true); const next = s.projects.map(item => item.id === p.id ? { ...item, name: name.trim(), color, project_type: projectType, repo: normalizedRepo, live_url: liveUrl.trim() ? safeLiveUrl(liveUrl.trim())! : '' } : item); void (async () => { try { if (s.live) { database.writer?.update({ ...s.document, projects: next }); await database.writer?.flush() } s.setProjects(next); s.toast('Project saved'); if (s.live && normalizedRepo && normalizedRepo !== p.repo) { try { const result = await invokeFlow(p.id, 'configure', database.session?.provider_token); if (result.message) s.toast(result.message, 'info') } catch { s.toast('Open Flow to finish connecting GitHub sync.', 'info') } } } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save project.') } finally { setBusy(false) } })() }}>
+  return <form className="flex min-h-full flex-col gap-6" onSubmit={event => { event.preventDefault(); if (name.trim().length < 2 || busy || normalizedRepo === null || !validUrl || !projectType) return; setBusy(true); const next = s.projects.map(item => item.id === p.id ? { ...item, name: name.trim(), color, project_type: projectType, repo: normalizedRepo, live_url: liveUrl.trim() ? safeLiveUrl(liveUrl.trim())! : '' } : item); void (async () => { try { if (s.live) { database.writer?.update({ ...s.document, projects: next }); await database.writer?.flush() } s.setProjects(next); s.toast('Project saved'); if (s.live && normalizedRepo && normalizedRepo !== p.repo) { try { const result = await invokeFlow(p.id, 'configure', database.session?.provider_token); if (result.message) s.toast(result.message, 'info') } catch { s.toast('Authorize GitHub sync in project settings.', 'info') } } } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save project.') } finally { setBusy(false) } })() }}>
     <h2 className="text-xl font-semibold">General</h2><Field label="Project name"><Input value={name} aria-label="Project name" onChange={event => setName(event.target.value)} minLength={2} required /></Field><ProjectColorPicker value={color} onChange={setColor} projectName={name} disabled={busy} /><Field label="Task prefix"><Input value={p.prefix} readOnly /></Field><Field label="Project type"><Select label="Project type" value={projectType} onChange={setProjectType} options={PROJECT_TYPES.map(item => item.value)} render={value => PROJECT_TYPES.find(item => item.value === value)?.title ?? 'Choose project type'} /></Field><GitHubRepoField value={repo} onChange={setRepo} /><Field label="Production URL (optional)"><Input value={liveUrl} aria-label="Production URL" placeholder="https://your-site.com" onChange={event => setLiveUrl(event.target.value)} />{!validUrl && <p role="alert" className="mt-2 text-xs text-danger">Enter a public HTTPS URL.</p>}</Field>
+    {s.isOwner && s.live && !dirty && p.repo && <GitHubAutomation project={p.id} repo={p.repo} />}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}<ProjectDangerZone project={p} /><div className="flex-1" /><SaveFooter dirty={dirty} busy={busy} onCancel={() => { setName(p.name); setColor(p.color); setProjectType(projectTypeSetting(p.project_type)); setRepo(p.repo); setLiveUrl(p.live_url ?? ''); setError('') }}><Button variant="primary" type="submit" disabled={busy || !projectType}>{busy ? 'Saving…' : 'Save'}</Button></SaveFooter>
   </form>
 }
@@ -128,6 +157,20 @@ function GeneralSection() {
 export default function SettingsModal() {
   const s = useStore(), mobile = useIsMobile()
   const [drill, setDrill] = useState(false)
+  const token = useDatabase().session?.provider_token
+  useEffect(()=>{
+    if (!s.live || !s.isOwner || !token) return
+    const raw = sessionStorage.getItem(pendingHook)
+    if (!raw) return
+    sessionStorage.removeItem(pendingHook)
+    let target
+    try { target = JSON.parse(raw) } catch { return }
+    if (!s.projects.some(p=>p.id===target?.project && p.repo===target.repo)) return
+    void invokeFlow(target.project,'configure',token).then(result=>{
+      if(result.webhook_ready) s.toast('GitHub sync enabled')
+      else s.toast(result.message || 'Check repository hook permissions and try again.', 'warn')
+    }).catch(()=>s.toast('Could not connect GitHub. Check repository access and try again.', 'warn'))
+  },[s.live,s.isOwner,s.projects,s.toast,token])
   const panel = useRef<HTMLDivElement>(null)
   const open = Boolean(s.settingsSection), close = useCallback(() => s.setSettingsSection(null), [s.setSettingsSection])
   useEffect(() => {

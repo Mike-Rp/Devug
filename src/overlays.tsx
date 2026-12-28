@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowUp, BookMarked, Bug, CornerDownLeft, Lock, MessageSquareText, Plus, Search, SquareKanban, UserPlus, Users, Sparkles, ArrowDown } from 'lucide-react';
 import { ME, MEMBERS, PRIORITIES, type Priority, type Prompt, type Status, type TaskType } from './data';
-import { useIsMobile, useStore, type Route } from './store'
+import { localDateKey, useIsMobile, useStore, type Route } from './store'
 import { canOpenPlanning } from './lib/project-types'
 import { projectNavigation } from './navigation'
 import { UpdateLabel } from './screens/Checkins'
@@ -167,7 +167,7 @@ export function CheckinModal() {
   const submit = () => {
     if (!throttle()) return
     const now = new Date()
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const date = localDateKey(now)
     setCheckins((c) => [{ id: `k${Date.now()}`, project, member: ME, done: done.trim(), doing: workingOn, blocked: blocked.trim(), when: now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), day: 'Today', date }, ...c.filter((x) => !(x.member === ME && x.project===project && (x.date ? x.date === date : x.day === 'Today')))])
     setCheckinOpen(false)
     toast('Update posted')

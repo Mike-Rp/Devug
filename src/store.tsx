@@ -33,7 +33,8 @@ export const VIEWERS: { id: Viewer; member: string; label: string; detail: strin
 ]
 
 export const TODAY_LABEL = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-export const localDateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+const checkinCalendar = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'})
+export const localDateKey = (date = new Date()) => checkinCalendar.format(date)
 
 export interface Toast { id: number; text: string; tone: 'success' | 'warn' | 'info'; action?: { label:string; run:()=>void|Promise<void> } }
 
@@ -155,13 +156,18 @@ function useStoreValue(preview = false) {
 
   const tasks = useMemo(() => allTasks.filter((t) => canAccess(t.project)), [allTasks, canAccess])
   const prompts = useMemo(() => allPrompts.filter((p) => p.author === ME || (p.visibility === 'Project' && canAccess(p.project))), [allPrompts, canAccess])
+  const [today, setToday] = useState(() => localDateKey())
+  useEffect(() => {
+    const tick = () => setToday(localDateKey())
+    const timer = setInterval(tick, 30000)
+    window.addEventListener('focus', tick)
+    return () => {clearInterval(timer); window.removeEventListener('focus', tick)}
+  }, [])
   const checkins = useMemo(() => {
-    const today = localDateKey()
-    const yesterdayDate = new Date(); yesterdayDate.setDate(yesterdayDate.getDate() - 1)
-    const yesterday = localDateKey(yesterdayDate)
+    const yesterday = localDateKey(new Date(Date.parse(today+'T00:00:00+08:00')-86400000))
     return allCheckins.filter((c) => (!c.project || c.project===project) && team.some((m) => m.id === c.member) && (!c.date || c.date === today || c.date === yesterday))
       .map((c) => c.date ? { ...c, day: c.date === today ? 'Today' as const : 'Yesterday' as const } : c)
-  }, [allCheckins, team,project])
+  }, [allCheckins, team,project,today])
   const notifications = useMemo(() => allNotifications.filter((n) => {
     if(n.kind==='project_deleted')return n.recipient===ME
     const task = n.task ? allTasks.find((t) => t.id === n.task) : undefined

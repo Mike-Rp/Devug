@@ -219,7 +219,7 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
   const isBug = t.type === 'Bug'
   const [comment, setComment] = useState('')
   const [flash, setFlash] = useState<string | null>(null)
-  const commits = COMMITS.filter((c) => t.commits.includes(c.hash))
+  const commits = s.live ? t.githubCommits ?? [] : COMMITS.filter((c) => t.commits.includes(c.hash))
   const up = (patch: Partial<Task>) => s.updateTask(t.id, patch)
 
   // Notifications can request a scroll + flash on a section once the modal has opened.
@@ -310,9 +310,9 @@ export function TaskContent({ t, scroll }: { t: Task; scroll: boolean }) {
             {commits.map((c) => (
               <div key={c.hash} className="flex min-h-12 items-center gap-3 px-3.5">
                 <GitCommitHorizontal className="h-4 w-4 shrink-0 text-label2" />
-                <CommitTag msg={c.msg} />
-                <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-label2">{c.msg.split(': ')[1]}</span>
-                <button type="button" onClick={() => s.copy(c.hash)} className="press font-mono text-[12px] text-accent">{c.hash}</button>
+                {!s.live && <CommitTag msg={c.msg} />}
+                <span title={c.msg} className="min-w-0 flex-1 truncate font-mono text-[12px] text-label2">{s.live ? c.msg : c.msg.split(': ')[1]}</span>
+                <button type="button" onClick={() => s.copy(c.hash)} className="press font-mono text-[12px] text-accent">{c.hash.slice(0,7)}</button>
               </div>
             ))}
             {!t.pr && commits.length === 0 && <div className="px-3.5 py-3 text-[13px] text-label2">Nothing linked yet. Mention <Mono className="text-accent">({t.id})</Mono> in a commit message to link it.</div>}

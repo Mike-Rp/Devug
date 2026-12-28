@@ -28,8 +28,8 @@ export function UpdateLabel({ kind }: { kind: keyof typeof UPDATE_KINDS }) {
 /** Finished / Working on / Blocked rows. Values share one column so they line up. */
 export function UpdateLines({ c, compact = false }: { c: CheckIn; compact?: boolean }) {
   const rows = [
-    { kind: 'done' as const, value: <>{c.done}</> },
-    { kind: 'doing' as const, value: <WithTaskLink text={c.doing} /> },
+    ...(c.done ? [{ kind: 'done' as const, value: <>{c.done}</> }] : []),
+    ...(c.doing ? [{ kind: 'doing' as const, value: <WithTaskLink text={c.doing} /> }] : []),
     ...(c.blocked ? [{ kind: 'blocked' as const, value: <>{c.blocked}</> }] : []),
   ]
   return (
@@ -45,6 +45,8 @@ export function UpdateLines({ c, compact = false }: { c: CheckIn; compact?: bool
           </div>
         )
       })}
+      {!!c.githubCommits?.length && <><dt className="col-span-3 mt-1 font-medium text-label2">GitHub · {c.githubCommits.length} {c.githubCommits.length === 1 ? 'commit' : 'commits'}</dt>
+        <dd className="col-span-3 min-w-0"><ul className="space-y-1">{c.githubCommits.map(item => <li className="wrap-anywhere" key={item.hash}><span className="mr-2 font-mono text-xs text-accent">{item.hash.slice(0,7)}</span>{item.msg}</li>)}</ul></dd></>}
     </dl>
   )
 }

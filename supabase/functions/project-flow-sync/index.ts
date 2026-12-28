@@ -125,8 +125,18 @@ Deno.serve(async (request) => {
         return reply(403, { message: "Repository does not match this project." });
       if (event === "ping") return reply(200, { received: true });
       const delivery = request.headers.get("X-GitHub-Delivery");
+      if (!delivery || delivery.length > 100) return reply(400, { message: "Missing delivery ID." });
+      if (event === "push") {
+        if (payload.deleted || payload.ref !== `refs/heads/${payload.repository.default_branch}`)
+          return reply(202, { ignored: true });
+        // Commit SHA deduplication makes redelivery safe even if Flow sync failed.
+        await rpc(admin, "record_devug_push", {
+          p_project: project,
+          p_repo: payload.repository.full_name,
+          p_commits: payload.commits ?? [],
+        });
+      }
       if (
-        !delivery ||
         !(await rpc(admin, "accept_devug_flow_delivery", {
           p_project: project,
           p_delivery: delivery,
@@ -134,8 +144,6 @@ Deno.serve(async (request) => {
       )
         return reply(202, { duplicate: true });
       if (event === "push") {
-        if (payload.deleted || payload.ref !== `refs/heads/${payload.repository.default_branch}`)
-          return reply(202, { ignored: true });
         const run = await rpc(admin, "claim_devug_flow_sync", { p_project: project });
         background(sync(admin, project, connection, run));
         return reply(202, { syncing: true });
