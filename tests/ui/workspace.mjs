@@ -147,6 +147,38 @@ try {
   for (const [path] of pages) assert.ok(find('[data-landing-page] a[href="' + path + '"]'))
   app.visitPublicPage('/login')
   await wait('public sign-in links', () => find('a[href="/terms"]') && find('a[href="/privacy"]'))
+  assert.match(document.body.textContent, /Only people invited by Mikhail Respicio can sign in/)
+  button('Request access').click()
+  const dialog = await wait('invitation request', () => find('[role="dialog"][aria-label="Request access"]'))
+  const form = dialog.querySelector('form')
+  assert.equal(form.checkValidity(), false)
+  form.elements.firstName.value = 'Sam'
+  form.elements.lastName.value = 'Reyes'
+  form.elements.email.value = 'sam+test@example.org'
+  form.elements.purpose.value = 'Plan tasks & share ideas #1?'
+  assert.equal(form.checkValidity(), true)
+  let mail
+  const click = window.HTMLAnchorElement.prototype.click
+  window.HTMLAnchorElement.prototype.click = function () { mail = new URL(this.href) }
+  try {
+    button('Open email app').click()
+    await wait('email draft', () => mail)
+    assert.equal(mail.protocol, 'mailto:')
+    assert.equal(mail.pathname, 'contact@mail.respiciomikhail.site')
+    assert.equal(mail.searchParams.get('subject'), 'Devug invitation request')
+    const body = mail.searchParams.get('body')
+    assert.ok(body.includes(form.elements.purpose.value))
+    assert.ok(body.includes('Sam Reyes') && body.includes('sam+test@example.org'))
+    button('Copy message').click()
+    const fallback = await wait('manual copy', () => find('[aria-label="Invitation request message"]'))
+    assert.equal(fallback.value, body.replaceAll('\r\n', '\n'))
+  } finally {
+    window.HTMLAnchorElement.prototype.click = click
+  }
+  dialog.querySelector('[aria-label="Close"]').click()
+  app.visitPublicPage('/join')
+  await wait('request on invite code page', () => find('[aria-label="Project invite code"]') && button('Request access'))
+  console.log('ok - invitation notice, email draft and manual copy fallback')
   for (const [path, title] of pages) {
     app.visitPublicPage(path)
     await wait(title, () => find('article h1')?.textContent === title && document.title === title + ' · Devug')

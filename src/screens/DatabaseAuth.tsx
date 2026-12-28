@@ -1,5 +1,6 @@
 import { authRedirectUrl } from '../lib/auth-return'
 import { AuthLegalLinks } from '../components/LegalLinks'
+import { SignInNotice } from '../components/AccessRequest'
 import { useId, useState, type FormEvent } from 'react'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { useDatabase } from '../database'
@@ -93,7 +94,7 @@ export default function DatabaseAuth({ register = false, inviteCode, inviteKind 
       {reset && <Item><button type="button" onClick={() => changeReset(false)} className={cx('-ml-1 mb-5 inline-flex h-9 items-center gap-1.5 text-label2 hover:text-label', MONO_LABEL)}><ArrowLeft className="h-3.5 w-3.5" /> Sign in</button></Item>}
       <Heading tag={recovery ? 'Password recovery' : reset ? 'Reset password' : register ? 'Create account' : 'Sign in'}
         title={recovery ? 'Choose a new password.' : reset ? 'Reset your password.' : register ? 'Create your account.' : 'Welcome back.'}
-        sub={recovery ? 'Use at least 8 characters.' : reset ? "We'll email you a link to reset your password." : register ? 'Project invitation accepted · continue to join as a Member.' : 'Your team is mid-sprint.'} />
+        sub={recovery ? 'Use at least 8 characters.' : reset ? "We'll email you a link to reset your password." : register ? 'Project invitation accepted · continue to join as a Member.' : <SignInNotice />} />
       {!reset && !recovery && <>
         <Item><GithubCTA github block label={register ? 'Continue with GitHub' : 'Sign in with GitHub'} disabled={busy} onClick={() => { void signInWithGithub() }} /></Item>
         <Item><Divider label="Or with email" /></Item>

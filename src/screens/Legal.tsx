@@ -25,6 +25,7 @@ const documents: Record<LegalLink['path'], Document> = {
     title: 'Privacy Policy',
     summary: 'How Devug uses your account, project content, and connected services.',
     sections: [
+      ['Requesting access', <>The request form prepares a draft in your email app. When you send it, Mikhail receives your name, reply email, and description of how you plan to use Devug to review your request and reply. Leave out passwords, private code, and confidential project details.</>],
       ['Your account', <>Mikhail Respicio operates Devug. When you sign in, Devug uses your email address, account ID, and linked GitHub identity to authenticate you and check project access. Your profile can include a name, username, developer role, and photo.</>],
       ['What teammates can see', <>Devug stores the work you add, including tasks, comments, attachments, plans, prompts, and daily updates. Project members can see shared work, your profile, and your online presence. Check a prompt’s visibility before saving it. The workspace owner manages membership and has access to all projects.</>],
       ['GitHub automation', <>When a project connects a repository, Devug can read repository files to generate diagrams and receive commit and deployment details. On default-branch pushes, Devug matches commit authors to project members. A task ID can link a commit, a closing instruction can mark a task done, and commit summaries can appear in the author’s daily update.</>],

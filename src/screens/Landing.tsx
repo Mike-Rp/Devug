@@ -492,8 +492,8 @@ function ProblemFix() {
 
 const FAQ = [
   ['Do I need GitHub?', "No. Tasks, bugs, daily updates and the changelog all work without it. Connecting GitHub adds commits to the changelog and moves cards when a commit mentions a task ID."],
-  ['Who can join?', "Only people with an invite code from your workspace owner. There's no public sign-up, so your workspace stays your team."],
-  ['How do invite codes work?', 'The owner generates a 6-digit code from Settings. Each code works once, expires after 48 hours, and can be revoked at any time. Up to 10 can be active at once.'],
+  ['Who can join?', 'Devug is open to people invited by Mikhail Respicio. To ask for an invitation, choose Request access on the sign-in page and email Mikhail a short description of your project.'],
+  ['How do invite codes work?', 'Each 6-digit code is for one project. Mikhail sets its expiration and use limit and can revoke it at any time. Choose Invite code to enter yours, then follow the steps to join.'],
   ['Is my data private?', 'Yes. Workspaces are invite-only and private by default. Prompts can be kept private to you or shared with the team, and we never use your data to train models.'],
   ['Is it free?', "Devug is free during the private beta for teams of up to 10. We'll tell you well before anything changes."],
   ['Does it work on mobile?', 'Yes. You get a bottom tab bar, a "Move to…" action instead of drag and drop, and full-screen sheets for details.'],

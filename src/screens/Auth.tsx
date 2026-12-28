@@ -1,5 +1,6 @@
 import CodeSlots from '../components/CodeSlots'
 import { AuthLegalLinks } from '../components/LegalLinks'
+import { AccessRequest, SignInNotice } from '../components/AccessRequest'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion, type Variants } from 'motion/react'
 import { ArrowLeft, ArrowRight, CircleCheck, Clock, Eye, EyeOff, Loader2, Lock, TriangleAlert } from 'lucide-react'
@@ -249,7 +250,7 @@ export function Login() {
   }
   return (
     <AuthFrame stepKey="login" story={<Story fig="Fig. 02 · Sign in" card={<CommitCard />} />}>
-      <Heading tag="Sign in" title="Welcome back." sub="Your team is mid-sprint." />
+      <Heading tag="Sign in" title="Welcome back." sub={<SignInNotice />} />
       <Item><GithubCTA block disabled={!!busy} onClick={() => { setBusy('gh'); setTimeout(() => go('home'), 700) }} /></Item>
       <Item><Divider label="Or with email" /></Item>
       <form noValidate onSubmit={submit} className="space-y-5">
@@ -322,7 +323,8 @@ export function CodeStep({ onValid, onVerified, verifyCode, initialCode = '', sh
 
   return (
     <>
-      <Heading tag="Join your team" title="Enter your invite code." sub="Ask your project owner for a 6-digit code." />
+      <Heading tag="Join your team" title="Enter your invite code."
+        sub={<>Use the 6-digit code from Mikhail Respicio.{state !== 'valid' && state !== 'checking' && <AccessRequest />}</>} />
       <Item>
         <CodeSlots
           value={digits.join('')}
