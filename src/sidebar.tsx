@@ -1,7 +1,8 @@
 import AccountMenu from './components/AccountMenu'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
-import { ArrowDownAZ, ChevronDown, Folder, KeyRound, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, Plus, Search, Settings2, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDownAZ, ChevronDown, Folder, FolderOpen, FolderPlus, KeyRound, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, Plus, Search, Settings2, SlidersHorizontal, X } from 'lucide-react'
+import { Checkbox } from './ui'
 import { readPreference, savePreference } from './lib/preferences'
 import { ME, type Project } from './data'
 import { useMedia, useProjectTasks, useStore, type Route } from './store'
@@ -254,7 +255,14 @@ function ProjectRow({ project: p, onPick, pinned, onPin }: {
   </>
 }
 
-type ProjectOrder = { pins: string[]; alphabetical: boolean }
+type ProjectFolder = { id: string; name: string; projects: string[]; collapsed: boolean }
+type ProjectOrder = { pins: string[]; alphabetical: boolean; folders: ProjectFolder[] }
+
+function validFolder(value: Partial<ProjectFolder> | null): value is ProjectFolder {
+  return typeof value?.id === 'string' && typeof value.name === 'string' && !!value.name.trim()
+    && typeof value.collapsed === 'boolean' && Array.isArray(value.projects)
+    && value.projects.every(id => typeof id === 'string')
+}
 
 function readOrder(key: string): ProjectOrder {
   const saved = readPreference('localStorage', key)
@@ -262,17 +270,20 @@ function readOrder(key: string): ProjectOrder {
     try {
       const order = JSON.parse(saved)
       if (Array.isArray(order?.pins) && order.pins.every((id: unknown) => typeof id === 'string')) {
-        return { pins: order.pins, alphabetical: order.alphabetical === true }
+        const folders = Array.isArray(order.folders) ? order.folders.filter(validFolder) : []
+        return { pins: order.pins, alphabetical: order.alphabetical === true, folders }
       }
     } catch { /* Use the original order if the saved preference is unreadable. */ }
   }
-  return { pins: [], alphabetical: false }
+  return { pins: [], alphabetical: false, folders: [] }
 }
 
 function ProjectList({ onPick, onNew }: { onPick: () => void; onNew: () => void }) {
   const s = useStore()
   const key = 'devug.project-order:' + ME + ':' + s.workspace.id
   const [order, setOrder] = useState(() => readOrder(key))
+  const [draft, setDraft] = useState<ProjectFolder | null>(null)
+  const [removing, setRemoving] = useState(false)
   const [editing, setEditing] = useState(false)
   const [query, setQuery] = useState('')
   const trigger = useRef<HTMLButtonElement>(null)
@@ -288,9 +299,67 @@ function ProjectList({ onPick, onNew }: { onPick: () => void; onNew: () => void 
     .sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id))
       || (order.alphabetical ? a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) : 0))
   const togglePin = (id: string) => change({ ...order, pins: pins.has(id) ? order.pins.filter(p => p !== id) : [...order.pins, id] })
+  const grouped = new Map(order.folders.flatMap(folder => folder.projects.map(id => [id, folder] as const)))
+  const editFolder = (folder: ProjectFolder) => {
+    close()
+    setRemoving(false)
+    setDraft(folder)
+  }
+  if (draft) {
+    const existing = order.folders.some(f => f.id === draft.id)
+    const name = draft.name.trim()
+    const duplicate = order.folders.some(f => f.id !== draft.id && f.name.toLowerCase() === name.toLowerCase())
+    const save = () => {
+      if (!name || duplicate) return
+      const folder = { ...draft, name, collapsed: false }
+      const selected = new Set(folder.projects)
+      const folders = order.folders.map(f => f.id === draft.id ? folder
+        : { ...f, projects: f.projects.filter(id => !selected.has(id)) })
+      if (!existing) folders.push(folder)
+      change({ ...order, folders })
+      setDraft(null)
+    }
+    return <form className="thin-scroll flex min-h-32 flex-1 flex-col gap-2 overflow-y-auto px-1"
+      onSubmit={e => { e.preventDefault(); if (!removing) save() }}
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setDraft(null) } }}>
+      <div className="flex items-center gap-2 text-sm font-medium"><Folder className="size-4 text-label2" />{existing ? 'Edit folder' : 'New folder'}</div>
+      <Input autoFocus aria-label="Folder name" placeholder="Folder name" maxLength={50} value={draft.name}
+        onChange={e => setDraft({ ...draft, name: e.target.value })} />
+      {duplicate && <p role="alert" className="text-xs text-danger">Folder name already used.</p>}
+      <p className="text-xs text-label2">Select projects to move here.</p>
+      <div className="thin-scroll flex min-h-10 flex-1 flex-col overflow-y-auto">
+        {projects.map(p => {
+          const current = grouped.get(p.id)
+          return <Checkbox key={p.id} className="shrink-0 text-left" checked={draft.projects.includes(p.id)}
+            label={<span className="min-w-0 truncate text-[13px]" title={p.name}>{p.name}
+              {current && current.id !== draft.id && <span className="block truncate text-xs text-label3">From {current.name}</span>}</span>}
+            onChange={checked => setDraft(prev => prev && { ...prev,
+              projects: checked ? [...prev.projects, p.id] : prev.projects.filter(id => id !== p.id)
+            })} />
+        })}
+      </div>
+      {existing && (removing ? <div className="text-xs text-label2">Projects will return to the main list.
+        <Button type="button" variant="danger" size="sm" className="mt-1" onClick={() => {
+          change({ ...order, folders: order.folders.filter(f => f.id !== draft.id) })
+          setDraft(null)
+        }}>Remove folder</Button>
+      </div> : <button type="button" className="self-start text-xs text-danger" onClick={() => setRemoving(true)}>Delete folder</button>)}
+      <div className="flex shrink-0 justify-end gap-1">
+        <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(null)}>Cancel</Button>
+        <Button type="submit" size="sm" variant="primary" disabled={!name || duplicate || removing}>{existing ? 'Save' : 'Create'}</Button>
+      </div>
+    </form>
+  }
+  const row = (project: Project) => <ProjectRow key={project.id} project={project} pinned={pins.has(project.id)}
+    onPin={editing ? () => togglePin(project.id) : undefined} onPick={() => { close(); onPick() }} />
   return <>
     <div className="mb-1 flex shrink-0 items-center justify-between pr-1 pl-[10px]">
-      <span className="text-[12px] font-medium tracking-wide text-label3 uppercase">Projects</span>
+      <span className="mr-auto text-[12px] font-medium tracking-wide text-label3 uppercase">Projects</span>
+      <button type="button" aria-label="New folder" title="New folder"
+        className="grid size-7 place-items-center rounded-lg text-label2 hover:bg-white/8 hover:text-label focus-visible:ring-2 focus-visible:ring-accent"
+        onClick={() => editFolder({ id: crypto.randomUUID(), name: '', projects: [], collapsed: false })}>
+        <FolderPlus className="size-4" />
+      </button>
       {!!s.workspaceProjects.length && <button type="button" ref={trigger} aria-expanded={editing} aria-label="Organize projects"
         title={editing ? 'Close organizer' : 'Organize projects'} onClick={() => editing ? close() : setEditing(true)}
         className="grid size-7 place-items-center rounded-lg text-label2 hover:bg-white/8 hover:text-label focus-visible:ring-2 focus-visible:ring-accent">
@@ -312,8 +381,36 @@ function ProjectList({ onPick, onNew }: { onPick: () => void; onNew: () => void 
       </button>
     </div>}
     <div className="thin-scroll flex min-h-9 flex-col gap-0.5 overflow-y-auto">
-      {projects.map(project => <ProjectRow key={project.id} project={project} pinned={pins.has(project.id)}
-        onPin={editing ? () => togglePin(project.id) : undefined} onPick={() => { close(); onPick() }} />)}
+      {order.folders.map(folder => {
+        const items = projects.filter(p => grouped.get(p.id) === folder)
+        if (search && !items.length) return null
+        const open = !!search || !folder.collapsed
+        const Icon = open ? FolderOpen : Folder
+        return <div key={folder.id} className="shrink-0">
+          <div className="flex items-center rounded-[10px] pr-1 hover:bg-white/6">
+            <button type="button" aria-expanded={open} aria-label={folder.name} title={folder.name}
+              className="flex h-9 min-w-0 flex-1 items-center gap-1.5 px-1.5 text-sm font-medium"
+              onClick={() => {
+                if (search) close()
+                change({ ...order, folders: order.folders.map(f => f.id === folder.id ? { ...f, collapsed: open } : f) })
+              }}>
+              <ChevronDown className={cx('size-3 shrink-0 text-label2', !open && '-rotate-90')} />
+              <Icon className="size-4 shrink-0 text-label2" />
+              <span className="truncate">{folder.name}</span>
+              <span className="ml-auto text-xs text-label3">{items.length}</span>
+            </button>
+            <button type="button" title="Edit folder" aria-label={'Edit folder ' + folder.name}
+              className="grid size-7 place-items-center rounded-lg text-label2 hover:bg-white/8" onClick={() => editFolder(folder)}>
+              <MoreHorizontal className="size-4" />
+            </button>
+          </div>
+          {open && <div className="ml-3 flex flex-col gap-0.5 border-l border-sep pl-1">
+            {items.map(row)}
+            {!items.length && <button type="button" className="py-2 pl-2 text-left text-xs text-accent" onClick={() => editFolder(folder)}>Add projects</button>}
+          </div>}
+        </div>
+      })}
+      {projects.filter(p => !grouped.has(p.id)).map(row)}
       {!projects.length && <div className="px-[10px] py-1.5 text-[13px] text-label3">{search ? 'No matching projects' : 'No projects yet'}</div>}
     </div>
     {s.isOwner && <button type="button" onClick={() => { close(); onNew() }} className="press mt-1 flex h-9 w-full shrink-0 items-center gap-3 rounded-[10px] px-[10px] text-left text-[14px] text-label2 hover:bg-white/6 hover:text-label"><Plus className="h-4 w-4 shrink-0" /> New project</button>}
