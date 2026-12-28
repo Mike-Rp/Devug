@@ -342,7 +342,8 @@ export interface SelectProps<T extends string> {
 
 export function Select<T extends string>({ value, onChange, options, className = '', render = (o) => o, icon, size = 'md', label, disabled, variant = 'field', valueRender, detail }: SelectProps<T>) {
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState(0)
+  const [activeIndex, setActive] = useState(0)
+  const active = Math.max(0, Math.min(activeIndex, options.length - 1))
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const listId = useId()
@@ -358,11 +359,11 @@ export function Select<T extends string>({ value, onChange, options, className =
       return
     }
     if (e.key === 'Escape' || e.key === 'Tab') { e.stopPropagation(); if (e.key === 'Escape') e.preventDefault(); setOpen(false) }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(i + 1, options.length - 1)) }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1) }
     else if (e.key === 'Home') { e.preventDefault(); setActive(0) }
     else if (e.key === 'End') { e.preventDefault(); setActive(options.length - 1) }
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(options[active]) }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (options[active] !== undefined) pick(options[active]) }
     else if (e.key.length === 1) {
       const i = options.findIndex((o) => render(o).toLowerCase().startsWith(e.key.toLowerCase()))
       if (i >= 0) setActive(i)
@@ -469,11 +470,14 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export const TODAY = new Date()
 TODAY.setHours(0, 0, 0, 0)
 export function parseDue(s?: string) {
-  if (!s) return null
-  const [m, d, year] = s.split(' ')
-  const mi = MONTHS.indexOf(m)
-  if (mi < 0) return null
-  return new Date(year ? parseInt(year, 10) : TODAY.getFullYear(), mi, parseInt(d, 10))
+  if (typeof s !== 'string') return null
+  const match = /^([A-Za-z]{3})\s+(\d{1,2})(?:,?\s+(\d{4}))?$/.exec(s.trim())
+  if (!match) return null
+  const month = MONTHS.indexOf(match[1])
+  const day = Number(match[2])
+  const year = match[3] ? Number(match[3]) : TODAY.getFullYear()
+  const date = new Date(year, month, day)
+  return date.getFullYear() === year && date.getMonth() === month && date.getDate() === day ? date : null
 }
 export const formatDue = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}`
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()

@@ -75,7 +75,7 @@ function useScrolled() {
 }
 
 function ProjectSwitcher() {
-  const { project, setProject, myProjects: projects, currentProject: p, isOwner, goWith } = useStore()
+  const { project, switchProject, myProjects: projects, currentProject: p, isOwner, goWith } = useStore()
   const [open, setOpen] = useState(false)
   if (!p) return <span className="truncate px-1.5 text-[14px] font-medium text-label2">Devug Team</span>
   return (
@@ -87,7 +87,7 @@ function ProjectSwitcher() {
       <Popover open={open} onClose={() => setOpen(false)} align="left" className="w-64">
         <div className="px-2.5 pt-1.5 pb-1 text-[12px] text-label3">Devug Team · Projects</div>
         {projects.map((x) => (
-          <MenuItem key={x.id} active={x.id === project} onClick={() => { setProject(x.id); setOpen(false) }}>
+          <MenuItem key={x.id} active={x.id === project} onClick={() => { switchProject(x.id); setOpen(false) }}>
             <span className="flex h-6 w-6 items-center justify-center"><span className="h-2 w-2 rounded-full" style={{ background: x.color }} /></span>
             <span className="flex-1">{x.name}</span>
             <span className="font-mono text-[12px] text-label3">{x.progress}%</span>
@@ -113,11 +113,11 @@ function TopBar() {
         <Breadcrumb />
         <div className="flex-1" />
         <ViewAsSwitcher />
-        <button onClick={() => setPaletteOpen(true)} className="press hidden h-9 w-60 items-center gap-2 rounded-[10px] bg-white/[0.07] px-3 text-[13px] text-label3 hover:bg-white/10 lg:flex">
+        <button data-workspace-search onClick={() => setPaletteOpen(true)} className="press hidden h-9 w-60 items-center gap-2 rounded-[10px] bg-white/[0.07] px-3 text-[13px] text-label3 hover:bg-white/10 lg:flex">
           <Search className="h-4 w-4 shrink-0" /> <span className="truncate">Search tasks, prompts…</span>
           <Shortcut keys={['Ctrl', 'K']} className="ml-auto" />
         </button>
-        <button aria-label="Search" onClick={() => setPaletteOpen(true)} className="press inline-flex h-10 w-10 items-center justify-center rounded-full text-label2 hover:bg-white/8 lg:hidden"><Search className="h-[18px] w-[18px]" /></button>
+        <button aria-label="Search" data-workspace-search onClick={() => setPaletteOpen(true)} className="press inline-flex h-10 w-10 items-center justify-center rounded-full text-label2 hover:bg-white/8 lg:hidden"><Search className="h-[18px] w-[18px]" /></button>
         <NotificationsBell />
         <div className="md:hidden"><AccountMenu mobile /></div>
       </div>

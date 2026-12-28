@@ -49,7 +49,7 @@ export default function Vault() {
         <motion.div layout className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
           <AnimatePresence mode="popLayout">
             {list.map((p) => {
-              const body = p.versions[0].body
+              const body = p.versions[0]?.body ?? ''
               return (
                 <motion.article layout key={p.id} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={SMOOTH}
                   onClick={() => s.openPrompt(p.id, list.map((x) => x.id))}

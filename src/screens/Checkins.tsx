@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { CircleCheck, CircleDot, MessageSquareText, OctagonAlert, Plus } from 'lucide-react'
-import { memberById, type CheckIn } from '../data'
+import { ME, memberById, type CheckIn } from '../data'
 import { useStore } from '../store'
 import { PageHeader } from '../shell'
 import { MemberName, Avatar, Button, EmptyState, cx } from '../ui'
@@ -8,8 +8,8 @@ import { MemberName, Avatar, Button, EmptyState, cx } from '../ui'
 /** "DVG-17 GitHub webhook → changelog" renders the ID as a link to the task. */
 function WithTaskLink({ text }: { text: string }) {
   const s = useStore()
-  const m = text.match(/^(DVG-\d+)\s+(.*)$/)
-  if (!m) return <>{text}</>
+  const m = text.match(/^(\S+-\d+)\s+(.*)$/s)
+  if (!m || !s.tasks.some(task => task.id === m[1] && task.project === s.project)) return <>{text}</>
   return <><button onClick={() => s.openTask(m[1])} className="mr-1 font-mono text-[13px] text-accent hover:underline">{m[1]}</button>{m[2]}</>
 }
 
@@ -52,7 +52,7 @@ export function UpdateLines({ c, compact = false }: { c: CheckIn; compact?: bool
 }
 
 export function UpdateCard({ c, highlight = false }: { c: CheckIn; highlight?: boolean }) {
-  const m = memberById(c.member)!
+  const m = memberById(c.member)
   const ref = useRef<HTMLElement>(null)
   useEffect(() => { if (highlight) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [highlight])
   return (
@@ -60,7 +60,7 @@ export function UpdateCard({ c, highlight = false }: { c: CheckIn; highlight?: b
       <header className="mb-4 flex items-center gap-3">
         <Avatar id={c.member} size={36} presence />
         <div className="flex-1">
-          <div className="text-[15px] font-semibold"><MemberName id={m.id}>{m.name}</MemberName></div>
+          <div className="text-[15px] font-semibold"><MemberName id={c.member}>{m?.name ?? 'Former member'}</MemberName></div>
           <div className="text-[12px] text-label3">{c.when}</div>
         </div>
       </header>
@@ -70,12 +70,12 @@ export function UpdateCard({ c, highlight = false }: { c: CheckIn; highlight?: b
 }
 
 export function MissingUpdate({ member, mine, onPost, compact = false }: { member: string; mine: boolean; onPost: () => void; compact?: boolean }) {
-  const m = memberById(member)!
+  const m = memberById(member)
   return (
     <div className={cx('flex items-center gap-3 rounded-[20px] border border-dashed border-white/10', compact ? 'p-3' : 'p-5')}>
       <span className="opacity-40"><Avatar id={member} size={compact ? 28 : 36} /></span>
       <div className="min-w-0 flex-1">
-        <div className="text-[15px] font-medium text-label2"><MemberName id={m.id}>{m.first}</MemberName>{mine && ' (you)'}</div>
+        <div className="text-[15px] font-medium text-label2"><MemberName id={member}>{m?.first ?? 'Former member'}</MemberName>{mine && ' (you)'}</div>
         <div className="text-[13px] text-label3">No update yet</div>
       </div>
       {mine && <Button size="sm" variant="primary" onClick={onPost}>Post your update</Button>}
@@ -109,7 +109,7 @@ export default function Checkins() {
       ) : (
         <div className="grid gap-3 md:grid-cols-2 md:gap-4">
           {today.map((c) => <UpdateCard key={c.id} c={c} highlight={highlightCheckin === c.member} />)}
-          {missing.map((m) => <MissingUpdate key={m.id} member={m.id} mine={m.id === 'mike'} onPost={post} />)}
+          {missing.map((m) => <MissingUpdate key={m.id} member={m.id} mine={m.id === ME} onPost={post} />)}
         </div>
       )}
       {yesterday.length > 0 && (

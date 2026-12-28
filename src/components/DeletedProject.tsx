@@ -3,13 +3,14 @@ import { FolderX } from "lucide-react";
 import { useStore } from "../store";
 import { supabase } from "../lib/supabase";
 import { Button } from "../ui";
+import { readPreference } from "../lib/preferences";
 
 /** The retained audit row distinguishes deletion from ordinary access removal,
  * including after the session provider has discarded a removed member's cache. */
 export function useDeletedProject() {
   const s = useStore();
   const [deleted, setDeleted] = useState<{ project_id: string; name: string } | null>(null);
-  const selected = s.live ? sessionStorage.getItem("devug.current-project") : null;
+  const selected = s.live ? readPreference("sessionStorage", "devug.current-project") : null;
   useEffect(() => {
     let active = true;
     setDeleted(null);

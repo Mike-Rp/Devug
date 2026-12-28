@@ -188,7 +188,7 @@ function ProjectRow({ project: p, onPick }: { project: Project; onPick: () => vo
       {s.highlightProject === p.id && <motion.span aria-hidden className="pointer-events-none absolute inset-0 rounded-[10px] bg-accent/25" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 2.2, ease: 'easeOut' }} />}
       <button type="button" aria-label={p.name} aria-pressed={active} aria-describedby={tooltip ? tipId : undefined}
         onFocus={() => setTooltip(true)} onBlur={hide}
-        onClick={() => { hide(); s.setProject(p.id); if (['project', 'open', 'task'].includes(s.route)) s.go('home'); onPick() }}
+        onClick={() => { hide(); s.switchProject(p.id); onPick() }}
         className="press relative flex h-9 min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
         <span ref={name} data-project-name onMouseEnter={() => { clearTimeout(timer.current); timer.current = setTimeout(() => setTooltip(true), 500) }} onMouseLeave={hide}
@@ -200,7 +200,7 @@ function ProjectRow({ project: p, onPick }: { project: Project; onPick: () => vo
           className="pointer-events-none absolute inset-0 flex items-center justify-end rounded-md text-label2 opacity-0 outline-none transition-opacity duration-150 group-hover/project:pointer-events-auto group-hover/project:opacity-100 group-focus-within/project:pointer-events-auto group-focus-within/project:opacity-100 hover:text-white focus-visible:ring-2 focus-visible:ring-accent"><MoreHorizontal className="h-4 w-4" /></button>}
       </span>
     </motion.div>
-    <AnchoredMenu open={menuOpen} pos={menuPosition} menuRef={menu} role="menu" className="w-[200px]"><MenuItem onClick={()=>{setMenuOpen(false);s.setProject(p.id);s.openSettings('General');onPick()}}><Settings2 className="h-4 w-4"/>Project settings</MenuItem></AnchoredMenu>
+    <AnchoredMenu open={menuOpen} pos={menuPosition} menuRef={menu} role="menu" className="w-[200px]"><MenuItem onClick={()=>{setMenuOpen(false);s.switchProject(p.id);s.openSettings('General');onPick()}}><Settings2 className="h-4 w-4"/>Project settings</MenuItem></AnchoredMenu>
     <AnchoredMenu open={tooltip} pos={pos} menuRef={tip} role="tooltip" id={tipId} className="pointer-events-none w-60 max-w-[calc(100vw-16px)] !p-2.5">
       <p className="break-words text-xs font-medium">{p.name}</p><p className="mt-1 text-[11px] text-label2">{p.members.length} member{p.members.length === 1 ? '' : 's'} · {p.progress}% done</p>
     </AnchoredMenu>

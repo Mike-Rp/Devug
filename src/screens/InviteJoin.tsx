@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { savePreference } from '../lib/preferences'
 import { Loader2, LogOut } from 'lucide-react'
 import { useDatabase } from '../database'
 import { teamRpc, type InviteCheck } from '../lib/team'
@@ -29,7 +30,7 @@ export default function InviteJoin() {
       const result = await teamRpc<InviteCheck>('redeem_devug_invite', { p_code: code, p_kind: inviteKind })
       if (result.status !== 'joined' && result.status !== 'already_member') throw new Error(result.status === 'locked' ? 'Too many attempts. Wait 15 minutes, then try again.' : 'That code has expired, was revoked, or has already been used. Ask Mike-Rp for a new one.')
       forgetInvite(inviteKind)
-      if (result.project) { sessionStorage.setItem('devug.current-project', result.project.id); window.location.hash = `/open/${encodeURIComponent(result.project.id)}` }
+      if (result.project) { savePreference('sessionStorage', 'devug.current-project', result.project.id); window.location.hash = `/open/${encodeURIComponent(result.project.id)}` }
       else go('home')
       database.reload()
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not join this project.') }

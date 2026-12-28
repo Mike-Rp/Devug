@@ -493,7 +493,7 @@ export function TaskPage() {
     return () => { active = false }
   }, [database.live, s.pageTaskId, Boolean(t), retry])
   if (!t && (s.allTasks.some(x => x.id === s.pageTaskId) || (lookup.id === s.pageTaskId && lookup.status === 'forbidden'))) return <NoAccess />
-  if (!t && database.live && (lookup.id !== s.pageTaskId || lookup.status !== 'not_found')) return <div className="rounded-[20px] bg-card p-8 text-label2" role="status">{lookup.id === s.pageTaskId && lookup.status === 'error' ? <>Could not check this task. <button className="text-accent" onClick={() => setRetry(value => value + 1)}>Try again</button></> : 'Checking task access…'}</div>
+  if (!t && database.live && s.pageTaskId && (lookup.id !== s.pageTaskId || lookup.status !== 'not_found')) return <div className="rounded-[20px] bg-card p-8 text-label2" role="status">{lookup.id === s.pageTaskId && lookup.status === 'error' ? <>Could not check this task. <button className="text-accent" onClick={() => setRetry(value => value + 1)}>Try again</button></> : 'Checking task access…'}</div>
   return (
     <div>
       {!t ? (
@@ -527,10 +527,10 @@ function PromptContent({ p }: { p: Prompt }) {
   const s = useStore()
   const layout = useDetailLayout()
   const [ver, setVer] = useState(0)
-  const [vals, setVals] = useState<Record<string, string>>({})
+  const [vals, setVals] = useState(() => new Map<string, string>())
   const version = p.versions[ver] ?? p.versions[0]
   const vars = useMemo(() => [...new Set((version.body.match(VAR_RE) ?? []).map(varName))], [version])
-  const filled = version.body.replace(VAR_RE, (tok) => vals[varName(tok)]?.trim() || tok)
+  const filled = version.body.replace(VAR_RE, (tok) => vals.get(varName(tok))?.trim() || tok)
   const author = memberById(p.author)
   const setVis = (v: string) => {
     const next = visFromValue(v)
@@ -542,7 +542,7 @@ function PromptContent({ p }: { p: Prompt }) {
   const items: PropItem[] = [
     { label: 'Author', node: <PropStatic><Avatar id={p.author} size={20} /><span className="truncate"><MemberName id={p.author}>{author?.name}</MemberName></span></PropStatic> },
     { label: 'Visibility', node: p.author === ME ? <VisibilitySelect variant="ghost" value={visValue(p)} onChange={setVis} /> : <PropStatic><VisibilityBadge p={p} /></PropStatic> },
-    { label: 'Version', node: <Select variant="ghost" label="Version" value={String(ver)} onChange={(v) => setVer(Number(v))} options={p.versions.map((_, i) => String(i))}
+    { label: 'Version', node: <Select variant="ghost" label="Version" value={String(p.versions[ver] ? ver : 0)} onChange={(v) => setVer(Number(v))} options={p.versions.map((_, i) => String(i))}
         render={(i) => `v${p.versions[+i].v}`} icon={() => <History className="h-4 w-4 text-label2" />} detail={(i) => p.versions[+i].note} /> },
     { label: 'Tags', node: <PropStatic><span className="flex flex-wrap gap-1.5">{p.skill && <SkillBadge />}{p.tags.map((t) => <span key={t} className="rounded-md bg-white/6 px-2 py-0.5 font-mono text-[12px] text-label2">#{t}</span>)}</span></PropStatic> },
     { label: 'Upvotes', node: <div className="px-2 py-1"><UpvoteButton n={p.upvotes} on={!!p.upvoted} onClick={upvote} /></div> },
@@ -560,7 +560,10 @@ function PromptContent({ p }: { p: Prompt }) {
             {vars.map((v) => (
               <label key={v} className="block">
                 <span className="mb-1.5 block font-mono text-[12px] text-feat">{`{{${v}}}`}</span>
-                <Input value={vals[v] ?? ''} onChange={(e) => setVals((x) => ({ ...x, [v]: e.target.value }))} placeholder={v.replace(/_/g, ' ')} />
+                <Input value={vals.get(v) ?? ''} onChange={(e) => {
+                  const value = e.currentTarget.value
+                  setVals((x) => new Map(x).set(v, value))
+                }} placeholder={v.replace(/_/g, ' ')} />
               </label>
             ))}
           </div>
@@ -574,7 +577,7 @@ function PromptContent({ p }: { p: Prompt }) {
         <pre className="overflow-x-auto rounded-[14px] bg-[#0c0c0e] p-4 font-mono text-[13px] leading-[1.7] whitespace-pre-wrap text-label/90 ring-1 ring-white/[0.06]">
           {version.body.split(VAR_RE).map((part, i) => {
             if (!IS_VAR.test(part)) return <span key={i}>{part}</span>
-            const val = vals[varName(part)]?.trim()
+            const val = vals.get(varName(part))?.trim()
             return val ? <span key={i} className="rounded bg-accent/20 px-1 text-[#64b5ff]">{val}</span> : <span key={i} className="rounded bg-feat/15 px-1 text-feat">{part}</span>
           })}
         </pre>
@@ -619,7 +622,7 @@ export function PromptDetailModal() {
       {p && (
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={p.id} className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }}>
-            <PromptContent p={p} />
+            {p.versions.length ? <PromptContent p={p} /> : <p className="p-6 text-label2">This prompt has no saved versions.</p>}
           </motion.div>
         </AnimatePresence>
       )}

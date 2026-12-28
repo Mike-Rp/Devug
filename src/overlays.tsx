@@ -44,11 +44,15 @@ export function CommandPalette() {
 
   const cmds: Cmd[] = useMemo(() => {
     const ico = 'h-4 w-4'
+    if (!s.currentProject) return [{
+      id: 'a-join', group: 'Quick actions', label: 'Join with code', icon: <UserPlus className={ico} />,
+      keywords: 'join invite code project', run: () => { close(); s.openJoinModal() },
+    }]
     const actions: Cmd[] = [
       { id: 'a-task', group: 'Quick actions', label: 'New task', icon: <Plus className={ico} />, hint: <Kbd>N</Kbd>, keywords: 'new task create', run: () => { close(); s.go('board'); s.setNewTask({ status: 'To Do' }) } },
       { id: 'a-check', group: 'Quick actions', label: 'Post daily update', icon: <MessageSquareText className={ico} />, keywords: 'daily update check in standup status', run: () => { close(); s.setCheckinOpen(true) } },
       { id: 'a-prompt', group: 'Quick actions', label: 'New prompt', icon: <Sparkles className={ico} />, keywords: 'new prompt vault', run: () => { close(); s.go('vault'); s.setNewPromptOpen(true) } },
-      ...(s.isOwner ? [{ id: 'a-invite', group: 'Quick actions', label: 'Invite member', icon: <UserPlus className={ico} />, keywords: 'invite member code', run: () => goto('settings') }] : []),
+      ...(s.isOwner ? [{ id: 'a-invite', group: 'Quick actions', label: 'Invite member', icon: <UserPlus className={ico} />, keywords: 'invite member code', run: () => { close(); s.openSettings('Invite codes') } }] : []),
       ...projectNavigation(s.currentProject?.project_type, canOpenPlanning(s.currentProject, s.isOwner)).map((n) => ({ id: `g-${n.route}`, group: 'Go to', label: n.label, icon: <n.icon className={ico} />, keywords: `go ${n.label}`, run: () => goto(n.route) })),
     ]
     const tasks: Cmd[] = s.tasks.map((t) => ({
@@ -63,14 +67,20 @@ export function CommandPalette() {
     }))
     const projects: Cmd[] = s.myProjects.map((p) => ({
       id: `p-${p.id}`, group: 'Projects', icon: <span className="flex h-4 w-4 items-center justify-center"><span className="h-2 w-2 rounded-full" style={{ background: p.color }} /></span>, label: p.name,
-      hint: <Mono className="text-label3">{p.prefix}</Mono>, keywords: `project ${p.name} ${p.prefix}`, run: () => { close(); s.setProject(p.id); s.go('home') },
+      hint: <Mono className="text-label3">{p.prefix}</Mono>, keywords: `project ${p.name} ${p.prefix}`, run: () => { close(); s.switchProject(p.id, 'home') },
     }))
     const people: Cmd[] = s.visibleMembers.map((m) => ({
       id: m.id, group: 'Members', icon: <Avatar id={m.id} size={20} />, label: m.name, hint: <Mono className="text-label3">@{m.handle}</Mono>,
-      keywords: `${m.name} ${m.handle} ${m.role} ${m.specialty ?? ''}`, run: () => goto('settings'),
+      keywords: `${m.name} ${m.handle} ${m.role} ${m.specialty ?? ''}`, run: () => {
+        const anchor = Array.from(document.querySelectorAll<HTMLElement>('[data-workspace-search]'))
+          .find(button => getComputedStyle(button).display !== 'none')
+        close()
+        if (anchor) s.showProfile(m.id, anchor)
+        else s.openSettings('Members')
+      },
     }))
     return [...actions, ...projects, ...tasks, ...prompts, ...people]
-  }, [s.tasks, s.prompts, s.visibleMembers, s.myProjects, s.isOwner, s.currentProject?.project_type, canOpenPlanning(s.currentProject, s.isOwner)])
+  }, [s.tasks, s.prompts, s.visibleMembers, s.myProjects, s.switchProject, s.isOwner, s.project, s.currentProject?.project_type, canOpenPlanning(s.currentProject, s.isOwner)])
 
   const results = useMemo(() => {
     const t = q.trim().toLowerCase()
@@ -154,15 +164,16 @@ const APP = ['home', 'board', 'flow', 'planning', 'bugs', 'changelog', 'vault', 
 const OTHER = 'other'
 export function CheckinModal() {
   const { checkinOpen, setCheckinOpen, setCheckins, toast, throttle, tasks, live, project } = useStore()
-  const mine = tasks.filter((t) => t.assignee === ME && t.status !== 'Done')
+  const mine = tasks.filter((t) => t.project === project && t.assignee === ME && t.status !== 'Done')
   const [done, setDone] = useState('')
   const [pick, setPick] = useState<string>(OTHER)
   const [doing, setDoing] = useState('')
   const [blocked, setBlocked] = useState('')
   useEffect(() => {
     if (checkinOpen) { setDone(live ? '' : 'Changelog grouping by week'); setPick(mine[0]?.id ?? OTHER); setDoing(''); setBlocked('') }
-  }, [checkinOpen])
-  const picked = tasks.find((t) => t.id === pick)
+  }, [checkinOpen, project])
+  const picked = mine.find((t) => t.id === pick)
+  const choice = picked?.id ?? OTHER
   const workingOn = picked ? `${picked.id} ${picked.title}` : doing.trim()
   const submit = () => {
     if (!throttle()) return
@@ -174,16 +185,19 @@ export function CheckinModal() {
   }
   return (
     <Modal open={checkinOpen} onClose={() => setCheckinOpen(false)} title="Post your update"
-      footer={<><Button variant="ghost" onClick={() => setCheckinOpen(false)}>Cancel</Button><Button variant="primary" disabled={!done.trim() || !workingOn} onClick={submit}>Post update</Button></>}>
+      footer={<><Button variant="ghost" onClick={() => setCheckinOpen(false)}>Cancel</Button><Button variant="primary" disabled={!project || !done.trim() || !workingOn} onClick={submit}>Post update</Button></>}>
       <p className="mb-5 text-[14px] text-label2">A 30-second daily status so the team knows what's happening.</p>
       <div className="space-y-4">
         <Field label={<UpdateLabel kind="done" />}><Textarea value={done} onChange={(e) => setDone(e.target.value)} placeholder="What did you finish since your last update?" className="min-h-[64px]" /></Field>
         <Field label={<UpdateLabel kind="doing" />}>
-          <Select label="Working on" value={pick} onChange={setPick} options={[...mine.map((t) => t.id), OTHER]}
+          <Select label="Working on" value={choice} onChange={setPick} options={[...mine.map((t) => t.id), OTHER]}
             render={(id) => (id === OTHER ? 'Something else…' : `${id} · ${tasks.find((t) => t.id === id)?.title}`)}
-            icon={(id) => (id === OTHER ? <span className="h-2 w-2 rounded-full bg-label3" /> : typeIcon(tasks.find((t) => t.id === id)!.type))} />
+            icon={(id) => {
+              const task = mine.find((t) => t.id === id)
+              return task ? typeIcon(task.type) : <span className="h-2 w-2 rounded-full bg-label3" />
+            }} />
         </Field>
-        {pick === OTHER && <Input autoFocus value={doing} onChange={(e) => setDoing(e.target.value)} placeholder="What are you working on?" />}
+        {choice === OTHER && <Input autoFocus value={doing} onChange={(e) => setDoing(e.target.value)} placeholder="What are you working on?" />}
         <Field label={<UpdateLabel kind="blocked" />} hint="Leave empty if nothing is in your way."><Textarea value={blocked} onChange={(e) => setBlocked(e.target.value)} placeholder="Anything in your way?" className="min-h-[64px]" /></Field>
       </div>
     </Modal>

@@ -1,5 +1,6 @@
 import { adoptJoinedWorkspace, projectJoinError } from './lib/join-project'
 import { navigateApp, readAppRoute, routePath } from './lib/app-route'
+import { readPreference, savePreference } from './lib/preferences'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DatabaseSaveStatus, useDatabase } from './database'
 import { readWorkspace, type WorkspaceDocument } from './lib/workspace'
@@ -52,8 +53,8 @@ function useStoreValue(preview = false) {
   const [taskNav, setTaskNav] = useState<string[]>([])
   const [promptNav, setPromptNav] = useState<string[]>([])
   const [viewer, setViewerState] = useState<Viewer>('mike')
-  const [projectPick, setProjectPick] = useState(() => preview ? 'web' : sessionStorage.getItem('devug.current-project') ?? 'web')
-  const setProject = useCallback((id: string) => { setProjectPick(id); if (!preview) sessionStorage.setItem('devug.current-project', id) }, [preview])
+  const [projectPick, setProjectPick] = useState(() => preview ? 'web' : readPreference('sessionStorage', 'devug.current-project') ?? 'web')
+  const setProject = useCallback((id: string) => { setProjectPick(id); if (!preview) savePreference('sessionStorage', 'devug.current-project', id) }, [preview])
   const [projects, setProjects] = useState<Project[]>(initial?.projects ?? (live ? [] : PROJECTS))
   const [codes, setCodes] = useState<ProjectCode[]>(initial?.codes ?? (live ? [] : PROJECT_CODES))
   const [highlightProject, setHighlightProject] = useState<string | null>(null)
@@ -64,8 +65,8 @@ function useStoreValue(preview = false) {
   const [highlightCheckin, setHighlightCheckin] = useState<string | null>(null)
   const [boardPreset, setBoardPreset] = useState<null | 'today' | 'overdue' | 'bugs'>(null)
   const [githubConnected, setGithubConnected] = useState(!live)
-  const [guideDismissed, setGuideDismissedState] = useState(() => preview || localStorage.getItem('devug.guide.dismissed') === '1')
-  const setGuideDismissed = useCallback((v: boolean) => { if (!preview) localStorage.setItem('devug.guide.dismissed', v ? '1' : '0'); setGuideDismissedState(v) }, [preview])
+  const [guideDismissed, setGuideDismissedState] = useState(() => preview || readPreference('localStorage', 'devug.guide.dismissed') === '1')
+  const setGuideDismissed = useCallback((v: boolean) => { if (!preview) savePreference('localStorage', 'devug.guide.dismissed', v ? '1' : '0'); setGuideDismissedState(v) }, [preview])
   const [seenCheckins, setSeenCheckins] = useState<string[]>(['k1'])
   const [allTasks, setTasks] = useState<Task[]>(initial?.tasks ?? (live ? [] : TASKS))
   const [allPrompts, setPrompts] = useState<Prompt[]>(initial?.prompts ?? (live ? [] : PROMPTS))
@@ -285,10 +286,10 @@ function useStoreValue(preview = false) {
   useEffect(() => {
     if (route === 'settings') {
       setSettingsSection('Profile')
-      const path = sessionStorage.getItem(`devug.last-page:${ME}`)
+      const path = readPreference('sessionStorage', `devug.last-page:${ME}`)
       navigateApp(path && !path.includes('settings') ? path : '/home', true)
     } else if (!['landing', 'login', 'join'].includes(route)) {
-      sessionStorage.setItem(`devug.last-page:${ME}`, routePath(route, pageTaskId))
+      savePreference('sessionStorage', `devug.last-page:${ME}`, routePath(route, pageTaskId))
     }
   }, [route, pageTaskId])
 
@@ -301,6 +302,16 @@ function useStoreValue(preview = false) {
     setPaletteOpen(false)
     window.scrollTo({ top: 0 })
   }, [database.session, openJoinModal])
+
+  // An explicit switch takes precedence over an earlier task deep link.
+  const switchProject = useCallback((id: string, destination?: 'home' | 'board') => {
+    setBoardRevealId(null)
+    setOpenTaskId(null)
+    setOpenPromptId(null)
+    setProject(id)
+    if (destination) go(destination)
+    else if (route === 'task' || route === 'project' || route === 'open' || (route === 'vault' && pageTaskId)) go('home')
+  }, [setProject, route, pageTaskId, go])
 
   useEffect(() => {
     if (route === 'planning' && currentProject && !canOpenPlanning(currentProject, isOwner)) go('home')
@@ -319,13 +330,13 @@ function useStoreValue(preview = false) {
   }, [])
   /** Routes that carry an id: project settings (#/project/:id) and project links (#/open/:id). */
   const goWith = useCallback((r: 'project' | 'open', id: string) => {
-    if (r === 'project') { setProject(id); setSettingsSection('General'); return }
+    if (r === 'project') { switchProject(id); setSettingsSection('General'); return }
     navigateApp(routePath(r, id))
     setRoute(r)
     setPageTaskId(id)
     setPaletteOpen(false)
     window.scrollTo({ top: 0 })
-  }, [setProject])
+  }, [switchProject])
 
   const goTaskPage = useCallback((id: string) => {
     setBackRoute((b) => (route === 'task' ? b : route))
@@ -468,7 +479,7 @@ function useStoreValue(preview = false) {
     toggleDone, boardPreset, setBoardPreset, githubConnected, setGithubConnected, guideDismissed, setGuideDismissed,
     viewer, setViewer, isOwner, myProjects, canAccess, currentProject, team, visibleMembers, allTasks,
     codes, setCodes, joinProject, createProject, addProjectMembers, removeProjectMember, generateCode, revokeCode, highlightProject,
-    route, go, goWith, pageTaskId, backRoute, goTaskPage, taskNav, promptNav, openTask, openPrompt, duplicateTask, deleteTask, project, setProject, projects, setProjects, seenCheckins,
+    route, go, goWith, pageTaskId, backRoute, goTaskPage, taskNav, promptNav, openTask, openPrompt, duplicateTask, deleteTask, project, setProject, switchProject, projects, setProjects, seenCheckins,
     notifications, setNotifications, mutedTasks, setMutedTasks, taskFocus, setTaskFocus, highlightCheckin, setHighlightCheckin, tasks, setTasks, moveTask, updateTask, addTask,
     prompts, setPrompts, checkins, setCheckins, invites, setInvites, members, setMembers,
     toasts, toast, dismissToast, throttle, copy, importMutation,

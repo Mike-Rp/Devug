@@ -219,15 +219,18 @@ function ProjectBoard() {
   const handledReveal = useRef("");
   const revealTaskId = s.boardRevealId ?? s.openTaskId;
   useEffect(() => {
-    if (!revealTaskId) return;
-    const task = s.tasks.find((task) => task.id === revealTaskId);
-    if (!task) return;
+    const task = revealTaskId && s.tasks.find((task) => task.id === revealTaskId);
+    if (!task) {
+      handledReveal.current = "";
+      if (s.boardRevealId) s.setBoardRevealId(null);
+      return;
+    }
     if (task.project !== s.project) {
       s.setProject(task.project);
       return;
     }
     const key = `${task.id}:${task.status}`;
-    if (handledReveal.current === key) return;
+    if (handledReveal.current === key && !s.boardRevealId) return;
     handledReveal.current = key;
     if (s.boardRevealId || !filtered.some((item) => item.id === task.id)) {
       setTypes([]);

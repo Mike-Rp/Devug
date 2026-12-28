@@ -1,3 +1,4 @@
+import { savePreference } from './lib/preferences'
 import { captureAuthDestination, clearAuthDestination, resumeAuthDestination } from './lib/auth-return'
 import { navigateApp } from './lib/app-route'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -138,7 +139,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       setAccess(permission.state)
       if (permission.state === 'invite_required') { resumeAuthDestination(); setLoadedFor(userId); return }
       if (joinedProject) {
-        sessionStorage.setItem('devug.current-project', joinedProject.id)
+        savePreference('sessionStorage', 'devug.current-project', joinedProject.id)
         window.location.hash = `/open/${encodeURIComponent(joinedProject.id)}`
       }
       const { data, error: loadError } = await client.rpc('load_devug_workspace')

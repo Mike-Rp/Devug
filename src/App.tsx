@@ -1,3 +1,4 @@
+import AppErrorBoundary from './components/AppErrorBoundary'
 import SettingsModal from './components/SettingsModal'
 import ProfileCard from './components/ProfileCard'
 import { MotionConfig } from 'motion/react'
@@ -27,8 +28,9 @@ import ProfileSetup from './screens/ProfileSetup'
 const Planning = lazy(() => import('./screens/Planning'))
 const Flow = lazy(() => import('./screens/Flow'))
 
-function Router() {
-  const { route } = useStore()
+export function Router() {
+  const s = useStore()
+  const { route } = s
   const database = useDatabase()
   if (database.live && database.authError && route === 'login') return <DatabaseAuth key="login" />
   if (database.live && database.recovery) return <DatabaseAuth />
@@ -46,16 +48,18 @@ function Router() {
   const page = { home: <Dashboard />, board: <Board />, planning: <Suspense fallback={<p className="p-6 text-sm text-label2">Opening Planning...</p>}><Planning /></Suspense>, flow: <Suspense fallback={<p className="p-6 text-sm text-label2">Opening Flow…</p>}><Flow /></Suspense>, bugs: <Bugs />, changelog: <Changelog />, vault: <Vault />, checkins: <Checkins />, settings: null, notifications: <NotificationsPage />, task: <TaskPage />, project: <ProjectSettings />, open: <OpenProject /> }[route]
   return (
     <>
-      <Shell>{page}</Shell>
-      <TaskDetailModal />
-      <PromptDetailModal />
-      <NewTaskModal />
-      <NewPromptModal />
-      <CheckinModal />
-      <CommandPalette />
-      <FreshProjectInvite />
-      <SettingsModal />
-      <ProfileCard />
+      <Shell>
+        <AppErrorBoundary resetKey={JSON.stringify([route, s.project, s.pageTaskId])}>{page}</AppErrorBoundary>
+      </Shell>
+      <AppErrorBoundary onDismiss={() => s.setOpenTaskId(null)}><TaskDetailModal /></AppErrorBoundary>
+      <AppErrorBoundary onDismiss={() => s.setOpenPromptId(null)}><PromptDetailModal /></AppErrorBoundary>
+      <AppErrorBoundary onDismiss={() => s.setNewTask(null)}><NewTaskModal /></AppErrorBoundary>
+      <AppErrorBoundary onDismiss={() => s.setNewPromptOpen(false)}><NewPromptModal /></AppErrorBoundary>
+      <AppErrorBoundary onDismiss={() => s.setCheckinOpen(false)}><CheckinModal /></AppErrorBoundary>
+      <AppErrorBoundary onDismiss={() => s.setPaletteOpen(false)}><CommandPalette /></AppErrorBoundary>
+      <AppErrorBoundary onDismiss={() => s.setFreshProjectInvite(null)}><FreshProjectInvite /></AppErrorBoundary>
+      <AppErrorBoundary onDismiss={() => s.setSettingsSection(null)}><SettingsModal /></AppErrorBoundary>
+      <AppErrorBoundary onDismiss={() => s.setProfileCard(null)}><ProfileCard /></AppErrorBoundary>
     </>
   )
 }
@@ -66,9 +70,14 @@ function DashboardEntry() {
   return null
 }
 
+function JoinDialog() {
+  const { setJoinModalOpen } = useStore()
+  return <AppErrorBoundary onDismiss={() => setJoinModalOpen(false)}><JoinProjectModal /></AppErrorBoundary>
+}
+
 function AccountWorkspace() {
   const { session } = useDatabase()
-  return <StoreProvider key={session?.user.id ?? 'signed-out'}><Router /><JoinProjectModal /><Toasts /></StoreProvider>
+  return <StoreProvider key={session?.user.id ?? 'signed-out'}><Router /><JoinDialog /><Toasts /></StoreProvider>
 }
 
 export default function App() {
