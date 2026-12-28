@@ -30,7 +30,7 @@ const LABEL: Partial<Record<Route, string>> = { ...Object.fromEntries(NAV.map((n
 
 /** "Project / Page" (or "Project / Back page / DVG-12" on a task page). */
 function Breadcrumb() {
-  const { route, backRoute, pageTaskId, go, projects, canAccess } = useStore()
+  const { route, backRoute, pageTaskId, go, projects, workspace, canAccess } = useStore()
   const parent = route === 'task' ? (LABEL[backRoute] ? backRoute : 'board') : null
   // Project settings / project links name the project in the URL, not the current one.
   if (route === 'project' || route === 'open') {
@@ -38,7 +38,7 @@ function Breadcrumb() {
     const known = p && canAccess(p.id)
     return (
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-[14px]">
-        <span className="truncate px-1.5 text-label2">Devug Team</span>
+        <span className="truncate px-1.5 text-label2">{workspace.name}</span>
         <Slash />
         <span className="flex min-w-0 items-center gap-1.5 truncate px-1.5 font-medium">{known && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />}{known ? p.name : 'Project'}</span>
         {route === 'project' && known && <><Slash /><span aria-current="page" className="truncate px-1.5 text-label2">Settings</span></>}
@@ -75,9 +75,9 @@ function useScrolled() {
 }
 
 function ProjectSwitcher() {
-  const { project, switchProject, myProjects: projects, currentProject: p, isOwner, goWith } = useStore()
+  const { workspace, project, switchProject, workspaceProjects: projects, currentProject: p, isOwner, goWith } = useStore()
   const [open, setOpen] = useState(false)
-  if (!p) return <span className="truncate px-1.5 text-[14px] font-medium text-label2">Devug Team</span>
+  if (!p) return <span className="truncate px-1.5 text-[14px] font-medium text-label2">{workspace.name}</span>
   return (
     <div className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-label={`Project: ${p.name}. Switch project`} className="press flex h-8 items-center gap-1 rounded-[8px] px-1.5 text-label2 hover:bg-white/6 hover:text-label">
@@ -85,7 +85,7 @@ function ProjectSwitcher() {
         <ChevronDown className="h-3.5 w-3.5 text-label3" />
       </button>
       <Popover open={open} onClose={() => setOpen(false)} align="left" className="w-64">
-        <div className="px-2.5 pt-1.5 pb-1 text-[12px] text-label3">Devug Team · Projects</div>
+        <div className="px-2.5 pt-1.5 pb-1 text-[12px] text-label3">{workspace.name} · Projects</div>
         {projects.map((x) => (
           <MenuItem key={x.id} active={x.id === project} onClick={() => { switchProject(x.id); setOpen(false) }}>
             <span className="flex h-6 w-6 items-center justify-center"><span className="h-2 w-2 rounded-full" style={{ background: x.color }} /></span>
@@ -126,8 +126,8 @@ function TopBar() {
 }
 
 function TabBar() {
-  const { route, go, myProjects } = useStore()
-  const none = myProjects.length === 0
+  const { route, go, workspaceProjects } = useStore()
+  const none = workspaceProjects.length === 0
   const [more, setMore] = useState(false)
   const tabs = ['home', 'board', 'bugs', 'vault'].map(route => NAV.find(item => item.route === route)!).map(item => item.route === 'vault' ? { ...item, label: 'Vault' } : item)
   const moreActive = ['flow', 'planning', 'changelog', 'checkins', 'settings'].includes(route)
@@ -157,10 +157,10 @@ function TabItem({ icon: Icon, label, active, onClick, disabled }: { icon: typeo
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { route, myProjects, viewer } = useStore()
+  const { route, workspaceProjects, viewer } = useStore()
   const mobile = useIsMobile()
   const deleted=useDeletedProject()
-  const blocked = route !== 'task' && route !== 'notifications' && PROJECT_ROUTES.includes(route) && myProjects.length === 0
+  const blocked = route !== 'task' && route !== 'notifications' && PROJECT_ROUTES.includes(route) && workspaceProjects.length === 0
   const sb = useSidebarState()
   useNavShortcuts(sb.toggle)
   // Desktop pushes content (the centered container re-centers as the padding springs); tablet overlays.

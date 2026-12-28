@@ -298,7 +298,7 @@ function FitList({ min, children, className = '' }: { min: number; children: Rea
     const measure = () => {
       const kids = [...el.children] as HTMLElement[]
       const bottom = (k: HTMLElement) => k.offsetTop + k.offsetHeight
-      const minH = kids.length ? bottom(kids[Math.min(min, kids.length) - 1]) : 0
+      const minH = min > 0 && kids.length ? bottom(kids[Math.min(min, kids.length) - 1]) : 0
       const room = Math.max(el.clientHeight, minH)
       const count = Math.max(Math.min(min, kids.length), kids.filter((k) => bottom(k) <= room + 0.5).length)
       setFit((f) => (f.minH === minH && f.count === count ? f : { minH, count }))

@@ -14,7 +14,7 @@ export function useDeletedProject() {
   useEffect(() => {
     let active = true;
     setDeleted(null);
-    if (!s.live || !selected || s.projects.some((project) => project.id === selected) || !supabase)
+    if (!s.live || !selected || selected.startsWith("workspace:") || s.projects.some((project) => project.id === selected) || !supabase)
       return;
     void supabase
       .from("devug_deleted_projects")

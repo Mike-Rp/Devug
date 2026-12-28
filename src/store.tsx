@@ -3,6 +3,8 @@ import { navigateApp, readAppRoute, routePath } from './lib/app-route'
 import { readPreference, savePreference } from './lib/preferences'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DatabaseSaveStatus, useDatabase } from './database'
+import { supabase } from './lib/supabase'
+import { defaultWorkspace, newWorkspace, projectWorkspace, workspaceList, type Workspace } from './lib/workspaces'
 import { readWorkspace, type WorkspaceDocument } from './lib/workspace'
 import { teamRpc, type CreatedInvite, type InviteCheck, type InviteOptions } from './lib/team'
 import { useRealtimeProject } from './lib/realtime-project'
@@ -129,7 +131,15 @@ function useStoreValue(preview = false) {
     [projects, viewer, live, isOwner],
   )
   const canAccess = useCallback((id?: string) => !!id && myProjects.some((p) => p.id === id), [myProjects])
-  const project = canAccess(projectPick) ? projectPick : myProjects[0]?.id ?? ''
+  const [demoGroups, setDemoGroups] = useState<Workspace[]>([])
+  const catalog = live ? database.session?.user.user_metadata?.devug_workspaces : demoGroups
+  const workspaces = useMemo(() => workspaceList(myProjects, isOwner, catalog), [myProjects, isOwner, catalog])
+  const picked = myProjects.find(p => p.id === projectPick)
+  const workspace = (picked && projectWorkspace(picked))
+    || workspaces.find(group => projectPick === 'workspace:' + group.id)
+    || (myProjects.length ? projectWorkspace(myProjects[0]) : defaultWorkspace)
+  const workspaceProjects = useMemo(() => myProjects.filter(p => projectWorkspace(p).id === workspace.id), [myProjects, workspace.id])
+  const project = picked?.id ?? workspaceProjects[0]?.id ?? ''
   const currentProject = myProjects.find((p) => p.id === project)
   const { onlineIds, connection: realtimeConnection } = useRealtimeProject(live ? project : '')
   const members = useMemo(() => live ? storedMembers.map(member => ({ ...member, online: onlineIds.has(member.id) })) : storedMembers, [live, storedMembers, onlineIds])
@@ -244,6 +254,7 @@ function useStoreValue(preview = false) {
     const id = live ? `${base}-${crypto.randomUUID().slice(0,8)}` : projects.some((p) => p.id === base) ? `${base}-${projects.length + 1}` : base
     const ids = [...new Set([OWNER, ...d.members])]
     const updatedProjects: Project[] = [...projects, {
+      ...(workspace.id === defaultWorkspace.id ? {} : { workspace }),
       id, name: d.name, planning: { nodes: [], edges: [] }, project_type: d.project_type ?? 'web-system', progress: 0, milestone: 'v0.1', repo: d.repo, color: d.color, prefix: d.prefix,
       members: ids, joined: Object.fromEntries(ids.map((m) => [m, TODAY_LABEL])), fresh: viewer === 'fresh' || undefined,
     }]
@@ -254,7 +265,7 @@ function useStoreValue(preview = false) {
     setProject(id)
     flashProject(id)
     return id
-  }, [projects, viewer, flashProject, live, isOwner, database.writer, document, setProject])
+  }, [projects, viewer, flashProject, live, isOwner, workspace, database.writer, document, setProject])
   const addProjectMembers = useCallback((pid: string, ids: string[]) => {
     setProjects((ps) => ps.map((p) => (p.id !== pid ? p : { ...p, members: [...new Set([...p.members, ...ids])], joined: { ...p.joined, ...Object.fromEntries(ids.filter((i) => !p.members.includes(i)).map((i) => [i, TODAY_LABEL])) } })))
   }, [])
@@ -312,6 +323,30 @@ function useStoreValue(preview = false) {
     if (destination) go(destination)
     else if (route === 'task' || route === 'project' || route === 'open' || (route === 'vault' && pageTaskId)) go('home')
   }, [setProject, route, pageTaskId, go])
+
+  function switchWorkspace(id: string) {
+    if (!workspaces.some(group => group.id === id) || id === workspace.id) return
+    switchProject(myProjects.find(p => projectWorkspace(p).id === id)?.id ?? 'workspace:' + id, 'home')
+  }
+
+  async function createWorkspace(raw: string) {
+    if (!isOwner || preview) throw new Error('Only the owner can add a workspace.')
+    let groups = workspaces
+    if (live) {
+      if (!supabase || database.session?.user.id !== ME) throw new Error('Sign in again to add a workspace.')
+      const { data, error } = await supabase.auth.getUser()
+      if (error || data.user?.id !== ME) throw new Error('Could not verify your account. Sign in again.')
+      groups = workspaceList(myProjects, true, data.user.user_metadata.devug_workspaces)
+    }
+    const item = newWorkspace(raw, groups)
+    const next = [...groups.filter(group => group.id !== defaultWorkspace.id), item]
+    if (live && supabase) {
+      const { error } = await supabase.auth.updateUser({ data: { devug_workspaces: next } })
+      if (error) throw new Error('Could not save the workspace. Please try again.')
+    } else setDemoGroups(next)
+    switchProject('workspace:' + item.id, 'home')
+    toast('Created ' + item.name)
+  }
 
   useEffect(() => {
     if (route === 'planning' && currentProject && !canOpenPlanning(currentProject, isOwner)) go('home')
@@ -477,6 +512,7 @@ function useStoreValue(preview = false) {
     settingsSection, setSettingsSection, openSettings, profileCard, setProfileCard, showProfile, boardPerson, setBoardPerson,
     live, preview, document, signOut, createInvite, revokeInvite, removeMember, votePrompt, freshProjectInvite, setFreshProjectInvite, highlightMembers, realtimeConnection,
     toggleDone, boardPreset, setBoardPreset, githubConnected, setGithubConnected, guideDismissed, setGuideDismissed,
+    workspace, workspaces, workspaceProjects, createWorkspace, switchWorkspace,
     viewer, setViewer, isOwner, myProjects, canAccess, currentProject, team, visibleMembers, allTasks,
     codes, setCodes, joinProject, createProject, addProjectMembers, removeProjectMember, generateCode, revokeCode, highlightProject,
     route, go, goWith, pageTaskId, backRoute, goTaskPage, taskNav, promptNav, openTask, openPrompt, duplicateTask, deleteTask, project, setProject, switchProject, projects, setProjects, seenCheckins,

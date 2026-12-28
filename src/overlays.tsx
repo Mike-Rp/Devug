@@ -56,21 +56,22 @@ export function CommandPalette() {
       ...(s.isOwner ? [{ id: 'a-invite', group: 'Quick actions', label: 'Invite member', icon: <UserPlus className={ico} />, keywords: 'invite member code', run: () => { close(); s.openSettings('Invite codes') } }] : []),
       ...projectNavigation(s.currentProject?.project_type, canOpenPlanning(s.currentProject, s.isOwner)).map((n) => ({ id: `g-${n.route}`, group: 'Go to', label: n.label, icon: <n.icon className={ico} />, keywords: `go ${n.label}`, run: () => goto(n.route) })),
     ]
-    const tasks: Cmd[] = s.tasks.map((t) => ({
+    const projectIds = new Set(s.workspaceProjects.map(p => p.id))
+    const tasks: Cmd[] = s.tasks.filter(t => projectIds.has(t.project)).map((t) => ({
       id: t.id, group: 'Tasks', icon: t.type === 'Bug' ? <Bug className={cx(ico, 'text-bug')} /> : <SquareKanban className={ico} />,
       label: <span data-task-item className="flex min-w-0 items-center gap-2"><Mono className="text-label3">{t.id}</Mono><span className="min-w-0"><TaskTitle task={t} className="block truncate" /><CompletionCaption task={t} /></span></span>,
       hint: <StatusPill s={t.status} />, keywords: `${t.id} ${t.title} ${t.type}`,
       run: () => { close(); s.openTask(t.id, results.filter((r) => r.group === 'Tasks').map((r) => r.id)) },
     }))
-    const prompts: Cmd[] = s.prompts.map((p) => ({
+    const prompts: Cmd[] = s.prompts.filter(p => p.visibility === 'Private' || projectIds.has(p.project ?? '')).map((p) => ({
       id: p.id, group: 'Prompts', icon: <BookMarked className={ico} />, label: p.title, hint: <VisibilityBadge p={p} />,
       keywords: `${p.title} ${p.tags.join(' ')}`, run: () => { close(); s.go('vault'); s.openPrompt(p.id) },
     }))
-    const projects: Cmd[] = s.myProjects.map((p) => ({
+    const projects: Cmd[] = s.workspaceProjects.map((p) => ({
       id: `p-${p.id}`, group: 'Projects', icon: <span className="flex h-4 w-4 items-center justify-center"><span className="h-2 w-2 rounded-full" style={{ background: p.color }} /></span>, label: p.name,
       hint: <Mono className="text-label3">{p.prefix}</Mono>, keywords: `project ${p.name} ${p.prefix}`, run: () => { close(); s.switchProject(p.id, 'home') },
     }))
-    const people: Cmd[] = s.visibleMembers.map((m) => ({
+    const people: Cmd[] = s.visibleMembers.filter(m => s.workspaceProjects.some(p => p.members.includes(m.id))).map((m) => ({
       id: m.id, group: 'Members', icon: <Avatar id={m.id} size={20} />, label: m.name, hint: <Mono className="text-label3">@{m.handle}</Mono>,
       keywords: `${m.name} ${m.handle} ${m.role} ${m.specialty ?? ''}`, run: () => {
         const anchor = Array.from(document.querySelectorAll<HTMLElement>('[data-workspace-search]'))
@@ -81,7 +82,7 @@ export function CommandPalette() {
       },
     }))
     return [...actions, ...projects, ...tasks, ...prompts, ...people]
-  }, [s.tasks, s.prompts, s.visibleMembers, s.myProjects, s.switchProject, s.isOwner, s.project, s.currentProject?.project_type, canOpenPlanning(s.currentProject, s.isOwner)])
+  }, [s.tasks, s.prompts, s.visibleMembers, s.workspaceProjects, s.switchProject, s.isOwner, s.project, s.currentProject?.project_type, canOpenPlanning(s.currentProject, s.isOwner)])
 
   const results = useMemo(() => {
     const t = q.trim().toLowerCase()

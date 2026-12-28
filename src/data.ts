@@ -61,6 +61,7 @@ export interface Project {
   id: string
   project_type?: import('./lib/project-types').ProjectType
   live_url?: string
+  workspace?: import('./lib/workspaces').Workspace
   name: string
   progress: number
   milestone: string

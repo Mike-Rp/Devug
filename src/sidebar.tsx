@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDown, Folder, KeyRound, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Settings2 } from 'lucide-react'
 import { ME, type Project } from './data'
 import { useMedia, useProjectTasks, useStore, type Route } from './store'
-import { AnchoredMenu, LogoMark, MenuItem, Popover, Shortcut, Wordmark, cx, useAnchor, useOutside } from './ui'
+import { Button, Input, Modal, AnchoredMenu, LogoMark, MenuItem, Popover, Shortcut, Wordmark, cx, useAnchor, useOutside } from './ui'
 import { CreateProjectModal } from './projects'
 
 import { canOpenPlanning } from './lib/project-types'
@@ -136,31 +136,71 @@ function Row({ icon, label, active, expanded, onClick, badge, dot, shortcut, tou
 
 const CountBadge = ({ n }: { n: number }) => <span className="font-mono text-[12px] text-label3 tabular-nums">{n}</span>
 
+function workspaceInitials(name: string) {
+  return name.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase()
+}
+
 function WorkspaceSwitcher({ onNavigate }: { onNavigate?: () => void }) {
   const s = useStore()
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null)
   const close = useCallback(() => setOpen(false), [])
-  const pos = useAnchor(open, trigger, 160, 216)
+  const pos = useAnchor(open, trigger, 124 + s.workspaces.length * 44, 216)
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit() {
+    if (busy || !name.trim()) return
+    setBusy(true)
+    try {
+      await s.createWorkspace(name)
+      setAdding(false)
+      onNavigate?.()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the workspace. Try again.')
+    } finally { setBusy(false) }
+  }
   useOutside(open, [trigger, menu], close)
   useEffect(() => { if (!open) return; const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { close(); trigger.current?.focus() } }; window.addEventListener('keydown', escape); return () => window.removeEventListener('keydown', escape) }, [open, close])
   return (
     <div className="relative">
       <button ref={trigger} aria-label="Workspace switcher" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)} className="press flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-white/6">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-elev text-[12px] font-semibold">DT</span>
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-elev text-[12px] font-semibold">{workspaceInitials(s.workspace.name)}</span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1 text-[14px] font-medium">Devug Team <ChevronDown className="h-3.5 w-3.5 text-label3" /></span>
-          <span className="block text-[12px] text-label3">{s.myProjects.length} project{s.myProjects.length === 1 ? '' : 's'}</span>
+          <span className="flex items-center gap-1 text-[14px] font-medium"><span className="truncate">{s.workspace.name}</span> <ChevronDown className="h-3.5 w-3.5 text-label3" /></span>
+          <span className="block text-[12px] text-label3">{s.workspaceProjects.length} project{s.workspaceProjects.length === 1 ? '' : 's'}</span>
         </span>
       </button>
-      <AnchoredMenu open={open} pos={pos} menuRef={menu} role="menu" className="workspace-menu !z-[125]">
+      <AnchoredMenu open={open} pos={pos} menuRef={menu} role="menu" className="workspace-menu !z-[125] w-[216px]">
         <div className="px-2.5 pt-1.5 pb-1 text-[12px] text-label3">Workspaces</div>
-        <MenuItem active onClick={() => setOpen(false)}>
-          <span className="flex h-6 w-6 items-center justify-center rounded-[7px] bg-elev text-[10px] font-semibold">DT</span> Devug Team
-        </MenuItem>
+        <div className="max-h-[40dvh] overflow-y-auto">
+          {s.workspaces.map(group => <MenuItem key={group.id} active={s.workspace.id === group.id}
+            onClick={() => { close(); s.switchWorkspace(group.id); onNavigate?.() }}>
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-elev text-[10px] font-semibold">{workspaceInitials(group.name)}</span>
+            <span className="truncate" title={group.name}>{group.name}</span>
+          </MenuItem>)}
+        </div>
         <div className="mx-2.5 my-1 h-px bg-sep" />
+        {s.isOwner && <MenuItem onClick={() => { close(); setError(''); setName(''); setAdding(true) }}>
+          <Plus className="h-4 w-4 text-label2" /> Add workspace
+        </MenuItem>}
         <MenuItem onClick={() => { setOpen(false); onNavigate?.(); s.openJoinModal() }}><KeyRound className="h-4 w-4 text-label2" /> Join with invite code</MenuItem>
       </AnchoredMenu>
+      {s.isOwner && <Modal open={adding} onClose={() => { if (!busy) setAdding(false) }} title="Add workspace" width={420}>
+        <form className="space-y-4 p-5" onSubmit={event => { event.preventDefault(); void submit() }}>
+          <label className="block text-[13px] text-label2">Workspace name
+            <Input autoFocus aria-label="Workspace name" className="mt-2" placeholder="Design team" maxLength={60}
+              disabled={busy} value={name} onChange={event => { setName(event.target.value); setError('') }} />
+          </label>
+          <p className="text-[13px] text-label2">New workspaces start empty. Invite people to individual projects.</p>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" disabled={busy} onClick={() => setAdding(false)}>Cancel</Button>
+            <Button variant="primary" type="submit" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create workspace'}</Button>
+          </div>
+        </form>
+      </Modal>}
     </div>
   )
 }
@@ -210,8 +250,8 @@ function ProjectRow({ project: p, onPick }: { project: Project; onPick: () => vo
 function ProjectList({ onPick, onNew }: { onPick: () => void; onNew: () => void }) {
   const s = useStore()
   return <>
-    <AnimatePresence initial={false}>{s.myProjects.map(project => <ProjectRow key={project.id} project={project} onPick={onPick} />)}</AnimatePresence>
-    {s.myProjects.length === 0 && <div className="px-[10px] py-1.5 text-[13px] text-label3">No projects yet</div>}
+    <AnimatePresence initial={false}>{s.workspaceProjects.map(project => <ProjectRow key={project.id} project={project} onPick={onPick} />)}</AnimatePresence>
+    {s.workspaceProjects.length === 0 && <div className="px-[10px] py-1.5 text-[13px] text-label3">No projects yet</div>}
     {s.isOwner && <button type="button" onClick={onNew} className="press mt-1 flex h-9 w-full items-center gap-3 rounded-[10px] px-[10px] text-left text-[14px] text-label2 hover:bg-white/6 hover:text-label"><Plus className="h-4 w-4 shrink-0" /> New project</button>}
   </>
 }
@@ -224,7 +264,7 @@ export function SidebarBody({ expanded, onNavigate, touch = false, onToggle }: {
   const [projOpen, setProjOpen] = useState(false)
   const [newProject, setNewProject] = useState(false)
   const nav = (r: Route) => { s.go(r); onNavigate?.() }
-  const noProjects = s.myProjects.length === 0
+  const noProjects = s.workspaceProjects.length === 0
 
   const badgeFor = (r: Route) => {
     if (r === 'board') return <CountBadge n={badges.board} />
