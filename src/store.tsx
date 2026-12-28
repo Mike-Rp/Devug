@@ -89,7 +89,7 @@ function useStoreValue(preview = false) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [checkinOpen, setCheckinOpen] = useState(false)
   const [newTask, setNewTask] = useState<null | { status: Status; type?: import('./data').TaskType }>(null)
-  const [newPromptOpen, setNewPromptOpen] = useState(false)
+  const [newPromptOpen, setNewPromptOpen] = useState<boolean | { prompt: Prompt; action: 'edit' | 'delete' }>(false)
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
   const [boardRevealId,setBoardRevealId]=useState<string|null>(null)
   useEffect(()=>{if(route==='task'&&pageTaskId)setBoardRevealId(pageTaskId)},[route,pageTaskId])

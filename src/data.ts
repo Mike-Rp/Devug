@@ -256,6 +256,8 @@ export const COMMIT_ENTRIES: CommitEntry[] = [
 export interface PromptVersion { v: number; date: string; note: string; body: string }
 export interface Prompt {
   id: string
+  /** Links the author's project-specific entries for bulk edits. Never grants access. */
+  shareGroup?: string
   title: string
   description: string
   tags: string[]

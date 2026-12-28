@@ -12,7 +12,8 @@ import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { ArrowLeft, ArrowUp, BookMarked, Check, ChevronDown, Flag, ChevronLeft, ChevronUp, Copy, CopyPlus, FolderInput, GitCommitHorizontal, GitPullRequest, History, MoreHorizontal, SquareArrowOutUpRight, Trash2, X } from 'lucide-react';
 import { COMMITS, ME, PRIORITIES, SEVERITIES, STATUSES, TYPES, memberById, type Prompt, type Task } from './data';
 import { useIsMobile, useMedia, useStore } from './store'
-import { SkillBadge, UpvoteButton, VisibilityBadge, VisibilitySelect, visFromValue, visValue } from './overlays'
+import { SkillBadge, UpvoteButton, VisibilityBadge } from './overlays'
+import { PromptActions } from './components/PromptEditor'
 import {
   AnchoredMenu, MemberName, Avatar, BUG_STATUSES, Button, CheckCircle, CompletionCaption, CommitTag, DatePicker, Input, Modal, Mono, Select, SeverityBadge, Textarea, TypeTag,
   UNASSIGNED, Shortcut, bugStatusIcon, bugStatusOf, statusForBug, assigneeHandle, assigneeIcon, assigneeName, cx, priorityIcon, severityIcon, statusIcon, typeIcon, useAnchor, useOutside,
@@ -532,16 +533,11 @@ function PromptContent({ p }: { p: Prompt }) {
   const vars = useMemo(() => [...new Set((version.body.match(VAR_RE) ?? []).map(varName))], [version])
   const filled = version.body.replace(VAR_RE, (tok) => vals.get(varName(tok))?.trim() || tok)
   const author = memberById(p.author)
-  const setVis = (v: string) => {
-    const next = visFromValue(v)
-    s.setPrompts((ps) => ps.map((x) => (x.id === p.id ? { ...x, ...next } : x)))
-    s.toast(next.visibility === 'Project' ? `Shared with ${s.projects.find((x) => x.id === next.project)?.name}` : 'Now private to you', 'info')
-  }
   const upvote = () => { if (s.throttle()) void s.votePrompt(p.id) }
 
   const items: PropItem[] = [
     { label: 'Author', node: <PropStatic><Avatar id={p.author} size={20} /><span className="truncate"><MemberName id={p.author}>{author?.name}</MemberName></span></PropStatic> },
-    { label: 'Visibility', node: p.author === ME ? <VisibilitySelect variant="ghost" value={visValue(p)} onChange={setVis} /> : <PropStatic><VisibilityBadge p={p} /></PropStatic> },
+    { label: 'Visibility', node: <PropStatic><VisibilityBadge p={p} /></PropStatic> },
     { label: 'Version', node: <Select variant="ghost" label="Version" value={String(p.versions[ver] ? ver : 0)} onChange={(v) => setVer(Number(v))} options={p.versions.map((_, i) => String(i))}
         render={(i) => `v${p.versions[+i].v}`} icon={() => <History className="h-4 w-4 text-label2" />} detail={(i) => p.versions[+i].note} /> },
     { label: 'Tags', node: <PropStatic><span className="flex flex-wrap gap-1.5">{p.skill && <SkillBadge />}{p.tags.map((t) => <span key={t} className="rounded-md bg-white/6 px-2 py-0.5 font-mono text-[12px] text-label2">#{t}</span>)}</span></PropStatic> },
@@ -615,6 +611,7 @@ export function PromptDetailModal() {
         <span className="min-w-0 truncate text-[14px] font-medium">{mobile ? 'Prompt' : p.title}</span>
         <VisibilityBadge p={p} />
         <div className="flex-1" />
+        <PromptActions prompt={p} onChoose={close} />
         <CopyLinkButton url={promptLink(p.id)} iconOnly={mobile} />
         <NavArrows list={list} current={p.id} onGo={goTo} />
         <HeaderBtn label="Close (Esc)" onClick={close}><X className="h-[18px] w-[18px]" /></HeaderBtn>

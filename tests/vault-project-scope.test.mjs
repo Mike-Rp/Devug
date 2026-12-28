@@ -2,7 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTs } from './helpers/load-ts.mjs';
 
-const { projectVault } = await loadTs('src/lib/vault-prompts.ts');
+const { projectVault, changePrompt } = await loadTs('src/lib/vault-prompts.ts');
+
+test('only the author can change shares and private history stays private', () => {
+  const draft = { title: 'Plan', description: '', body: 'v1', skill: true, tags: [], projects: ['a', 'b'] };
+  const pair = changePrompt([], 'me', undefined, draft, 'Today');
+  assert.equal(changePrompt(pair, 'other', pair[0], null, 'Today'), pair);
+  const privateItems = changePrompt(pair, 'me', pair[0], { ...draft, projects: [], body: 'internal' }, 'Today');
+  assert.equal(privateItems.length, 1);
+  assert.equal(projectVault(privateItems, 'a', 'other').counts.All, 0);
+  const shared = changePrompt(privateItems, 'me', privateItems[0], { ...draft, projects: ['b'], body: 'published' }, 'Today');
+  assert.equal(projectVault(shared, 'a', 'me').counts.All, 0);
+  assert.deepEqual(shared[0].versions.map(v => v.body), ['published']);
+});
 const prompts = Object.freeze([
   Object.freeze({ id: 'portfolio-skill', project: 'portfolio', visibility: 'Project', author: 'owner', skill: true }),
   Object.freeze({ id: 'roblox-prompt', project: 'roblox', visibility: 'Project', author: 'teammate', skill: false }),

@@ -5,7 +5,8 @@ import { MotionConfig } from 'motion/react'
 import { lazy, Suspense, useEffect } from 'react'
 import { StoreProvider, useStore } from './store'
 import { Shell } from './shell'
-import { CheckinModal, CommandPalette, NewPromptModal, NewTaskModal } from './overlays'
+import { CheckinModal, CommandPalette, NewTaskModal } from './overlays'
+import { PromptEditor } from './components/PromptEditor'
 import { PromptDetailModal, TaskDetailModal, TaskPage } from './details'
 import { Toasts } from './ui'
 import Landing from './screens/Landing'
@@ -56,7 +57,9 @@ export function Router() {
       <AppErrorBoundary onDismiss={() => s.setOpenTaskId(null)}><TaskDetailModal /></AppErrorBoundary>
       <AppErrorBoundary onDismiss={() => s.setOpenPromptId(null)}><PromptDetailModal /></AppErrorBoundary>
       <AppErrorBoundary onDismiss={() => s.setNewTask(null)}><NewTaskModal /></AppErrorBoundary>
-      <AppErrorBoundary onDismiss={() => s.setNewPromptOpen(false)}><NewPromptModal /></AppErrorBoundary>
+      <AppErrorBoundary onDismiss={() => s.setNewPromptOpen(false)}>
+        {s.newPromptOpen && <PromptEditor request={s.newPromptOpen} />}
+      </AppErrorBoundary>
       <AppErrorBoundary onDismiss={() => s.setCheckinOpen(false)}><CheckinModal /></AppErrorBoundary>
       <AppErrorBoundary onDismiss={() => s.setPaletteOpen(false)}><CommandPalette /></AppErrorBoundary>
       <AppErrorBoundary onDismiss={() => s.setFreshProjectInvite(null)}><FreshProjectInvite /></AppErrorBoundary>

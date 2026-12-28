@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { promptEntries } from './lib/vault-prompts'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowUp, BookMarked, Bug, CornerDownLeft, Lock, MessageSquareText, Plus, Search, SquareKanban, UserPlus, Users, Sparkles, ArrowDown } from 'lucide-react';
 import { ME, MEMBERS, PRIORITIES, type Priority, type Prompt, type Status, type TaskType } from './data';
@@ -10,7 +11,7 @@ import ScreenshotUploader, { type ScreenshotUploaderHandle } from './components/
 import RemarksEditor from './components/RemarksEditor'
 import { taskField } from './lib/task-schema'
 import type { BugScreenshot } from './data'
-import { Avatar, Button, CompletionCaption, TaskTitle, DatePicker, Field, Input, Kbd, Modal, Mono, Shortcut, SMOOTH, SPRING, Select, StatusPill, Textarea, Toggle, UNASSIGNED, assigneeHandle, assigneeIcon, assigneeName, cx, priorityIcon, statusIcon, typeIcon } from './ui';
+import { Avatar, Button, CompletionCaption, TaskTitle, DatePicker, Field, Input, Kbd, Modal, Mono, Shortcut, SMOOTH, SPRING, Select, StatusPill, Textarea, UNASSIGNED, assigneeHandle, assigneeIcon, assigneeName, cx, priorityIcon, statusIcon, typeIcon } from './ui';
 
 /* ---------------- Command palette ---------------- */
 
@@ -272,72 +273,18 @@ export function NewTaskModal() {
 
 /* ---------------- New prompt ---------------- */
 
-export function NewPromptModal() {
-  const { newPromptOpen, setNewPromptOpen, setPrompts, toast, throttle } = useStore()
-  const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
-  const [tags, setTags] = useState('')
-  const { project } = useStore()
-  const [vis, setVis] = useState('Private')
-  const [skill, setSkill] = useState(false)
-  useEffect(() => { if (newPromptOpen) { setTitle(''); setBody('Explain this {{language}} error and suggest a fix:\n{{error}}'); setTags('debugging'); setVis(project ? `project:${project}` : 'Private'); setSkill(false) } }, [newPromptOpen, project])
-  const create = () => {
-    if (!title.trim() || !throttle()) return
-    setPrompts((p) => [{
-      id: `p${Date.now()}`, title: title.trim(), description: 'New prompt', tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
-      author: ME, ...visFromValue(vis), upvotes: 0, skill,
-      versions: [{ v: 1, date: 'Today', note: 'First version', body }],
-    }, ...p])
-    setNewPromptOpen(false)
-    toast('Prompt saved to Vault')
-  }
-  return (
-    <Modal open={newPromptOpen} onClose={() => setNewPromptOpen(false)} title="New prompt" width={560}
-      footer={<><Button variant="ghost" onClick={() => setNewPromptOpen(false)}>Cancel</Button><Button variant="primary" disabled={!title.trim()} onClick={create}>Save prompt</Button></>}>
-      <div className="space-y-4">
-        <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Error explainer" /></Field>
-        <Field label="Prompt" hint={<>Wrap variables in double braces, like <Mono className="text-feat">{'{{error}}'}</Mono>.</>}>
-          <Textarea value={body} onChange={(e) => setBody(e.target.value)} className="min-h-[140px] font-mono !text-[13px] leading-relaxed" />
-        </Field>
-        <Field label="Tags" hint="Comma separated"><Input value={tags} onChange={(e) => setTags(e.target.value)} /></Field>
-        <Field label="Who can see it"><VisibilitySelect value={vis} onChange={setVis} /></Field>
-        <div className="overflow-hidden rounded-[12px] bg-elev/60">
-          <label className="flex min-h-12 items-center justify-between px-4"><span className="text-[15px]">Mark as Skill</span><Toggle on={skill} onChange={setSkill} label="Mark as skill" /></label>
-        </div>
-      </div>
-    </Modal>
-  )
-}
-
-/* ---------------- Prompt visibility ---------------- */
-
-type Vis = Pick<Prompt, 'visibility' | 'project'>
-/** Select value: 'Private' or 'project:<id>'. */
-export const visValue = (p: Vis) => (p.visibility === 'Private' ? 'Private' : `project:${p.project}`)
-export const visFromValue = (v: string): Vis => (v === 'Private' ? { visibility: 'Private', project: undefined } : { visibility: 'Project', project: v.slice(8) })
-
-export function VisibilityBadge({ p }: { p: Vis }) {
-  const { projects } = useStore()
-  const name = projects.find((x) => x.id === p.project)?.name
+export function VisibilityBadge({ p }: { p: Prompt }) {
+  const { projects, prompts } = useStore()
   const shared = p.visibility === 'Project'
+  const names = shared ? promptEntries(prompts, p).map(entry => projects.find(x => x.id === entry.project)?.name ?? 'Project') : []
   return (
-    <span title={shared ? `Project · ${name}` : 'Private · only you'} className={cx('inline-flex h-[22px] max-w-[160px] shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium', shared ? 'bg-accent/15 text-accent' : 'bg-white/8 text-label2')}>
-      {shared ? <Users className="h-3 w-3 shrink-0" /> : <Lock className="h-3 w-3 shrink-0" />}<span className="truncate">{shared ? name : 'Private'}</span>
+    <span title={shared ? names.join(', ') : 'Private · only you'} className={cx('inline-flex h-[22px] min-w-0 max-w-[45%] items-center gap-1 rounded-md px-2 text-[12px] font-medium', shared ? 'bg-accent/15 text-accent' : 'bg-white/8 text-label2')}>
+      {shared ? <Users className="h-3 w-3 shrink-0" /> : <Lock className="h-3 w-3 shrink-0" />}
+      <span className="truncate">{shared ? names.length > 1 ? names.length + ' projects' : names[0] : 'Private'}</span>
     </span>
   )
 }
 
-export function VisibilitySelect({ value, onChange, variant = 'field' }: { value: string; onChange: (v: string) => void; variant?: 'field' | 'ghost' }) {
-  const { myProjects, projects } = useStore()
-  const options = ['Private', ...myProjects.map((p) => `project:${p.id}`)]
-  const proj = (v: string) => projects.find((p) => p.id === v.slice(8))
-  return (
-    <Select variant={variant} label="Visibility" value={options.includes(value) ? value : 'Private'} onChange={onChange} options={options}
-      render={(v) => (v === 'Private' ? 'Private' : `Project · ${proj(v)?.name}`)}
-      icon={(v) => (v === 'Private' ? <Lock className="h-4 w-4 text-label2" /> : <Users className="h-4 w-4 text-accent" />)}
-      detail={(v) => (v === 'Private' ? 'Only you' : `${proj(v)?.members.length} members`)} />
-  )
-}
 
 export function SkillBadge() {
   return <span className="inline-flex h-[22px] items-center gap-1 rounded-md bg-[#FFD60A]/12 px-2 text-[12px] font-medium text-[#FFD60A]"><Sparkles className="h-3 w-3" />Skill</span>

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BookMarked, Copy, Plus, Search } from 'lucide-react'
 import { ME, memberById } from '../data'
+import { PromptActions } from '../components/PromptEditor'
 import { projectVault } from '../lib/vault-prompts'
 import { useStore } from '../store'
 import { PageHeader } from '../shell'
@@ -55,10 +56,11 @@ export default function Vault() {
                   onClick={() => s.openPrompt(p.id, list.map((x) => x.id))}
                   className="press group flex cursor-pointer flex-col rounded-[20px] bg-card p-5 hover:bg-[#232325]">
                   <div className="flex items-start gap-2">
-                    <h3 className="flex-1 text-[16px] leading-snug font-semibold">{p.title}</h3>
+                    <h3 className="min-w-0 flex-1 wrap-anywhere text-[16px] leading-snug font-semibold">{p.title}</h3>
                     <VisibilityBadge p={p} />
+                    <PromptActions prompt={p} />
                   </div>
-                  <p className="mt-1.5 line-clamp-2 text-[14px] text-label2">{p.description}</p>
+                  {p.description && <p className="mt-1.5 line-clamp-2 text-[14px] text-label2">{p.description}</p>}
                   <pre className="mt-4 line-clamp-3 overflow-hidden rounded-[12px] bg-[#0c0c0e] p-3 font-mono text-[11.5px] leading-[1.6] whitespace-pre-wrap text-label2 ring-1 ring-white/[0.05]">
                     {body.split(/(\{\{[\w.-]+\}\})/g).map((part, i) => /^\{\{/.test(part) ? <span key={i} className="text-feat">{part}</span> : part)}
                   </pre>

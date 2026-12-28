@@ -208,6 +208,8 @@ test('the real team requires invites, pins Mike-Rp ownership, and enforces proje
     await assert.rejects(rpc('vote_devug_prompt', ['secret', true]), /access denied/)
     await assert.rejects(rpc('save_devug_workspace', [member, '{}', 0]), /permission denied/)
     await actor(owner)
+    await assert.rejects(change('prompts', sharedPrompt.id, sharedPrompt, null), /Only the author/)
+    await assert.rejects(change('prompts', sharedPrompt.id, sharedPrompt, { ...sharedPrompt, title: 'Overwrite' }), /Only the author/)
     assert.ok((await load()).document.notifications.some(n => n.who === stranger && n.text === 'joined Devug Web' && n.unread), 'a committed join creates an owner notification')
     const beforeEvent = (await db.query("select revision from public.devug_project_events where project_id='web'")).rows[0].revision
     assert.deepEqual((await load()).document.prompts.map(p => p.id).sort(), ['secret', 'shared'])
