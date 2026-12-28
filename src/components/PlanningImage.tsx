@@ -4,6 +4,10 @@ import { clipboardScreenshots, SCREENSHOT_BUCKET } from "../lib/bug-screenshots"
 import { planningImagePath } from "../lib/planning";
 import { supabase } from "../lib/supabase";
 import { useStore } from "../store";
+import { ImageIcon } from "lucide-react";
+import { createContext, useContext } from "react";
+
+export const CompactPlanning = createContext(false);
 import { Modal } from "../ui";
 
 export async function uploadPlanningImage(
@@ -122,6 +126,42 @@ export function PlanningImage({
   caption: string;
   thumbnail?: boolean;
 }) {
+  const compact = useContext(CompactPlanning);
+  const [open, setOpen] = useState(false);
+  if (!compact)
+    return <LoadedImage key={path} path={path} caption={caption} thumbnail={thumbnail} />;
+  if (thumbnail) return <ImageIcon size={18} aria-label="Image" />;
+  return (
+    <>
+      <button
+        className="nodrag nopan mb-2 flex h-36 w-full items-center justify-center gap-2 rounded-lg bg-white/5 text-sm text-accent"
+        onClick={() => setOpen(true)}
+      >
+        <ImageIcon size={18} />
+        View image
+      </button>
+      {open && (
+        <Modal open title="Image preview" width={1100} onClose={() => setOpen(false)}>
+          <LoadedImage key={path} path={path} caption={caption} previewOnly />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+// On phones, mount the downloader only inside the open preview. Closing it
+// releases the blob URL even when the card stays on the canvas.
+function LoadedImage({
+  path,
+  caption,
+  thumbnail,
+  previewOnly,
+}: {
+  path: string;
+  caption: string;
+  thumbnail?: boolean;
+  previewOnly?: boolean;
+}) {
   const { live, project } = useStore();
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
@@ -174,6 +214,16 @@ export function PlanningImage({
       <p role="status" className="mb-2 grid h-36 place-items-center text-xs text-label2">
         Loading image...
       </p>
+    );
+  if (previewOnly)
+    return (
+      <img
+        src={url}
+        alt={caption || "Planning image"}
+        decoding="async"
+        onError={() => setFailed(true)}
+        className="mx-auto max-h-[75dvh] max-w-full object-contain"
+      />
     );
   return (
     <>

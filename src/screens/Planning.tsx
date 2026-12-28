@@ -39,7 +39,9 @@ import {
 } from "lucide-react";
 import { canOpenPlanning } from "../lib/project-types";
 import { copyToClipboard } from "../lib/clipboard";
-import { useStore } from "../store";
+import { useStore, useMedia } from "../store";
+import { preferPlanningList } from "../lib/planning";
+import { CompactPlanning } from "../components/PlanningImage";
 import { FolderCard, FolderEditor, type FolderNode } from "../components/PlanningFolder";
 import {
   folderGrid,
@@ -450,6 +452,7 @@ function BoardSurface({
   toggleFolder: (id: string) => void;
   manage: (folder: PlanningFolder) => void;
 }) {
+  const compact = useContext(CompactPlanning);
   const [layout, setLayout] = useState<CardLayout>(new Map());
   const base = useMemo(
     () => plan.nodes.map((n) => ({ ...n, selected: selected.has(n.id) })),
@@ -580,7 +583,7 @@ function BoardSurface({
     >
       <Background gap={22} size={1.2} color="#33333a" />
       <Controls showInteractive={false} />
-      {plan.nodes.length > 0 && (
+      {plan.nodes.length > 0 && !compact && (
         <MiniMap
           className="hidden md:block"
           pannable
@@ -594,7 +597,15 @@ function BoardSurface({
   );
 }
 
-function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
+function Canvas({
+  plan,
+  projectId,
+  showList,
+}: {
+  plan: Plan;
+  projectId: string;
+  showList?: () => void;
+}) {
   const { isOwner, setProjects, live, toast } = useStore();
   const flow = useReactFlow<Note>();
   const container = useRef<HTMLDivElement>(null);
@@ -864,6 +875,7 @@ function Canvas({ plan, projectId }: { plan: Plan; projectId: string }) {
     <>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-semibold tracking-tight">Planning</h1>
+        {showList && <Button onClick={showList}>List view</Button>}
         {isOwner ? (
           <div className="flex flex-wrap items-center gap-2">
             <IconButton
@@ -1131,12 +1143,73 @@ function toggle(old: Set<string>, id: string, on: boolean) {
   return next;
 }
 
+function PlanningList({ plan, showCanvas }: { plan: Plan; showCanvas: () => void }) {
+  const [limit, setLimit] = useState(20);
+  const folders = new Map(plan.folders?.flatMap((f) => f.cards.map((id) => [id, f.name] as const)));
+  return (
+    <>
+      <header className="mb-4 flex items-center justify-between">
+        <h1 className="text-[28px] font-semibold tracking-tight">Planning</h1>
+        <Button onClick={showCanvas}>Open canvas</Button>
+      </header>
+      <p className="mb-4 text-sm text-label2">
+        List view · Open the canvas to edit and arrange cards.
+      </p>
+      <div className="grid gap-3">
+        {plan.nodes.slice(0, limit).map(({ id, data }) => (
+          <article key={id} className="min-w-0 rounded-2xl border border-white/10 bg-[#19191d] p-4">
+            <div className="mb-2 flex items-center gap-2 text-sm text-label2">
+              <span className="size-2 shrink-0 rounded-full" style={{ background: data.color }} />
+              <span className="truncate capitalize">
+                {data.kind}
+                {folders.has(id) && " · " + folders.get(id)}
+              </span>
+              <span className="ml-auto" />
+              {data.kind === "note" && <CopyNote text={data.text} />}
+            </div>
+            {data.tag && <TagBadge tag={data.tag} color={data.color} />}
+            {data.imagePath && <PlanningImage path={data.imagePath} caption={data.text} />}
+            {data.text && (
+              <p className="max-h-80 overflow-auto whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed">
+                {data.text}
+              </p>
+            )}
+          </article>
+        ))}
+      </div>
+      {plan.nodes.length > limit && (
+        <Button className="mt-4" onClick={() => setLimit((n) => n + 20)}>
+          Show more
+        </Button>
+      )}
+    </>
+  );
+}
+
+function ProjectPlanning({ plan, projectId }: { plan: Plan; projectId: string }) {
+  const compact = useMedia("(max-width: 767px), (pointer: coarse)");
+  const [list, setList] = useState(() => preferPlanningList(plan));
+  return (
+    <CompactPlanning.Provider value={compact}>
+      {compact && list && plan.nodes.length > 0 ? (
+        <PlanningList plan={plan} showCanvas={() => setList(false)} />
+      ) : (
+        <ReactFlowProvider>
+          <Canvas
+            plan={plan}
+            projectId={projectId}
+            showList={compact && plan.nodes.length ? () => setList(true) : undefined}
+          />
+        </ReactFlowProvider>
+      )}
+    </CompactPlanning.Provider>
+  );
+}
+
 export default function Planning() {
   const { currentProject: p, isOwner } = useStore();
   if (!p || !canOpenPlanning(p, isOwner)) return null;
   return (
-    <ReactFlowProvider key={p.id}>
-      <Canvas plan={p.planning ?? { nodes: [], edges: [] }} projectId={p.id} />
-    </ReactFlowProvider>
+    <ProjectPlanning key={p.id} plan={p.planning ?? { nodes: [], edges: [] }} projectId={p.id} />
   );
 }

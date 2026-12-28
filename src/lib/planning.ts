@@ -18,6 +18,10 @@ export type Plan = {
   edges: { id: string; source: string; target: string }[];
 };
 
+export function preferPlanningList(plan: Plan) {
+  return plan.nodes.length >= 60 || plan.nodes.filter((n) => n.data.imagePath).length >= 12;
+}
+
 export function removeItems(plan: Plan, ids: Set<string>): Plan {
   return {
     ...(plan.folders && {

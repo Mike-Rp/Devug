@@ -7,6 +7,7 @@ import {
   placeNote,
   saveFolder,
   folderGrid,
+  preferPlanningList,
   selectedFolderCards,
   nextFolderName,
 } from "../src/lib/planning.ts";
@@ -77,6 +78,17 @@ test("Planning is independent of Flow", () => {
   assert.equal(safeReturnPath("/planning"), "/planning");
 });
 
+test("mobile Planning defaults to a light list for image-heavy or large canvases", () => {
+  const board = (count, images) => ({
+    nodes: Array.from({ length: count }, (_, i) => ({
+      data: i < images ? { imagePath: "image" + i } : { kind: "note" },
+    })),
+  });
+  assert.equal(preferPlanningList(board(11, 11)), false);
+  assert.equal(preferPlanningList(board(20, 12)), true);
+  assert.equal(preferPlanningList(board(60, 0)), true);
+  assert.equal(preferPlanningList(board(0, 0)), false);
+});
 const plan = {
   nodes: ["a", "b", "c"].map((id, i) => ({ id, position: { x: i * 300, y: 0 } })),
   edges: [],
